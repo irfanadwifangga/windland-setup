@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Scratch folder for files the assistant could not delete; safe to remove
+_to_delete/
+
+# Secrets (none needed today; keep it that way)
+.env
+.env.*
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.log
+
+# Note: zebar/dist/ is committed on purpose so the pack works without a build step.
