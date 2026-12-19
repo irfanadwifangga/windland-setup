@@ -86,5 +86,6 @@ when the playing track changes. To avoid double pop-ups, turn off Windows' own b
 Settings > System > Notifications > per app, "Show notification banners" off (notifications
 still land in the notification center, so the toasts and the dashboard still see them).
 
-"Buka pusat notifikasi" presses Win+N (`scripts/keys.ps1`); `explorer ms-actioncenter:`
-did nothing with WinRust's taskbar.
+Windows' own notification center can't be opened with WinRust (it hides the taskbar that
+hosts it; even Win+N does nothing), so the dashboard card has "Lihat semua" to show the
+full list instead.

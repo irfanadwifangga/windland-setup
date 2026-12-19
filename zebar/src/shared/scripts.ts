@@ -57,16 +57,6 @@ function scriptsDir() {
   }
 }
 
-/**
- * Opens the Windows notification center by pressing Win+N (scripts/keys.ps1).
- * `explorer ms-actioncenter:` did nothing on this setup (WinRust replaces the taskbar).
- */
-export async function openNotificationCenter() {
-  const dir = scriptsDir();
-  if (!dir) return;
-  await zebar.shellExec('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${dir}\\keys.ps1`, 'notification-center']);
-}
-
 /** Starts (or brings up) an app by its AppUserModelID, the way Start menu tiles do. */
 export function openApp(appUserModelId: string) {
   return zebar.shellExec('explorer', `shell:AppsFolder\\${appUserModelId}`);

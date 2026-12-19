@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Bell, BellOff, ExternalLink, X } from 'lucide-react';
 import { Card } from '../../shared/Card';
-import { openNotificationCenter, openNotificationTarget } from '../../shared/scripts';
+import { openNotificationTarget } from '../../shared/scripts';
 import { timeAgo, type NotificationsState, type WinNotification } from '../../shared/notifications';
 
 const REASONS: Record<string, string> = {
@@ -23,6 +24,10 @@ interface NotificationsCardProps {
  */
 export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpened }: NotificationsCardProps) {
   const hasItems = state.status === 'ready' && state.items.length > 0;
+  // Windows' own notification center can't be opened here (WinRust hides the taskbar that
+  // hosts it, so even Win+N does nothing), so the card itself expands to the full list.
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? Infinity : limit;
 
   function open(item: WinNotification) {
     if (openNotificationTarget(item)) onOpened();
@@ -52,8 +57,8 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
         </p>
       )}
       {hasItems && (
-        <ul className="notifications">
-          {state.items.slice(0, limit).map(item => (
+        <ul className={`notifications ${expanded ? 'notifications-expanded' : ''}`}>
+          {state.items.slice(0, shown).map(item => (
             <li key={item.id} className="notification">
               <button className="notification-open" onClick={() => open(item)} title={item.launch ? 'Buka tautan' : `Buka ${item.app}`}>
                 <span className="notification-head">
@@ -75,20 +80,13 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
               </button>
             </li>
           ))}
-          {state.items.length > limit && <li className="events-more">+{state.items.length - limit} lainnya</li>}
         </ul>
       )}
-      <button
-        className="agenda-link"
-        onClick={() => {
-          // Close the dashboard first: Windows dismisses its notification flyout when focus
-          // moves, and closing our panel right after opening it did exactly that.
-          onOpened();
-          window.setTimeout(() => void openNotificationCenter().catch(() => {}), 300);
-        }}
-      >
-        Buka pusat notifikasi →
-      </button>
+      {hasItems && state.items.length > limit && (
+        <button className="agenda-link" onClick={() => setExpanded(e => !e)}>
+          {expanded ? 'Tampilkan lebih sedikit' : `Lihat semua (${state.items.length})`}
+        </button>
+      )}
     </Card>
   );
 }

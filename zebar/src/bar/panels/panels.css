@@ -518,6 +518,12 @@
   list-style: none;
 }
 
+/* "Lihat semua": the full list, scrolling inside the card. */
+.notifications-expanded {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
 .notification {
   position: relative;
   display: flex;
