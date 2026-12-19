@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 /** Scroll speed in px per second, and how long the text rests at each end. */
-const SPEED = 30;
-const REST_MS = 1500;
+const SPEED = 60;
+const REST_MS = 1000;
 
 /**
  * Text that doesn't fit slides to its end, rests, and slides back, over and over.
@@ -30,7 +30,7 @@ export function Marquee({ children, className = '', hoverOnly = false }: { child
     const element = inner.current;
     if (!element || !shift || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const slide = (shift / SPEED) * 1000;
+    const slide = Math.max(800, (shift / SPEED) * 1000);
     const duration = 2 * (slide + REST_MS);
     const rest = REST_MS / duration;
     const ease = 'ease-in-out';
