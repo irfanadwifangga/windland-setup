@@ -30,7 +30,7 @@
         "shellCommands": [
           {
             "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)$"
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
           },
           {
             "program": "bun",
@@ -81,7 +81,7 @@
         "shellCommands": [
           {
             "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)$"
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
           },
           {
             "program": "bun",

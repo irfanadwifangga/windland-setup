@@ -7,6 +7,7 @@ import { bouncy, emphasisScale } from './motion';
 import { runScript } from './scripts';
 import { useAlbumArt } from './media';
 import { Card } from './Card';
+import { Marquee } from './Marquee';
 
 /*
  * Media player pieces: now-playing card with cover, live seek bar and volume.
@@ -118,8 +119,8 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
           </AnimatePresence>
         </div>
         <div className="media-meta">
-          <div className="media-title">{session.title ?? 'Unknown'}</div>
-          <div className="card-sub">{session.artist ?? '\u00a0'}</div>
+          <Marquee className="media-title">{session.title ?? 'Unknown'}</Marquee>
+          <Marquee className="card-sub">{session.artist ?? '\u00a0'}</Marquee>
         </div>
       </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}

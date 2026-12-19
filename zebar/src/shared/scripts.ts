@@ -26,6 +26,15 @@ export async function runScript<T>(script: 'media' | 'calendar' | 'notifications
   return JSON.parse(result.stdout.trim()) as T;
 }
 
+/** Plays the Windows notification sound (scripts/sound.ps1); errors are ignored. */
+export function playNotificationSound() {
+  const dir = scriptsDir();
+  if (!dir) return;
+  void zebar
+    .shellExec('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${dir}\\sound.ps1`, 'notification'])
+    .catch(() => {});
+}
+
 /**
  * Starts a long-running helper and hands each JSON line it prints to `onResult`.
  * Used by the toast widget: `notifications.js watch` prints the list whenever it changes.

@@ -75,3 +75,21 @@ button:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Marquee (shared/Marquee.tsx): long text slides back and forth instead of being cut. */
+.marquee.marquee {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+.marquee-inner {
+  display: inline-block;
+}
+
+.marquee-overflow {
+  /* Soft edges so the text fades out instead of being cut. */
+  mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent);
+}

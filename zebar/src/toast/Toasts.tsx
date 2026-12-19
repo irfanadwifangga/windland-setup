@@ -4,7 +4,8 @@ import { Bell, Music2, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
 import { useAlbumArt } from '../shared/media';
-import { openNotificationTarget, watchScript } from '../shared/scripts';
+import { Marquee } from '../shared/Marquee';
+import { openNotificationTarget, playNotificationSound, watchScript } from '../shared/scripts';
 import type { WinNotification } from '../shared/notifications';
 import { snappy } from '../shared/motion';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
@@ -114,7 +115,7 @@ function NotificationContent({ notification }: { notification: WinNotification }
       </span>
       <span className="toast-text">
         <span className="toast-app">{notification.app}</span>
-        {notification.title && <span className="toast-title">{notification.title}</span>}
+        {notification.title && <Marquee className="toast-title">{notification.title}</Marquee>}
         {notification.body && <span className="toast-message">{notification.body}</span>}
       </span>
     </>
@@ -128,7 +129,7 @@ function TrackContent({ session }: { session: MediaSession }) {
       <span className="toast-art">{art ? <img src={art} alt="" /> : <Music2 size={18} />}</span>
       <span className="toast-text">
         <span className="toast-app">Sedang diputar</span>
-        <span className="toast-title">{session.title}</span>
+        <Marquee className="toast-title">{session.title}</Marquee>
         {session.artist && <span className="toast-message">{session.artist}</span>}
       </span>
     </>
@@ -152,6 +153,8 @@ function useNotificationToasts(push: (toast: Toast) => void) {
         .filter(n => !previous.has(n.id) && (!n.time || Date.now() - new Date(n.time).getTime() < MAX_AGE_MS))
         .reverse(); // oldest first, so the newest ends up at the bottom
       for (const notification of fresh) push({ id: `n-${notification.id}`, kind: 'notification', notification });
+      // One sound per batch, like Windows does for its own banners.
+      if (fresh.length > 0) playNotificationSound();
     })
       .then(stopWatching => {
         if (cancelled) stopWatching();

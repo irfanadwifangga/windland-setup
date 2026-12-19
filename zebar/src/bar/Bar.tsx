@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMe
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
+import { Marquee } from '../shared/Marquee';
 import { bouncy } from '../shared/motion';
 import { appIcon, windowsIn } from '../shared/apps';
 import { useAlbumArt } from '../shared/media';
@@ -253,10 +254,10 @@ function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpe
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
             {session.isPlaying && <Equalizer />}
-            <span className="media-text">
+            <Marquee className="media-text" hoverOnly>
               {session.title ?? 'Unknown'}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
-            </span>
+            </Marquee>
           </Pressable>
         </motion.div>
       )}

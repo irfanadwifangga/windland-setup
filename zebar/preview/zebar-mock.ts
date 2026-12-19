@@ -18,7 +18,7 @@ let playing = true;
 let volume = 42;
 const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
 /** Preview: `__mockNextTrack()` switches to another song. */
-(window as any).__mockNextTrack = () => Object.assign(mockTrack, { title: 'Menteri Durmagati', artist: 'Kajawi' });
+(window as any).__mockNextTrack = (title = 'Menteri Durmagati', artist = 'Kajawi') => Object.assign(mockTrack, { title, artist });
 let muted = false;
 
 function windowsOf(name: string) {
@@ -157,6 +157,10 @@ const extraNotifications: object[] = [];
 
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
+  if (args.some(a => a.endsWith('sound.ps1'))) {
+    console.log('[mock] notification sound');
+    return { code: 0, signal: null, stderr: '', stdout: '' };
+  }
   if (_program === 'bun' && args[0].endsWith('notifications.js')) {
     const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
     const notifications = [
