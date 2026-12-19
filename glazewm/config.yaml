@@ -20,9 +20,9 @@ gaps:
   # Small gaps for a near-fullscreen feel.
   inner_gap: '8px'
   outer_gap:
-    # The windland bar is a docked app bar (zpack.json dockToEdge), so Windows already
-    # reserves its 40px. If windows end up under the bar, set this back to '48px'.
-    top: '8px'
+    # 40px Zebar bar + 8px gap. The bar can't reserve the space itself: WinRust's bottom
+    # bar keeps resetting the Windows work area to the whole screen.
+    top: '48px'
     right: '8px'
     bottom: '8px'
     left: '8px'
@@ -45,8 +45,8 @@ window_behavior:
       centered: true
       shown_on_top: false
     fullscreen:
-      # alt+f = maximize: one app fills the screen below the docked bar; others stay open.
-      maximized: true
+      # alt+shift+f = real fullscreen (covers the bar). alt+f is zoom.ts instead.
+      maximized: false
       shown_on_top: false
 
 workspaces:
@@ -120,8 +120,11 @@ keybindings:
   # --- Window state ---
   - commands: ['toggle-floating --centered']
     bindings: ['alt+v']
-  - commands: ['toggle-fullscreen']
+  # Zoom: the focused window alone, below the bar; other windows stay open. Again = back to tiling.
+  - commands: ['shell-exec --hide-window bun %GLAZEWM_CONFIG_PATH%\..\zoom.ts']
     bindings: ['alt+f']
+  - commands: ['toggle-fullscreen']
+    bindings: ['alt+shift+f']
   - commands: ['toggle-tiling-direction']
     bindings: ['alt+t']
   - commands: ['toggle-minimized']

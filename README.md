@@ -49,7 +49,8 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+s` / `alt+a` | Next / previous active workspace |
 | `alt+d` | Last used workspace |
 | `alt+v` | Toggle floating |
-| `alt+f` | Maximize the window below the bar (again to return to tiling) |
+| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open (again to return to tiling). Runs `glazewm/zoom.ts` with bun |
+| `alt+shift+f` | Real fullscreen (covers the bar) |
 | `alt+t` | Flip tiling direction |
 | `alt+m` | Minimize |
 | `alt+r` | Resize mode (h/j/k/l, `esc` to exit) |
