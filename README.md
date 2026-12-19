@@ -77,12 +77,12 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Google Calendar events in the dashboard (secret iCal address, see `zebar/README.md`)
 - [x] Windows notifications (experiment: read the local notification database)
 - [x] Floating bar (8px from the screen edges)
-- [x] Center "island": clock + next event; briefly shows new notifications and "focus done"
+- [x] Center "island": clock + next event; briefly shows "timer done"
+- [x] Bottom-right toasts: new notifications (live) and track changes
 - [x] Fokus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 
 ### Small things (later)
 
-- [ ] Test seek bar + live position (`zebar/scripts/media.ps1`) on Windows
-- [ ] Optional click sounds
-- [ ] Per-app window rules after a few days of daily use
+- [x] Test seek bar + live position (`zebar/scripts/media.ps1`) on Windows
+- [ ] Per-app window rules: none needed yet; add one to `glazewm/config.yaml` when an app misbehaves
