@@ -23,9 +23,9 @@ gaps:
   # Small gaps for a near-fullscreen feel.
   inner_gap: '8px'
   outer_gap:
-    # 40px Zebar bar + 8px gap. The bar can't reserve the space itself: WinRust's bottom
-    # bar keeps resetting the Windows work area to the whole screen.
-    top: '48px'
+    # Floating Zebar bar: 8px margin + 40px bar + 8px gap. The bar can't reserve the space
+    # itself: WinRust's bottom bar keeps resetting the Windows work area to the whole screen.
+    top: '56px'
     right: '8px'
     bottom: '8px'
     left: '8px'

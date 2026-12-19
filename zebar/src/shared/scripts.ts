@@ -46,6 +46,17 @@ export function openApp(appUserModelId: string) {
   return zebar.shellExec('explorer', `shell:AppsFolder\\${appUserModelId}`);
 }
 
+/**
+ * Opens what a notification points at: its web link (web notifications) or else its app.
+ * Returns false when there is nothing to open.
+ */
+export function openNotificationTarget(item: { launch: string | null; appId: string | null }) {
+  const action = item.launch?.match(/^https?:\/\//i) ? openUrl(item.launch) : item.appId ? openApp(item.appId) : null;
+  if (!action) return false;
+  void action.catch(() => {});
+  return true;
+}
+
 /** Opens a web link in the default browser. Only http(s) is allowed (see zpack.json). */
 export function openUrl(url: string) {
   return zebar.shellExec('explorer', url);

@@ -109,7 +109,13 @@ export function createProviderGroup(config: Record<string, { type: string; forma
           outputMap[key] = { status: 'cloudy_day', celsiusTemp: 27.4, isDaytime: true, windSpeed: 9 };
           break;
         case 'network':
-          outputMap[key] = { defaultGateway: { ssid: 'Rumah-5G' } };
+          outputMap[key] = {
+            defaultGateway: { ssid: 'Rumah-5G' },
+            traffic: {
+              received: { bytes: 1_250_000 + Math.random() * 400_000 },
+              transmitted: { bytes: 38_000 + Math.random() * 9_000 },
+            },
+          };
           break;
         case 'battery':
           outputMap[key] = { chargePercent: 64, isCharging: false };
@@ -127,6 +133,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
 
   build();
   setInterval(emit, 2000);
+  (window as any).__mockVolume = (v: number) => ((volume = v), emit());
   return { outputMap, onOutput: (l: Listener) => listeners.push(l) };
 }
 
@@ -138,6 +145,11 @@ export function startWidgetPreset(widget: string) {
 // Fake media.ps1: the song is already 1:40 in when the sidebar opens.
 let mockPosition = 100;
 let mockAt = Date.now();
+/** Preview helpers: `__mockNotify()` adds a fresh notification, `__mockVolume(40)` changes the volume. */
+const extraNotifications: object[] = [];
+(window as any).__mockNotify = () =>
+  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Mas Imam', body: 'Data rapat bulan ini sudah aku kirim ya', time: new Date().toISOString() });
+
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
   if (_program === 'bun' && args[0].endsWith('notifications.js')) {
@@ -148,7 +160,7 @@ export async function shellExec(_program: string, args: string[] | string) {
       { id: '3', app: 'Discord', appId: 'com.squirrel.Discord.Discord', launch: null, title: '#general', body: 'zeya: gas mabar nanti malam?', time: ago(180) },
       { id: '4', app: 'Outlook', appId: null, launch: null, title: 'Invoice Desember', body: 'Terlampir invoice bulan ini', time: ago(60 * 26) },
     ];
-    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, notifications }) };
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, notifications: [...extraNotifications, ...notifications] }) };
   }
   if (_program === 'bun') {
     const at = (dayOffset: number, h: number, m = 0) => {

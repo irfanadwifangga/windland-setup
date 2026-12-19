@@ -76,7 +76,10 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Sidebar replaced by dropdown panels in the bar (system, media, dashboard)
 - [x] Google Calendar events in the dashboard (secret iCal address, see `zebar/README.md`)
 - [x] Windows notifications (experiment: read the local notification database)
-- [ ] Volume OSD
+- [x] Floating bar (8px from the screen edges)
+- [x] Center "island": clock + next event; briefly shows new notifications and "focus done"
+- [x] Fokus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
+- [x] Network speed in the system chip
 
 ### Small things (later)
 

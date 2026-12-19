@@ -2,8 +2,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { LogicalSize } from '@tauri-apps/api/dpi';
 import * as zebar from 'zebar';
 
-/** Height of the bar itself; the window grows below it while a panel is open. */
-export const BAR_HEIGHT = 40;
+/** Height of the bar window at rest: 8px top margin + the 40px floating bar. */
+export const BAR_HEIGHT = 48;
 
 function tauriWindow() {
   try {

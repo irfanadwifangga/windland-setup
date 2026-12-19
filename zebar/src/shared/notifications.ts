@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { runScript } from './scripts';
 
 export interface WinNotification {
@@ -108,4 +108,37 @@ export function useHiddenNotifications(state: NotificationsState) {
     hide: (id: string) => save(new Set([...hidden, id])),
     hideAll: () => state.status === 'ready' && save(new Set([...hidden, ...state.items.map(item => item.id)])),
   };
+}
+
+/** Toasts only for notifications this recent (older ones are just catching up after a restart). */
+const TOAST_MAX_AGE_MS = 3 * 60 * 1000;
+const TOAST_MS = 6000;
+
+/**
+ * The newest notification that arrived since the previous poll, shown in the bar's island
+ * for a few seconds. Nothing on the first poll, so starting Zebar doesn't replay old ones.
+ */
+export function useNotificationToast(state: NotificationsState) {
+  const [toast, setToast] = useState<WinNotification | null>(null);
+  const seen = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (state.status !== 'ready') return;
+    const ids = new Set(state.items.map(item => item.id));
+    const previous = seen.current;
+    seen.current = ids;
+    if (!previous) return;
+    const fresh = state.items.find(
+      item => !previous.has(item.id) && (!item.time || Date.now() - new Date(item.time).getTime() < TOAST_MAX_AGE_MS),
+    );
+    if (fresh) setToast(fresh);
+  }, [state]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  return { toast, dismiss: () => setToast(null) };
 }

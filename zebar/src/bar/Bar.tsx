@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
@@ -14,6 +14,12 @@ import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer } from './PanelLayer';
 import { SystemPanel } from './panels/SystemPanel';
 import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
+import { Island } from './Island';
+import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
+import { ProgressRing } from '../shared/ProgressRing';
+import { useNotificationToast } from '../shared/notifications';
+import { eventInBar } from '../shared/calendar';
+import { openNotificationTarget } from '../shared/scripts';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 
@@ -28,6 +34,7 @@ const providers = zebar.createProviderGroup({
   ip: { type: 'ip' },
   clock: { type: 'date', formatting: 'HH:mm' },
   dateLong: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
+  network: { type: 'network', refreshInterval: 2000 },
 });
 
 /** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
@@ -40,8 +47,24 @@ export function Bar() {
   const panels = usePanels();
   const calendar = useCalendarEvents();
   const isOpen = (id: PanelId) => panels.open?.id === id;
-  // Every 10 s while the dashboard is open, once a minute otherwise.
-  const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
+  // Every 10 s while the dashboard is open, every 15 s otherwise (new ones pop up in the island).
+  const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 15_000);
+  const { toast, dismiss: dismissToast } = useNotificationToast(notifications.state);
+  const timers = useTimers();
+  const busyTimer = activeTool(timers);
+  // Recomputed whenever the clock output changes (each minute).
+  const upcoming = calendar.state.status === 'ready' ? eventInBar(calendar.state.events) : null;
+
+  /** Opens the dashboard on `page` (always anchored on the clock), or closes it. */
+  function toggleDashboard(anchor: HTMLElement, page: number) {
+    if (isOpen('dashboard') && page !== dashboardPage) return setDashboardPage(page);
+    if (!isOpen('dashboard')) {
+      setDashboardPage(page);
+      void calendar.refresh(); // cheap: the script caches for 10 min
+      void notifications.refresh();
+    }
+    panels.toggle('dashboard', anchor);
+  }
   const [dashboardPage, setDashboardPage] = useState(0);
   const panelWidth = !panels.open ? 380 : panels.open.id === 'dashboard' ? dashboardWidth(dashboardPage) : PANEL_WIDTH[panels.open.id];
 
@@ -54,21 +77,18 @@ export function Bar() {
         </div>
 
         <div className="bar-center">
-          <Pressable
-            className={`clock-button ${isOpen('dashboard') ? 'clock-button-open' : ''}`}
-            onClick={event => {
-              if (!isOpen('dashboard')) {
-                setDashboardPage(0); // always opens on the overview
-                void calendar.refresh(); // cheap: the script caches for 10 min
-                void notifications.refresh();
-              }
-              panels.toggle('dashboard', event.currentTarget);
+          <Island
+            clock={output.clock?.formatted}
+            open={isOpen('dashboard')}
+            toast={toast}
+            timerDone={timers.done}
+            event={upcoming}
+            onToast={notification => {
+              openNotificationTarget(notification);
+              dismissToast();
             }}
-            aria-expanded={isOpen('dashboard')}
-            aria-label="Open dashboard"
-          >
-            {output.clock?.formatted}
-          </Pressable>
+            onToggle={anchor => toggleDashboard(anchor, 0)}
+          />
         </div>
 
         <div className="bar-side bar-right">
@@ -87,6 +107,19 @@ export function Bar() {
             </Pressable>
           )}
 
+          {/* Only while a timer runs or is paused; opens the dashboard's focus page. */}
+          {busyTimer && (
+            <Pressable
+              className={`chip chip-button timer-chip timer-chip-${busyTimer.tool} ${busyTimer.run.runningSince ? '' : 'timer-chip-paused'}`}
+              onClick={() => toggleDashboard(document.querySelector<HTMLElement>('.island') ?? document.body, 2)}
+              aria-label="Timer"
+              title="Buka Fokus"
+            >
+              {busyTimer.run.runningSince ? <ProgressRing progress={busyTimer.tool === 'stopwatch' ? 1 : runProgress(busyTimer.run, timers.now)} /> : <Pause size={14} />}
+              {busyTimer.label}
+            </Pressable>
+          )}
+
           <Pressable
             className={`chip chip-button ${isOpen('system') ? 'chip-open' : ''}`}
             onClick={event => panels.toggle('system', event.currentTarget)}
@@ -95,6 +128,7 @@ export function Bar() {
           >
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
+            {output.network?.traffic && <NetSpeed traffic={output.network.traffic} />}
             {output.battery && <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />}
           </Pressable>
         </div>
@@ -121,6 +155,7 @@ export function Bar() {
             notifications={notifications.state}
             time={output.clock?.formatted}
             date={output.dateLong?.formatted}
+            timers={timers}
             page={dashboardPage}
             onPageChange={setDashboardPage}
             onDone={panels.close}
@@ -250,6 +285,24 @@ function Equalizer() {
       ))}
     </span>
   );
+}
+
+/** Download/upload speed per second, compact ("1.2M", "340K"). */
+function NetSpeed({ traffic }: { traffic: NonNullable<NonNullable<Output['network']>['traffic']> }) {
+  return (
+    <span className="stat net-speed" title="Kecepatan internet (unduh / unggah per detik)">
+      <ArrowDown size={12} />
+      {formatRate(traffic.received.bytes)}
+      <ArrowUp size={12} />
+      {formatRate(traffic.transmitted.bytes)}
+    </span>
+  );
+}
+
+function formatRate(bytes: number) {
+  if (bytes < 1000) return `${Math.round(bytes)}B`;
+  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, 'K'] : [bytes / 1e6, 'M'];
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)}${unit}`;
 }
 
 function BatteryStat({ percent, charging }: { percent: number; charging: boolean }) {

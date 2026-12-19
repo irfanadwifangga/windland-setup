@@ -1,6 +1,6 @@
 import { Bell, BellOff, ExternalLink, X } from 'lucide-react';
 import { Card } from '../../shared/Card';
-import { openApp, openNotificationCenter, openUrl } from '../../shared/scripts';
+import { openNotificationCenter, openNotificationTarget } from '../../shared/scripts';
 import { timeAgo, type NotificationsState, type WinNotification } from '../../shared/notifications';
 
 const REASONS: Record<string, string> = {
@@ -25,10 +25,7 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
   const hasItems = state.status === 'ready' && state.items.length > 0;
 
   function open(item: WinNotification) {
-    const action = item.launch?.match(/^https?:\/\//i) ? openUrl(item.launch) : item.appId ? openApp(item.appId) : null;
-    if (!action) return;
-    void action.catch(() => {});
-    onOpened();
+    if (openNotificationTarget(item)) onOpened();
   }
 
   return (
@@ -84,8 +81,10 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
       <button
         className="agenda-link"
         onClick={() => {
-          void openNotificationCenter().catch(() => {});
+          // Close the dashboard first: Windows dismisses its notification flyout when focus
+          // moves, and closing our panel right after opening it did exactly that.
           onOpened();
+          window.setTimeout(() => void openNotificationCenter().catch(() => {}), 300);
         }}
       >
         Buka pusat notifikasi →

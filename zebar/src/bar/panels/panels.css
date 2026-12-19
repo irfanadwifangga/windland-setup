@@ -799,3 +799,259 @@ button.calendar-day {
 .dashboard-dragging * {
   pointer-events: none;
 }
+
+/* Focus page (dashboard page 3): Pomodoro / Timer / Stopwatch */
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-container-high);
+}
+
+.segment {
+  position: relative;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease;
+}
+
+.segment-active {
+  color: var(--on-primary);
+}
+
+.segment-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--primary);
+}
+
+.segment-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* A tool with a run (running or paused) gets a dot on its tab. */
+.segment-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tertiary);
+}
+
+.segment-dot-paused {
+  background: var(--outline);
+}
+
+.focus-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  padding-top: 18px;
+}
+
+.focus-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  transition: opacity 0.2s ease;
+}
+
+.focus-dial-break {
+  color: var(--tertiary);
+}
+
+.focus-dial-timer {
+  color: var(--secondary, var(--primary));
+}
+
+.focus-dial-paused .focus-dial-time {
+  opacity: 0.55;
+}
+
+.focus-dial-text {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.focus-dial-time {
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+
+.focus-dial-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.dial-adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dial-adjust-button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+}
+
+.dial-adjust-button:hover {
+  background: var(--surface-container-highest);
+}
+
+.cycle-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.cycle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--outline-variant);
+}
+
+.cycle-dot-done {
+  background: var(--primary);
+}
+
+.focus-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.focus-main-button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.focus-icon-button,
+.focus-icon-spacer {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+.focus-icon-button {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.focus-icon-button:hover:not(:disabled) {
+  background: var(--surface-container-highest);
+}
+
+.focus-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.focus-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.focus-options-label {
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.focus-chip {
+  min-width: 38px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--surface-container-high);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-chip:hover:not(:disabled) {
+  background: var(--surface-container-highest);
+}
+
+.focus-chip-active {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+  color: var(--primary);
+}
+
+.focus-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.focus-note {
+  margin: auto 0 0;
+  padding-top: 12px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.laps {
+  align-self: stretch;
+  margin: 16px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 0;
+  list-style: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.laps li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 16px;
+  padding: 5px 4px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  color: var(--on-surface-variant);
+}
+
+.laps li span:last-child {
+  color: var(--on-surface);
+}

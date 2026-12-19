@@ -6,6 +6,8 @@ import type { CalendarState } from '../../shared/calendar';
 import { NotificationsCard } from './NotificationsCard';
 import { useHiddenNotifications, type NotificationsState } from '../../shared/notifications';
 import { Calendar } from './Calendar';
+import { FocusPage } from './FocusPage';
+import type { Timers } from '../../shared/timer';
 import { Triangles } from './Triangles';
 import { WeatherChip } from './Weather';
 import { WorkspaceOverview } from './WorkspaceOverview';
@@ -18,6 +20,7 @@ interface DashboardPanelProps {
   date: string | undefined;
   calendar: CalendarState;
   notifications: NotificationsState;
+  timers: Timers;
   /** Current page; owned by the bar because the panel's width depends on it. */
   page: number;
   onPageChange: (page: number) => void;
@@ -25,9 +28,9 @@ interface DashboardPanelProps {
   onDone: () => void;
 }
 
-const PAGES = ['Overview', 'Calendar'] as const;
+const PAGES = ['Overview', 'Calendar', 'Fokus'] as const;
 /** Panel width per page (px): the calendar page is wide (month grid + agenda side by side). */
-const PAGE_WIDTHS = [440, 760];
+const PAGE_WIDTHS = [440, 760, 440];
 /** Dropdown padding (16px) and border (1px) on both sides. */
 const PANEL_CHROME = 34;
 /** Space between pages on the strip, so the next page is fully out of view. */
@@ -44,11 +47,12 @@ export function dashboardWidth(page: number) {
  * Opened from the clock. Pages with dots so it stays compact:
  *   1. time, weather + city, workspaces (scrolls), notifications
  *   2. calendar with the selected day's events (opens on today)
+ *   3. focus tools: Pomodoro, timer, stopwatch
  * Every page has the same fixed height, so switching never resizes the window.
  * The pages sit side by side on one strip that slides while the panel widens or narrows
  * (same spring, no fade). Switch with the dots, by dragging sideways, or with Left/Right.
  */
-export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, page, onPageChange, onDone }: DashboardPanelProps) {
+export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, timers, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
   const [dragging, setDragging] = useState(false);
   const draggedFar = useRef(false);
@@ -127,6 +131,9 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, n
           </div>
           <div className="dashboard-page" style={{ width: widths[1] }} inert={page !== 1}>
             <Calendar state={calendar} />
+          </div>
+          <div className="dashboard-page" style={{ width: widths[2] }} inert={page !== 2}>
+            <FocusPage timers={timers} />
           </div>
         </motion.div>
       </div>

@@ -9,7 +9,7 @@ const IPC_URL = 'ws://localhost:6123';
 
 // Keep in step with glazewm/config.yaml (outer_gap) and the bar height in zebar/zpack.json.
 const GAP = 8;
-const TOP = 48; // 40px bar + 8px gap
+const TOP = 56; // 8px margin + 40px floating bar + 8px gap
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Node = Rect & {

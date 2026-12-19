@@ -117,3 +117,24 @@ export function calendarColor(name: string | null) {
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return CALENDAR_COLORS[hash % CALENDAR_COLORS.length];
 }
+
+/** How long before it starts an event shows up in the bar. */
+const SOON_MS = 60 * 60 * 1000;
+
+/**
+ * The timed event to show next to the clock: one that is on now, or else the next one
+ * starting within the hour. All-day events (holidays) never show there.
+ */
+export function eventInBar(events: CalendarEvent[], now = new Date()): { event: CalendarEvent; label: string } | null {
+  const timed = events
+    .filter(event => !event.allDay)
+    .map(event => ({ event, start: startOf(event).getTime(), end: endOf(event).getTime() }))
+    .sort((a, b) => a.start - b.start);
+  const at = now.getTime();
+  const current = timed.find(t => t.start <= at && t.end > at);
+  if (current) return { event: current.event, label: 'sedang berlangsung' };
+  const next = timed.find(t => t.start > at && t.start - at <= SOON_MS);
+  if (!next) return null;
+  const minutes = Math.max(1, Math.round((next.start - at) / 60_000));
+  return { event: next.event, label: `${minutes} mnt lagi` };
+}
