@@ -17,9 +17,7 @@ import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
 import { Island } from './Island';
 import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
 import { ProgressRing } from '../shared/ProgressRing';
-import { useNotificationToast } from '../shared/notifications';
 import { eventInBar } from '../shared/calendar';
-import { openNotificationTarget } from '../shared/scripts';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 
@@ -47,9 +45,9 @@ export function Bar() {
   const panels = usePanels();
   const calendar = useCalendarEvents();
   const isOpen = (id: PanelId) => panels.open?.id === id;
-  // Every 10 s while the dashboard is open, every 15 s otherwise (new ones pop up in the island).
-  const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 15_000);
-  const { toast, dismiss: dismissToast } = useNotificationToast(notifications.state);
+  // Every 10 s while the dashboard is open, once a minute otherwise (new ones pop up as toasts
+  // from the separate toast widget, which watches the database live).
+  const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
   const timers = useTimers();
   const busyTimer = activeTool(timers);
   // Recomputed whenever the clock output changes (each minute).
@@ -80,13 +78,8 @@ export function Bar() {
           <Island
             clock={output.clock?.formatted}
             open={isOpen('dashboard')}
-            toast={toast}
             timerDone={timers.done}
             event={upcoming}
-            onToast={notification => {
-              openNotificationTarget(notification);
-              dismissToast();
-            }}
             onToggle={anchor => toggleDashboard(anchor, 0)}
           />
         </div>

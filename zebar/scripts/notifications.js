@@ -1,9 +1,9 @@
 // @bun
 // scripts-src/notifications.ts
 import { Database } from "bun:sqlite";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, watch } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 var LIMIT = 20;
 var localAppData = process.env.LOCALAPPDATA ?? "";
 var dbPath = process.env.WINDLAND_WPN_DB ?? join(localAppData, "Microsoft", "Windows", "Notifications", "wpndatabase.db");
@@ -86,18 +86,16 @@ function appName(id) {
   name = parts.length > 1 ? parts[parts.length - 1] : name;
   return name || id;
 }
-function main() {
-  if (process.argv[2] !== "list")
-    print({ ok: false, error: "unknown action" });
+function read() {
   if (!existsSync(dbPath))
-    print({ ok: false, error: "no-database" });
+    return { ok: false, error: "no-database" };
   const { db, cleanup } = open();
   try {
     const n = columns(db, "Notification");
     const h = columns(db, "NotificationHandler");
     const needed = ["Id", "HandlerId", "Type", "Payload", "ArrivalTime"];
     if (!needed.every((c) => n.has(c)) || !h.has("RecordId") || !h.has("PrimaryId")) {
-      print({ ok: false, error: "unsupported-schema" });
+      return { ok: false, error: "unsupported-schema" };
     }
     const rows = db.query(`SELECT n.Id AS id, n.Payload AS payload, n.ArrivalTime AS arrival, h.PrimaryId AS app
          FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId
@@ -117,13 +115,49 @@ function main() {
         time: row.arrival ? new Date(filetimeToMs(row.arrival)).toISOString() : null
       };
     }).filter((item) => item.title || item.body).slice(0, LIMIT);
-    print({ ok: true, notifications });
+    return { ok: true, notifications };
+  } catch (error) {
+    return { ok: false, error: error.message };
   } finally {
     cleanup();
   }
 }
-try {
-  main();
-} catch (error) {
-  print({ ok: false, error: error.message });
+function watchForever() {
+  let last = "";
+  const emit = () => {
+    const line = JSON.stringify(read());
+    if (line === last)
+      return;
+    last = line;
+    process.stdout.write(line + `
+`);
+  };
+  let timer;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(emit, 250);
+  };
+  emit();
+  try {
+    watch(dirname(dbPath), soon);
+  } catch {}
+  setInterval(emit, 5000);
+  process.stdin.on("end", () => process.exit(0));
+  process.stdin.on("close", () => process.exit(0));
+  process.stdin.resume();
+  const parent = process.ppid;
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch {
+      process.exit(0);
+    }
+  }, 5000);
 }
+var action = process.argv[2];
+if (action === "watch")
+  watchForever();
+else if (action === "list")
+  print(read());
+else
+  print({ ok: false, error: "unknown action" });

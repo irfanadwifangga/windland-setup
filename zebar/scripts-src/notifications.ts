@@ -11,15 +11,20 @@
  *
  * Read-only: notifications cannot be dismissed or clicked from here.
  *
- * Usage:  bun scripts/notifications.js list
+ * Usage:  bun scripts/notifications.js list    one JSON result, then exit
+ *         bun scripts/notifications.js watch   one JSON result per line: now, then on every change
  * Output: { ok, notifications: [{ id, app, appId, title, body, time, launch }] }   newest first, max 20
+ *
+ * `watch` follows the database folder (fs.watch, plus a 5 s check as a fallback) so toasts
+ * show up within a moment. It exits when its stdin closes or its parent process is gone, so
+ * killing Zebar does not leave it running.
  *   appId:  the sender's AppUserModelID (open the app with shell:AppsFolder\<appId>)
  *   launch: a URI the toast opens when clicked, only for protocol toasts (e.g. https://…)
  */
 import { Database } from 'bun:sqlite';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, rmSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const LIMIT = 20;
 const localAppData = process.env.LOCALAPPDATA ?? '';
@@ -35,7 +40,9 @@ interface Row {
   app: string | null;
 }
 
-function print(value: unknown): never {
+type Result = { ok: true; notifications: unknown[] } | { ok: false; error: string };
+
+function print(value: Result): never {
   process.stdout.write(JSON.stringify(value));
   process.exit(0);
 }
@@ -126,9 +133,8 @@ function appName(id: string | null): string {
   return name || id;
 }
 
-function main() {
-  if (process.argv[2] !== 'list') print({ ok: false, error: 'unknown action' });
-  if (!existsSync(dbPath)) print({ ok: false, error: 'no-database' });
+function read(): Result {
+  if (!existsSync(dbPath)) return { ok: false, error: 'no-database' };
 
   const { db, cleanup } = open();
   try {
@@ -136,7 +142,7 @@ function main() {
     const h = columns(db, 'NotificationHandler');
     const needed = ['Id', 'HandlerId', 'Type', 'Payload', 'ArrivalTime'];
     if (!needed.every(c => n.has(c)) || !h.has('RecordId') || !h.has('PrimaryId')) {
-      print({ ok: false, error: 'unsupported-schema' });
+      return { ok: false, error: 'unsupported-schema' };
     }
 
     const rows = db
@@ -166,14 +172,52 @@ function main() {
       .filter(item => item.title || item.body)
       .slice(0, LIMIT);
 
-    print({ ok: true, notifications });
+    return { ok: true, notifications };
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
   } finally {
     cleanup();
   }
 }
 
-try {
-  main();
-} catch (error) {
-  print({ ok: false, error: (error as Error).message });
+function watchForever() {
+  let last = '';
+  const emit = () => {
+    const line = JSON.stringify(read());
+    if (line === last) return;
+    last = line;
+    process.stdout.write(line + '\n');
+  };
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(emit, 250); // Windows writes db + wal in bursts
+  };
+
+  emit();
+  try {
+    watch(dirname(dbPath), soon);
+  } catch {
+    // no watcher: the interval below still catches changes
+  }
+  setInterval(emit, 5000);
+
+  // Leave with Zebar: stdin closes when the parent goes away; the pid check covers the rest.
+  process.stdin.on('end', () => process.exit(0));
+  process.stdin.on('close', () => process.exit(0));
+  process.stdin.resume();
+  const parent = process.ppid;
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch {
+      process.exit(0);
+    }
+  }, 5000);
 }
+
+const action = process.argv[2];
+if (action === 'watch') watchForever();
+else if (action === 'list') print(read());
+else print({ ok: false, error: 'unknown action' });

@@ -26,6 +26,27 @@ export async function runScript<T>(script: 'media' | 'calendar' | 'notifications
   return JSON.parse(result.stdout.trim()) as T;
 }
 
+/**
+ * Starts a long-running helper and hands each JSON line it prints to `onResult`.
+ * Used by the toast widget: `notifications.js watch` prints the list whenever it changes.
+ * Returns a stop function. The script also exits by itself when Zebar goes away.
+ */
+export async function watchScript<T>(script: 'notifications', onResult: (result: T) => void) {
+  const dir = scriptsDir();
+  if (!dir) throw new Error('Not running inside Zebar');
+  const child = await zebar.shellSpawn('bun', [`${dir}\\${script}.js`, 'watch']);
+  child.onStdout(line => {
+    const text = String(line).trim();
+    if (!text) return;
+    try {
+      onResult(JSON.parse(text) as T);
+    } catch {
+      // a partial or non-JSON line: skip it
+    }
+  });
+  return () => child.kill();
+}
+
 /** The pack's scripts/ folder, derived from this widget's own HTML path (…\dist\bar.html). */
 function scriptsDir() {
   try {
@@ -36,9 +57,14 @@ function scriptsDir() {
   }
 }
 
-/** Opens the Windows notification center (Action Center). */
-export function openNotificationCenter() {
-  return zebar.shellExec('explorer', 'ms-actioncenter:');
+/**
+ * Opens the Windows notification center by pressing Win+N (scripts/keys.ps1).
+ * `explorer ms-actioncenter:` did nothing on this setup (WinRust replaces the taskbar).
+ */
+export async function openNotificationCenter() {
+  const dir = scriptsDir();
+  if (!dir) return;
+  await zebar.shellExec('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${dir}\\keys.ps1`, 'notification-center']);
 }
 
 /** Starts (or brings up) an app by its AppUserModelID, the way Start menu tiles do. */

@@ -1,44 +1,38 @@
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, BellRing } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { Pressable } from '../shared/Pressable';
 import type { TimerDone } from '../shared/timer';
-import type { WinNotification } from '../shared/notifications';
 import type { CalendarEvent } from '../shared/calendar';
 
 interface IslandProps {
   clock: string | undefined;
   open: boolean;
-  toast: WinNotification | null;
   /** Set for a moment when a focus/break period or the countdown ends. */
   timerDone: TimerDone | null;
   event: { event: CalendarEvent; label: string } | null;
-  /** Clicked while showing a notification. */
-  onToast: (notification: WinNotification) => void;
-  /** Clicked otherwise: toggles the dashboard. */
+  /** Toggles the dashboard. */
   onToggle: (anchor: HTMLElement) => void;
 }
 
 /**
  * The clock in the middle of the bar, which briefly turns into something else:
- *   a new notification  >  "focus done"  >  clock (+ the event that is on now or soon)
+ *   "timer done"  >  clock (+ the event that is on now or soon)
+ * (New notifications pop up bottom-right, from the toast widget.)
  * The width animates between states, like a dynamic island.
  */
-export function Island({ clock, open, toast, timerDone, event, onToast, onToggle }: IslandProps) {
-  const done = timerDone;
-  const view: { key: string; pill: boolean; content: ReactNode } = toast
-      ? { key: `toast-${toast.id}`, pill: true, content: <ToastView notification={toast} /> }
-      : done
-        ? { key: 'done', pill: true, content: <DoneView done={done} /> }
-        : { key: 'clock', pill: false, content: <ClockView clock={clock} event={event} /> };
+export function Island({ clock, open, timerDone, event, onToggle }: IslandProps) {
+  const view: { key: string; pill: boolean; content: ReactNode } = timerDone
+    ? { key: 'done', pill: true, content: <DoneView done={timerDone} /> }
+    : { key: 'clock', pill: false, content: <ClockView clock={clock} event={event} /> };
 
   return (
     <Pressable
       layout
       className={`island ${view.pill ? 'island-pill' : ''} ${open ? 'island-open' : ''}`}
-      onClick={e => (toast && view.key.startsWith('toast') ? onToast(toast) : onToggle(e.currentTarget))}
+      onClick={e => onToggle(e.currentTarget)}
       aria-expanded={open}
-      aria-label={toast ? `Notifikasi dari ${toast.app}: ${toast.title}` : 'Open dashboard'}
+      aria-label="Open dashboard"
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
@@ -67,19 +61,6 @@ function ClockView({ clock, event }: { clock: string | undefined; event: IslandP
           <span className="island-event-when">· {event.label}</span>
         </span>
       )}
-    </>
-  );
-}
-
-function ToastView({ notification }: { notification: WinNotification }) {
-  return (
-    <>
-      <BellRing size={14} className="island-icon" />
-      <span className="island-toast-app">{notification.app}</span>
-      <span className="island-toast-text">
-        <strong>{notification.title}</strong>
-        {notification.body && ` ${notification.body}`}
-      </span>
     </>
   );
 }

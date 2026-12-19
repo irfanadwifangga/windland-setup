@@ -16,6 +16,9 @@ const layout: Record<string, [string, string][]> = {
 let focusedId = '2-0';
 let playing = true;
 let volume = 42;
+const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
+/** Preview: `__mockNextTrack()` switches to another song. */
+(window as any).__mockNextTrack = () => Object.assign(mockTrack, { title: 'Menteri Durmagati', artist: 'Kajawi' });
 let muted = false;
 
 function windowsOf(name: string) {
@@ -76,8 +79,8 @@ export function createProviderGroup(config: Record<string, { type: string; forma
           outputMap[key] = {
             currentSession: {
               sessionId: 'mock',
-              title: 'Night Drive',
-              artist: 'Sample Artist',
+              title: mockTrack.title,
+              artist: mockTrack.artist,
               position: 74,
               endTime: 212,
               isPlaying: playing,
@@ -138,7 +141,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
 }
 
 export function startWidgetPreset(widget: string) {
-  window.open(`./${widget}.html`, '_blank');
+  console.log(`[mock] start widget ${widget} (open /${widget}.html to preview it)`);
   return Promise.resolve();
 }
 
@@ -147,8 +150,10 @@ let mockPosition = 100;
 let mockAt = Date.now();
 /** Preview helpers: `__mockNotify()` adds a fresh notification, `__mockVolume(40)` changes the volume. */
 const extraNotifications: object[] = [];
-(window as any).__mockNotify = () =>
-  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Mas Imam', body: 'Data rapat bulan ini sudah aku kirim ya', time: new Date().toISOString() });
+(window as any).__mockNotify = () => {
+  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Mas Imam', body: 'Data rapat bulan ini sudah aku kirim ya, tolong dicek sebelum Senin', time: new Date().toISOString() });
+  void (window as any).__mockWatchEmit?.();
+};
 
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
@@ -211,5 +216,24 @@ export function currentWidget() {
       setFocus: async () => {},
       onFocusChanged: () => Promise.reject(new Error('preview')),
     },
+  };
+}
+
+/** Preview: `notifications.js watch` prints the list now and again after `__mockNotify()`. */
+export async function shellSpawn(_program: string, args: string[]) {
+  const listeners: ((line: string) => void)[] = [];
+  const emit = async () => {
+    const { stdout } = await shellExec('bun', [args[0], 'list']);
+    listeners.forEach(l => l(stdout));
+  };
+  (window as any).__mockWatchEmit = emit;
+  setTimeout(emit, 300);
+  return {
+    processId: 1,
+    onStdout: (l: (line: string) => void) => listeners.push(l),
+    onStderr: () => {},
+    onExit: () => {},
+    write: () => {},
+    kill: () => {},
   };
 }

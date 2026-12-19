@@ -77,3 +77,14 @@ links to the real notification center. Test by hand:
 ```powershell
 bun .\scripts\notifications.js list
 ```
+
+### Toasts (bottom-right)
+
+The `toast` widget (started by the bar) runs `notifications.js watch`, which prints the list
+whenever the database folder changes, and pops up a toast for each new notification, plus one
+when the playing track changes. To avoid double pop-ups, turn off Windows' own banners:
+Settings > System > Notifications > per app, "Show notification banners" off (notifications
+still land in the notification center, so the toasts and the dashboard still see them).
+
+"Buka pusat notifikasi" presses Win+N (`scripts/keys.ps1`); `explorer ms-actioncenter:`
+did nothing with WinRust's taskbar.

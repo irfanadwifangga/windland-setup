@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// One widget: dist/bar.html (panels live inside the bar's own window).
+// Two widgets: dist/bar.html (panels live inside the bar's own window) and dist/toast.html.
 export default defineConfig({
   plugins: [react()],
   base: './',
@@ -14,6 +14,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         bar: resolve(import.meta.dirname, 'bar.html'),
+        toast: resolve(import.meta.dirname, 'toast.html'),
       },
     },
   },
