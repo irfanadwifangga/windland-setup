@@ -80,15 +80,16 @@ export function eventsOn(events: CalendarEvent[], day: Date): CalendarEvent[] {
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || startOf(a).getTime() - startOf(b).getTime());
 }
 
-/** Set of YYYY-MM-DD days that have at least one event (for dots in the month grid). */
-export function busyDays(events: CalendarEvent[]): Set<string> {
-  const days = new Set<string>();
+/** Events per YYYY-MM-DD day (a multi-day event is listed on every day it covers), for the month grid's dots. */
+export function eventsByDay(events: CalendarEvent[]): Map<string, CalendarEvent[]> {
+  const days = new Map<string, CalendarEvent[]>();
   for (const event of events) {
     const start = startOf(event);
     const end = endOf(event);
     let d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
     do {
-      days.add(dayKey(d));
+      const key = dayKey(d);
+      days.set(key, [...(days.get(key) ?? []), event]);
       d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
     } while (d < end);
   }

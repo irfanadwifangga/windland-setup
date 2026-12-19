@@ -167,6 +167,11 @@ export async function shellExec(_program: string, args: string[] | string) {
       { id: 'b', title: 'Makan malam keluarga', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Rumah', calendar: 'Pribadi' },
       { id: 'c', title: 'Libur Natal', start: date(6), end: date(7), allDay: true, location: null, calendar: 'Libur' },
       { id: 'd', title: 'Daily standup', start: at(2, 9), end: at(2, 9, 15), allDay: false, location: 'Teams', calendar: 'Kantor' },
+      { id: 'e', title: 'Sprint planning', start: at(2, 13), end: at(2, 14), allDay: false, location: 'Teams', calendar: 'Kantor' },
+      { id: 'f', title: 'Gym', start: at(2, 17), end: at(2, 18), allDay: false, location: null, calendar: 'Pribadi' },
+      { id: 'g', title: 'Cuti bersama', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Libur' },
+      { id: 'h', title: 'Ulang tahun Rani', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Keluarga' },
+      { id: 'i', title: 'Nonton bareng', start: at(2, 20), end: at(2, 22), allDay: false, location: null, calendar: 'Keluarga' },
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, events }) };
   }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
@@ -13,7 +13,7 @@ import { MediaCard, VolumeCard } from '../shared/player';
 import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer } from './PanelLayer';
 import { SystemPanel } from './panels/SystemPanel';
-import { DashboardPanel } from './panels/DashboardPanel';
+import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 
@@ -30,8 +30,8 @@ const providers = zebar.createProviderGroup({
   dateLong: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
 });
 
-/** Panel widths in px; the dashboard is the wide one under the clock. */
-const PANEL_WIDTH: Record<PanelId, number> = { system: 380, media: 380, dashboard: 440 };
+/** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
+const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard'>, number> = { system: 380, media: 380 };
 
 export function Bar() {
   const output = useProviders(providers);
@@ -42,6 +42,8 @@ export function Bar() {
   const isOpen = (id: PanelId) => panels.open?.id === id;
   // Every 10 s while the dashboard is open, once a minute otherwise.
   const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
+  const [dashboardPage, setDashboardPage] = useState(0);
+  const panelWidth = !panels.open ? 380 : panels.open.id === 'dashboard' ? dashboardWidth(dashboardPage) : PANEL_WIDTH[panels.open.id];
 
   return (
     <div className="bar-root">
@@ -56,6 +58,7 @@ export function Bar() {
             className={`clock-button ${isOpen('dashboard') ? 'clock-button-open' : ''}`}
             onClick={event => {
               if (!isOpen('dashboard')) {
+                setDashboardPage(0); // always opens on the overview
                 void calendar.refresh(); // cheap: the script caches for 10 min
                 void notifications.refresh();
               }
@@ -97,7 +100,7 @@ export function Bar() {
         </div>
       </div>
 
-      <PanelLayer panels={panels} width={panels.open ? PANEL_WIDTH[panels.open.id] : 380}>
+      <PanelLayer panels={panels} width={panelWidth}>
         {isOpen('system') && (
           <SystemPanel
             cpu={output.cpu}
@@ -118,6 +121,8 @@ export function Bar() {
             notifications={notifications.state}
             time={output.clock?.formatted}
             date={output.dateLong?.formatted}
+            page={dashboardPage}
+            onPageChange={setDashboardPage}
             onDone={panels.close}
           />
         )}

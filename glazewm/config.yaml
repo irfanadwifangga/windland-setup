@@ -1,12 +1,15 @@
 # Windland - GlazeWM config (Hyprland-ish)
 # Modifier: alt (Win key is reserved by Windows for many shortcuts, e.g. Win+L).
-# Reload after editing: alt+shift+r
+# Reload after editing: alt+shift+r (also restarts the Zebar bar)
 
 general:
   # Zebar runs the windland bar (zebar/ in this repo, linked by install.ps1).
   startup_commands: ['shell-exec zebar']
   shutdown_commands: ['shell-exec taskkill /IM zebar.exe /F']
-  config_reload_commands: []
+  # alt+shift+r also restarts Zebar so bar changes show up. One cmd so the steps run in order:
+  # kill the old bar, wait ~1 s (ping, since timeout needs a console), start it again.
+  config_reload_commands:
+    - 'shell-exec --hide-window cmd /c taskkill /IM zebar.exe /F >nul 2>&1 & ping -n 2 127.0.0.1 >nul & start "" zebar'
   focus_follows_cursor: false
   toggle_workspace_on_refocus: false
   cursor_jump:
@@ -92,7 +95,8 @@ binding_modes:
 
 keybindings:
   # --- Apps ---
-  - commands: ['shell-exec wt']
+  # wezterm-gui (not wezterm.exe) so no extra console window flashes up.
+  - commands: ['shell-exec wezterm-gui']
     bindings: ['alt+enter']
   - commands: ['close']
     bindings: ['alt+q']

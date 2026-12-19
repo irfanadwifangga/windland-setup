@@ -379,21 +379,32 @@
 }
 
 .calendar-weekdays {
-  margin-bottom: 2px;
+  margin-bottom: 6px;
   font-size: 11px;
   color: var(--on-surface-variant);
 }
 
 .calendar-day {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  gap: 5px;
+  /* Square, centred in its grid cell (the cells themselves are taller than wide). */
+  width: 50px;
+  height: 50px;
+  place-self: center;
+  padding: 0;
+  border-radius: 10px;
   color: inherit;
-  margin: 0 auto;
-  border-radius: 50%;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.calendar-day:hover:not(.calendar-day-today) {
+  background: var(--surface-container-high);
 }
 
 .calendar-day-sunday {
@@ -404,10 +415,40 @@
   opacity: 0.35;
 }
 
+.calendar-day-selected:not(.calendar-day-today) {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+
 .calendar-day-today {
   background: var(--primary);
   color: var(--on-primary);
   font-weight: 700;
+}
+
+/* One dot per event, in its calendar's colour; "+N" past four. */
+.calendar-dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 6px;
+}
+
+.calendar-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+/* Calendar colours get lost on the lavender square: today's dots are plain dark. */
+.calendar-day-today .calendar-dot {
+  background: var(--on-primary) !important;
+}
+
+.calendar-dots-more {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.8;
 }
 
 /* Dashboard (under the clock) */
@@ -416,19 +457,26 @@
   padding-bottom: 10px;
 }
 
-/* Fixed height: switching pages never resizes the window. */
+/* Fixed height: switching pages never resizes the window. The strip holds the pages side by side. */
 .dashboard-pages {
   position: relative;
   height: 520px;
+  overflow: hidden;
+}
+
+.dashboard-strip {
+  display: flex;
+  gap: 32px; /* PAGE_GAP in DashboardPanel.tsx */
+  height: 100%;
+  touch-action: pan-y;
 }
 
 .dashboard-page {
-  position: absolute;
-  inset: 0;
-  touch-action: pan-y;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
 }
 
 .dots {
@@ -590,7 +638,7 @@
   opacity: 0.6;
 }
 
-/* Calendar page: grid on top, the selected day's events fill the rest. */
+/* Calendar page: month grid on the left, the selected day's agenda on the right. */
 .calendar-card {
   display: flex;
   flex-direction: column;
@@ -598,58 +646,64 @@
   min-height: 0;
 }
 
-button.calendar-day {
-  padding: 0;
-  font-size: inherit;
-  transition: background-color 0.15s ease;
-}
-
-button.calendar-day:hover:not(.calendar-day-today) {
-  background: var(--surface-container-high);
-}
-
-.calendar-day-selected:not(.calendar-day-today) {
-  box-shadow: inset 0 0 0 1.5px var(--primary);
-}
-
-.calendar-day-busy {
-  position: relative;
-}
-
-.calendar-day-busy::after {
-  content: '';
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--tertiary);
-}
-
-.calendar-day-today.calendar-day-busy::after {
-  background: var(--on-primary);
-}
-
-.calendar-events {
-  display: flex;
-  flex-direction: column;
+.calendar-layout {
+  display: grid;
+  grid-template-columns: 392px 1fr;
+  gap: 18px;
   flex: 1;
   min-height: 0;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
 }
 
-.calendar-events-title {
-  margin-bottom: 6px;
+.calendar-month {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-days {
+  flex: 1;
+  grid-template-rows: repeat(6, 1fr);
+  gap: 4px;
+}
+
+button.calendar-day {
+  font-size: 14px;
+}
+
+.calendar-agenda {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-left: 18px;
+  border-left: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.calendar-agenda-head {
+  margin-bottom: 12px;
+}
+
+.calendar-agenda-weekday {
+  font-size: 20px;
   font-weight: 600;
   text-transform: capitalize;
 }
 
-.calendar-events .events {
+.calendar-agenda-date {
+  color: var(--on-surface-variant);
+}
+
+.calendar-agenda-count {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.calendar-agenda .events {
   overflow-y: auto;
+  min-height: 0;
 }
 
 /* Event lists */

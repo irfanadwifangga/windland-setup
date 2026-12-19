@@ -50,5 +50,11 @@ export const ringOpacity = active.ringOpacity;
 /** How far cards slide in from the right when the sidebar opens (px). */
 export const enterOffset = active.enterOffset;
 
+/**
+ * Dashboard page change: the pages slide as one strip while the panel resizes, no fade.
+ * Critically damped (no overshoot) and a bit slower than `snappy`, so it reads as one calm glide.
+ */
+export const pageGlide: Transition = { type: 'spring', stiffness: 220, damping: 30 };
+
 /** Scale for elements that should react a bit more than plain buttons. */
 export const emphasisScale = 1 + (hoverScale - 1) * 1.5;

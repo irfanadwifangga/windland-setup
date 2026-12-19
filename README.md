@@ -40,7 +40,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 
 | Keys | Action |
 |---|---|
-| `alt+enter` | Open Windows Terminal |
+| `alt+enter` | Open WezTerm |
 | `alt+q` | Close window |
 | `alt+h/j/k/l` or arrows | Focus left/down/up/right |
 | `alt+shift+h/j/k/l` | Move window |
@@ -54,7 +54,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+t` | Flip tiling direction |
 | `alt+m` | Minimize |
 | `alt+r` | Resize mode (h/j/k/l, `esc` to exit) |
-| `alt+shift+r` | Reload config |
+| `alt+shift+r` | Reload config and restart the Zebar bar |
 | `alt+shift+p` | Pause WM (handy for games) |
 | `alt+shift+e` | Quit GlazeWM |
 

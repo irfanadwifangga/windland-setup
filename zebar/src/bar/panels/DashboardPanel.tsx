@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { animate, motion, useMotionValue } from 'motion/react';
 import type { GlazeWmOutput, WeatherOutput } from 'zebar';
-import { snappy } from '../../shared/motion';
+import { pageGlide } from '../../shared/motion';
 import type { CalendarState } from '../../shared/calendar';
 import { NotificationsCard } from './NotificationsCard';
 import { useHiddenNotifications, type NotificationsState } from '../../shared/notifications';
@@ -18,30 +18,55 @@ interface DashboardPanelProps {
   date: string | undefined;
   calendar: CalendarState;
   notifications: NotificationsState;
+  /** Current page; owned by the bar because the panel's width depends on it. */
+  page: number;
+  onPageChange: (page: number) => void;
   /** Called after an action that should close the dashboard (e.g. focusing a window). */
   onDone: () => void;
 }
 
 const PAGES = ['Overview', 'Calendar'] as const;
+/** Panel width per page (px): the calendar page is wide (month grid + agenda side by side). */
+const PAGE_WIDTHS = [440, 760];
+/** Dropdown padding (16px) and border (1px) on both sides. */
+const PANEL_CHROME = 34;
+/** Space between pages on the strip, so the next page is fully out of view. */
+const PAGE_GAP = 32;
 /** How far (px, velocity included) a drag must go to switch pages. */
 const SWIPE_PX = 70;
+
+/** Width of the dashboard panel on a page, kept inside the screen. */
+export function dashboardWidth(page: number) {
+  return Math.min(PAGE_WIDTHS[page] ?? PAGE_WIDTHS[0], window.innerWidth - 16);
+}
 
 /**
  * Opened from the clock. Pages with dots so it stays compact:
  *   1. time, weather + city, workspaces (scrolls), notifications
  *   2. calendar with the selected day's events (opens on today)
  * Every page has the same fixed height, so switching never resizes the window.
- * Switch pages with the dots, by dragging the page sideways, or with the Left/Right keys.
+ * The pages sit side by side on one strip that slides while the panel widens or narrows
+ * (same spring, no fade). Switch with the dots, by dragging sideways, or with Left/Right.
  */
-export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, onDone }: DashboardPanelProps) {
-  const [[page, direction], setPage] = useState<[number, number]>([0, 0]);
+export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
   const [dragging, setDragging] = useState(false);
   const draggedFar = useRef(false);
 
+  const widths = PAGES.map((_, index) => dashboardWidth(index) - PANEL_CHROME);
+  const offsets = widths.map((_, index) => widths.slice(0, index).reduce((sum, width) => sum + width + PAGE_GAP, 0));
+  const x = useMotionValue(-offsets[page]);
+
+  // Slide the strip to the current page (also after a drag that didn't switch).
+  function settle(target = page) {
+    void animate(x, -offsets[target], pageGlide);
+  }
+
+  useEffect(() => settle(), [page]);
+
   function goTo(next: number) {
-    if (next < 0 || next >= PAGES.length || next === page) return;
-    setPage([next, next > page ? 1 : -1]);
+    if (next < 0 || next >= PAGES.length || next === page) return settle();
+    onPageChange(next);
   }
 
   useEffect(() => {
@@ -57,65 +82,53 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, n
     <>
       <Triangles />
       <div className="dashboard-pages">
-        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-          <motion.div
-            key={page}
-            custom={direction}
-            variants={{
-              enter: (d: number) => ({ x: d * 40, opacity: 0 }),
-              center: { x: 0, opacity: 1 },
-              exit: (d: number) => ({ x: d * -40, opacity: 0 }),
-            }}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={snappy}
-            // Swipe between pages: press anywhere on the page and drag sideways.
-            drag="x"
-            dragDirectionLock
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.25}
-            dragSnapToOrigin
-            onDragStart={() => {
+        <motion.div
+          className={`dashboard-strip ${dragging ? 'dashboard-dragging' : ''}`}
+          style={{ x }}
+          // Swipe between pages: press anywhere on the page and drag sideways.
+          drag="x"
+          dragDirectionLock
+          dragConstraints={{ left: -offsets[offsets.length - 1], right: 0 }}
+          dragElastic={0.15}
+          dragMomentum={false}
+          onDragStart={() => {
+            draggedFar.current = false;
+            setDragging(true);
+          }}
+          onDrag={(_, info) => {
+            if (Math.abs(info.offset.x) > 6) draggedFar.current = true;
+          }}
+          onDragEnd={(_, info) => {
+            setDragging(false);
+            const swipe = info.offset.x + info.velocity.x * 0.2;
+            if (swipe < -SWIPE_PX) goTo(page + 1);
+            else if (swipe > SWIPE_PX) goTo(page - 1);
+            else settle();
+          }}
+          // A drag must not also count as a click on whatever was under the pointer.
+          onClickCapture={event => {
+            if (draggedFar.current) {
+              event.stopPropagation();
+              event.preventDefault();
               draggedFar.current = false;
-              setDragging(true);
-            }}
-            onDrag={(_, info) => {
-              if (Math.abs(info.offset.x) > 6) draggedFar.current = true;
-            }}
-            onDragEnd={(_, info) => {
-              setDragging(false);
-              const swipe = info.offset.x + info.velocity.x * 0.2;
-              if (swipe < -SWIPE_PX) goTo(page + 1);
-              else if (swipe > SWIPE_PX) goTo(page - 1);
-            }}
-            // A drag must not also count as a click on whatever was under the pointer.
-            onClickCapture={event => {
-              if (draggedFar.current) {
-                event.stopPropagation();
-                event.preventDefault();
-                draggedFar.current = false;
-              }
-            }}
-            className={`dashboard-page ${dragging ? 'dashboard-dragging' : ''}`}
-          >
-            {page === 0 ? (
-              <>
-                <header className="dashboard-header">
-                  <div>
-                    <div className="dashboard-time">{time}</div>
-                    <div className="dashboard-date">{date}</div>
-                  </div>
-                  <WeatherChip weather={weather} city={city} />
-                </header>
-                <WorkspaceOverview glazewm={glazewm} onFocus={onDone} />
-                <NotificationsCard state={hidden.visible} limit={3} onHide={hidden.hide} onHideAll={hidden.hideAll} onOpened={onDone} />
-              </>
-            ) : (
-              <Calendar state={calendar} />
-            )}
-          </motion.div>
-        </AnimatePresence>
+            }
+          }}
+        >
+          <div className="dashboard-page" style={{ width: widths[0] }} inert={page !== 0}>
+            <header className="dashboard-header">
+              <div>
+                <div className="dashboard-time">{time}</div>
+                <div className="dashboard-date">{date}</div>
+              </div>
+              <WeatherChip weather={weather} city={city} />
+            </header>
+            <WorkspaceOverview glazewm={glazewm} onFocus={onDone} />
+            <NotificationsCard state={hidden.visible} limit={3} onHide={hidden.hide} onHideAll={hidden.hideAll} onOpened={onDone} />
+          </div>
+          <div className="dashboard-page" style={{ width: widths[1] }} inert={page !== 1}>
+            <Calendar state={calendar} />
+          </div>
+        </motion.div>
       </div>
 
       <nav className="dots" aria-label="Dashboard pages">
