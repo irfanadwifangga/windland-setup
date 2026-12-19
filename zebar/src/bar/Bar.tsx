@@ -254,7 +254,7 @@ function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpe
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
             {session.isPlaying && <Equalizer />}
-            <Marquee className="media-text" hoverOnly>
+            <Marquee className="media-text">
               {session.title ?? 'Unknown'}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
             </Marquee>
