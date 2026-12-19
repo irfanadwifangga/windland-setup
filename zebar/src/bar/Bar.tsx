@@ -1,9 +1,10 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, PanelRight, Pause } from 'lucide-react';
+import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, PanelRight, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { bouncy, emphasisScale } from '../shared/motion';
+import { appIcon, windowsIn } from '../shared/apps';
 
 const providers = zebar.createProviderGroup({
   glazewm: { type: 'glazewm' },
@@ -23,13 +24,12 @@ export function Bar() {
 
   return (
     <div className="bar">
-      <div className="bar-side bar-left">
-        <MediaChip media={output.media} />
-      </div>
+      <div className="bar-side bar-left">{output.glazewm && <ActiveWindow glazewm={output.glazewm} />}</div>
 
       <div className="bar-center">{output.glazewm && <Workspaces glazewm={output.glazewm} />}</div>
 
       <div className="bar-side bar-right">
+        <MediaChip media={output.media} />
         {output.glazewm && output.glazewm.bindingModes.length > 0 && (
           <Pressable
             className="chip chip-accent"
@@ -78,6 +78,7 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
     <div className="workspaces">
       {glazewm.currentWorkspaces.map(workspace => {
         const active = workspace.hasFocus || workspace.isDisplayed;
+        const icons = uniqueIcons(windowsIn(workspace).map(w => w.processName)).slice(0, 3);
         return (
           <Pressable
             key={workspace.name}
@@ -89,11 +90,54 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
           >
             {active && <motion.span layoutId="workspace-pill" className="workspace-pill" transition={bouncy} />}
             <span className="workspace-label">{workspace.displayName ?? workspace.name}</span>
+            {icons.map(({ key, Icon }) => (
+              <Icon key={key} size={12} className="workspace-app" aria-hidden />
+            ))}
           </Pressable>
         );
       })}
     </div>
   );
+}
+
+/** One icon per distinct app, keeping first-seen order. */
+function uniqueIcons(processNames: string[]) {
+  const seen = new Map<LucideIcon, string>();
+  for (const name of processNames) {
+    const Icon = appIcon(name);
+    if (!seen.has(Icon)) seen.set(Icon, name);
+  }
+  return [...seen].map(([Icon, key]) => ({ Icon, key }));
+}
+
+/** Icon + title of the focused window; empty when the desktop/workspace itself has focus. */
+function ActiveWindow({ glazewm }: { glazewm: GlazeWm }) {
+  const focused = glazewm.focusedContainer;
+  const win = focused && "title" in focused ? focused : null;
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {win && (
+        <motion.div
+          key={win.id}
+          className="active-window"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.15 }}
+          title={win.title}
+        >
+          <ActiveWindowIcon processName={win.processName} />
+          <span className="active-window-title">{win.title || win.processName}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ActiveWindowIcon({ processName }: { processName: string }) {
+  const Icon = appIcon(processName);
+  return <Icon size={14} className="active-window-icon" aria-hidden />;
 }
 
 type Media = Output['media'];

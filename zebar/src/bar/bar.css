@@ -86,8 +86,10 @@
 }
 
 .workspace {
-  width: 24px;
+  gap: 4px;
+  min-width: 24px;
   height: 22px;
+  padding: 0 7px;
   border-radius: 11px;
   font-size: 12px;
   font-weight: 600;
@@ -96,8 +98,14 @@
 }
 
 .workspace-active {
-  width: 38px;
+  min-width: 38px;
+  padding: 0 10px;
   color: var(--on-primary);
+}
+
+.workspace-app {
+  position: relative;
+  opacity: 0.75;
 }
 
 .workspace-pill {
@@ -140,4 +148,26 @@
   border-radius: 1px;
   background: var(--primary);
   transform-origin: bottom;
+}
+
+/* Active window */
+.active-window {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 420px;
+  padding: 0 6px;
+}
+
+.active-window-icon {
+  flex: none;
+  color: var(--primary);
+}
+
+.active-window-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
 }

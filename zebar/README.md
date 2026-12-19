@@ -5,8 +5,8 @@ Top bar + slide-in sidebar for GlazeWM. Material 3 dark theme with osu!-style mo
 
 | Widget | What |
 |---|---|
-| `bar` | Workspaces, media chip, CPU/RAM/battery, clock, sidebar button |
-| `sidebar` | Quick settings (Wi-Fi, Bluetooth, dark mode, DND shortcut), volume, now playing, system meters. `alt+n` opens it; closes on Esc, X, or clicking elsewhere. Seek bar uses `scripts/media.ps1`, toggles use `scripts/quick.ps1` |
+| `bar` | Active window, workspaces with app icons, media chip, CPU/RAM/battery, clock, sidebar button |
+| `sidebar` | Workspace overview (click a window to focus it), volume, now playing, system meters. `alt+n` opens it; closes on Esc, X, or clicking elsewhere. Seek bar uses `scripts/media.ps1` |
 
 ## Develop
 
@@ -23,11 +23,16 @@ After a build, reload the widget from the Zebar tray menu (or restart Zebar).
 
 ## Helper scripts
 
-Zebar has no API for seeking or for Wi-Fi/Bluetooth/theme, so the sidebar runs small
-Windows PowerShell 5.1 scripts (WinRT needs 5.1, not `pwsh`). Allowed commands are
+Zebar has no API for seeking or the live media position, so the sidebar runs a small
+Windows PowerShell 5.1 script (WinRT needs 5.1, not `pwsh`). Allowed commands are
 locked down in `zpack.json` -> `privileges.shellCommands`. Test them by hand:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\quick.ps1 status
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\media.ps1 timeline
 ```
+
+## Division of labour with WinRust
+
+System settings (Wi-Fi/Bluetooth lists, brightness, night light, …) live in WinRust's
+quick settings panel. This pack only does what WinRust can't: GlazeWM awareness
+(workspaces, windows), media, and system info.

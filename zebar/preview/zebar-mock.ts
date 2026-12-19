@@ -4,14 +4,38 @@
  */
 type Listener = (output: Record<string, unknown>) => void;
 
-const workspaces = ['1', '2', '3', '4', '5'];
-let focused = '2';
+// Fake GlazeWM state: workspaces with windows.
+const layout: Record<string, [string, string][]> = {
+  '1': [['chrome', 'GitHub - glzr-io/zebar: Customizable desktop widgets'], ['Code', 'Sidebar.tsx - windland-setup - Visual Studio Code']],
+  '2': [['WindowsTerminal', 'pwsh - windland-setup'], ['Notion', 'Windows Ricing (Windland)']],
+  '3': [['Spotify', 'Spotify Premium'], ['Discord', '#general - Discord']],
+  '4': [['Claude', 'Claude']],
+};
+let focusedId = '2-0';
 let playing = true;
 let volume = 42;
 let muted = false;
 
+function windowsOf(name: string) {
+  return (layout[name] ?? []).map(([processName, title], i) => ({
+    id: `${name}-${i}`,
+    type: 'window',
+    processName,
+    title,
+    hasFocus: `${name}-${i}` === focusedId,
+  }));
+}
+
 function workspaceList() {
-  return workspaces.map(name => ({ name, displayName: null, hasFocus: name === focused, isDisplayed: name === focused }));
+  const focusedWs = focusedId.split('-')[0];
+  return Object.keys(layout).map(name => ({
+    id: `ws-${name}`,
+    name,
+    displayName: null,
+    hasFocus: name === focusedWs,
+    isDisplayed: name === focusedWs,
+    children: windowsOf(name),
+  }));
 }
 
 export function createProviderGroup(config: Record<string, { type: string; formatting?: string }>) {
@@ -26,18 +50,25 @@ export function createProviderGroup(config: Record<string, { type: string; forma
     const now = new Date();
     for (const [key, cfg] of Object.entries(config)) {
       switch (cfg.type) {
-        case 'glazewm':
+        case 'glazewm': {
+          const workspaces = workspaceList();
+          const focused = workspaces.flatMap(w => w.children).find(w => w.hasFocus) ?? workspaces[0];
           outputMap[key] = {
-            currentWorkspaces: workspaceList(),
+            currentWorkspaces: workspaces,
+            allWorkspaces: workspaces,
+            focusedContainer: focused,
             bindingModes: [],
             isPaused: false,
             runCommand: (cmd: string) => {
-              const match = cmd.match(/focus --workspace (\S+)/);
-              if (match) focused = match[1];
+              const ws = cmd.match(/focus --workspace (\S+)/);
+              if (ws) focusedId = `${ws[1]}-0`;
+              const win = cmd.match(/focus --container-id (\S+)/);
+              if (win) focusedId = win[1];
               emit();
             },
           };
           break;
+        }
         case 'media':
           outputMap[key] = {
             currentSession: {
@@ -96,20 +127,8 @@ export function startWidgetPreset(widget: string) {
 // Fake media.ps1: the song is already 1:40 in when the sidebar opens.
 let mockPosition = 100;
 let mockAt = Date.now();
-const quick = { wifi: { present: true, on: true }, bluetooth: { present: true, on: false }, dark: true };
-export async function shellExec(program: string, args: string[] | string) {
-  if (program === 'explorer') {
-    console.log('[mock] open', args);
-    return { code: 1, signal: null, stderr: '', stdout: '' };
-  }
+export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
-  if (args.some(a => a.endsWith('quick.ps1'))) {
-    await new Promise(r => setTimeout(r, 600)); // PowerShell is slow to start
-    const [key, state] = args.slice(-2);
-    if (key === 'wifi' || key === 'bluetooth') quick[key].on = state === 'on';
-    if (key === 'dark') quick.dark = state === 'on';
-    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, ...quick }) };
-  }
   const action = args[args.length - 1] === 'timeline' ? 'timeline' : 'seek';
   if (action === 'seek') {
     mockPosition = Number(args[args.length - 1]);

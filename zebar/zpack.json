@@ -68,14 +68,6 @@
           {
             "program": "powershell",
             "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 (timeline|seek \\d+(\\.\\d+)?)$"
-          },
-          {
-            "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\quick\\.ps1 (status|(wifi|bluetooth|dark) (on|off))$"
-          },
-          {
-            "program": "explorer",
-            "argsRegex": "^ms-settings:[a-z-]+$"
           }
         ]
       },
@@ -86,7 +78,7 @@
           "offsetX": "0px",
           "offsetY": "40px",
           "width": "400px",
-          "height": "790px",
+          "height": "860px",
           "monitorSelection": {
             "type": "primary"
           },

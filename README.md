@@ -70,7 +70,10 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 
 ## Roadmap
 
-- [x] Sidebar v2: Wi-Fi / Bluetooth / dark mode toggles, Do Not Disturb shortcut
+- [x] Workspace + window awareness (active window, app icons, overview)
+- [ ] Album art
+- [ ] CPU/RAM graphs, calendar, weather
+- [ ] Volume OSD
 
 ### Small things (later)
 

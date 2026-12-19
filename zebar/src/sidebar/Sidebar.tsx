@@ -20,7 +20,7 @@ import { Pressable } from '../shared/Pressable';
 import { bouncy, emphasisScale, enterOffset, snappy } from '../shared/motion';
 import { Triangles } from './Triangles';
 import { runScript } from './helpers';
-import { QuickSettings } from './QuickSettings';
+import { WorkspaceOverview } from './WorkspaceOverview';
 import { Card, cardVariants } from './Card';
 
 const providers = zebar.createProviderGroup({
@@ -29,7 +29,7 @@ const providers = zebar.createProviderGroup({
   cpu: { type: 'cpu' },
   memory: { type: 'memory' },
   battery: { type: 'battery' },
-  network: { type: 'network' },
+  glazewm: { type: 'glazewm' },
   date: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
   clock: { type: 'date', formatting: 'HH:mm' },
 });
@@ -71,7 +71,7 @@ export function Sidebar() {
             </Pressable>
           </motion.header>
 
-          <QuickSettings ssid={output.network?.defaultGateway?.ssid ?? null} onNavigate={close} />
+          {output.glazewm && <WorkspaceOverview glazewm={output.glazewm} onFocus={close} />}
           <VolumeCard audio={output.audio} />
           <MediaCard media={output.media} />
           <SystemCard output={output} />

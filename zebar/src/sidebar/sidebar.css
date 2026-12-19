@@ -9,7 +9,10 @@
   gap: 10px;
   max-height: 100%;
   padding: 16px;
-  overflow: hidden;
+  /* Scroll instead of clipping when many workspaces/windows are open. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   border-radius: var(--radius-panel);
   background: var(--surface-container-low);
   border: 1px solid var(--outline-variant);
@@ -259,82 +262,90 @@
   box-shadow: 0 0 0 3px rgb(208 188 255 / 0.35);
 }
 
-/* Quick settings */
-.tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Workspace overview */
+.overview {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  /* Fade the last row so it is clear the list scrolls. */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  margin-right: -6px;
+  padding-right: 6px;
 }
 
-.tile {
-  justify-content: flex-start;
+.overview::-webkit-scrollbar {
+  width: 4px;
+}
+
+.overview::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--outline-variant);
+}
+
+.overview-workspace {
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
-  min-width: 0;
-  height: 56px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  text-align: left;
-  transition: background-color 0.2s, color 0.2s;
 }
 
-.tile:hover:not(:disabled) {
+.overview-badge {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
   background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.tile-on,
-.tile-on:hover:not(:disabled) {
+.overview-badge-active {
   background: var(--primary);
   color: var(--on-primary);
 }
 
-.tile:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.tile-busy {
-  animation: tile-pulse 0.9s ease-in-out infinite;
-}
-
-@keyframes tile-pulse {
-  50% {
-    opacity: 0.6;
-  }
-}
-
-.tile-icon {
-  display: inline-flex;
-  flex: none;
-}
-
-.tile-text {
+.overview-windows {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
-.tile-label {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tile-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  opacity: 0.8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tiles-error {
-  margin-top: 8px;
+.overview-empty {
+  line-height: 28px;
   font-size: 12px;
-  color: var(--error);
+  color: var(--outline);
+}
+
+.overview-window {
+  justify-content: flex-start;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  min-width: 0;
+  text-align: left;
+}
+
+.overview-window:hover {
+  background: var(--surface-container-high);
+}
+
+.overview-window-focused {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.overview-window-icon {
+  flex: none;
+  color: var(--primary);
+}
+
+.overview-window-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
