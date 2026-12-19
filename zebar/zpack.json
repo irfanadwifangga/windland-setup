@@ -19,14 +19,20 @@
       "resizable": false,
       "transparent": true,
       "includeFiles": [
-        "dist/**"
+        "dist/**",
+        "scripts/**"
       ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
       },
       "privileges": {
-        "shellCommands": []
+        "shellCommands": [
+          {
+            "program": "powershell",
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 art$"
+          }
+        ]
       },
       "presets": [
         {
@@ -67,7 +73,7 @@
         "shellCommands": [
           {
             "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 (timeline|seek \\d+(\\.\\d+)?)$"
+            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)$"
           }
         ]
       },
@@ -78,7 +84,7 @@
           "offsetX": "0px",
           "offsetY": "40px",
           "width": "400px",
-          "height": "860px",
+          "height": "900px",
           "monitorSelection": {
             "type": "primary"
           },

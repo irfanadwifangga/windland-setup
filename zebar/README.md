@@ -23,12 +23,13 @@ After a build, reload the widget from the Zebar tray menu (or restart Zebar).
 
 ## Helper scripts
 
-Zebar has no API for seeking or the live media position, so the sidebar runs a small
+Zebar has no API for seeking, the live media position or album art, so the sidebar runs a small
 Windows PowerShell 5.1 script (WinRT needs 5.1, not `pwsh`). Allowed commands are
 locked down in `zpack.json` -> `privileges.shellCommands`. Test them by hand:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\media.ps1 timeline
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\media.ps1 art
 ```
 
 ## Division of labour with WinRust

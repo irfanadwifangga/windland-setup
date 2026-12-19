@@ -129,6 +129,11 @@ let mockPosition = 100;
 let mockAt = Date.now();
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
+  if (args[args.length - 1] === 'art') {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb3"/><stop offset="1" stop-color="#5b3cc4"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></svg>`;
+    const dataUrl = `data:image/svg+xml;base64,${btoa(svg)}`;
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, title: 'Night Drive', dataUrl }) };
+  }
   const action = args[args.length - 1] === 'timeline' ? 'timeline' : 'seek';
   if (action === 'seek') {
     mockPosition = Number(args[args.length - 1]);

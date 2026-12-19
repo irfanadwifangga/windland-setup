@@ -8,9 +8,10 @@ export const cardVariants = {
   shown: { x: 0, opacity: 1, transition: bouncy },
 };
 
-export function Card({ title, children }: { title: string; children: ReactNode }) {
+export function Card({ title, children, className = '', background }: { title: string; children: ReactNode; className?: string; background?: ReactNode }) {
   return (
-    <motion.section className="card" variants={cardVariants}>
+    <motion.section className={`card ${className}`} variants={cardVariants}>
+      {background}
       <h2 className="card-title">{title}</h2>
       {children}
     </motion.section>

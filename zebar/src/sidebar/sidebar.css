@@ -29,6 +29,8 @@
 
 .panel > :not(.triangles) {
   position: relative;
+  /* The panel scrolls; cards must keep their height instead of shrinking to fit. */
+  flex-shrink: 0;
 }
 
 .panel-header {
@@ -154,6 +156,61 @@
 }
 
 /* Media */
+.media-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.media-card > :not(.media-backdrop) {
+  position: relative;
+}
+
+.media-backdrop {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  object-fit: cover;
+  filter: blur(28px) saturate(1.3);
+  pointer-events: none;
+}
+
+.media-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.media-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-container-highest);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.media-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.media-art-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--on-surface-variant);
+}
+
+.media-meta {
+  min-width: 0;
+}
+
 .media-title {
   font-size: 16px;
   font-weight: 600;

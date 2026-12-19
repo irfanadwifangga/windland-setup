@@ -71,7 +71,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 ## Roadmap
 
 - [x] Workspace + window awareness (active window, app icons, overview)
-- [ ] Album art
+- [x] Album art
 - [ ] CPU/RAM graphs, calendar, weather
 - [ ] Volume OSD
 

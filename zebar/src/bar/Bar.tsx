@@ -5,6 +5,7 @@ import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { bouncy, emphasisScale } from '../shared/motion';
 import { appIcon, windowsIn } from '../shared/apps';
+import { useAlbumArt } from '../shared/media';
 
 const providers = zebar.createProviderGroup({
   glazewm: { type: 'glazewm' },
@@ -143,7 +144,8 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
 type Media = Output['media'];
 
 function MediaChip({ media }: { media: Media }) {
-  const session = media?.currentSession;
+  const session = media?.currentSession ?? null;
+  const art = useAlbumArt(session);
 
   return (
     <AnimatePresence>
@@ -161,7 +163,8 @@ function MediaChip({ media }: { media: Media }) {
             onClick={() => media?.togglePlayPause()}
             title={session.isPlaying ? 'Pause' : 'Play'}
           >
-            {session.isPlaying ? <Equalizer /> : <Music2 size={14} />}
+            {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
+            {session.isPlaying && <Equalizer />}
             <span className="media-text">
               {session.title ?? 'Unknown'}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}

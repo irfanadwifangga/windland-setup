@@ -4,6 +4,7 @@ import {
   BatteryCharging,
   BatteryFull,
   Cpu,
+  Music2,
   MemoryStick,
   Pause,
   Play,
@@ -19,7 +20,8 @@ import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { bouncy, emphasisScale, enterOffset, snappy } from '../shared/motion';
 import { Triangles } from './Triangles';
-import { runScript } from './helpers';
+import { runScript } from '../shared/scripts';
+import { useAlbumArt } from '../shared/media';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { Card, cardVariants } from './Card';
 
@@ -204,12 +206,38 @@ function VolumeCard({ audio }: { audio: Output['audio'] }) {
 function MediaCard({ media }: { media: Output['media'] }) {
   const session = media?.currentSession ?? null;
   const timeline = useTimeline(session);
+  const art = useAlbumArt(session);
   if (!media || !session) return null;
 
   return (
-    <Card title="Now playing">
-      <div className="media-title">{session.title ?? 'Unknown'}</div>
-      <div className="card-sub">{session.artist ?? '\u00a0'}</div>
+    <Card
+      title="Now playing"
+      className="media-card"
+      background={
+        <AnimatePresence>
+          {art && (
+            <motion.img key={art.slice(-32)} src={art} alt="" className="media-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} />
+          )}
+        </AnimatePresence>
+      }
+    >
+      <div className="media-head">
+        <div className="media-art">
+          <AnimatePresence mode="wait">
+            {art ? (
+              <motion.img key={art.slice(-32)} src={art} alt="" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={bouncy} />
+            ) : (
+              <motion.span key="placeholder" className="media-art-placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <Music2 size={24} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="media-meta">
+          <div className="media-title">{session.title ?? 'Unknown'}</div>
+          <div className="card-sub">{session.artist ?? '\u00a0'}</div>
+        </div>
+      </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
         <Pressable className="round-button" onClick={() => media.previous()} aria-label="Previous">
