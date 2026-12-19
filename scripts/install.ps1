@@ -1,9 +1,12 @@
 #Requires -Version 7
 <#
   Windland installer.
-  - Installs GlazeWM and Zebar via winget (skips ones already installed).
+  - Installs GlazeWM, Zebar, Bun and WezTerm via winget (skips ones already installed).
+    Bun runs the bar's helper scripts (calendar, notifications) and glazewm/zoom.ts (alt+f);
+    WezTerm is the terminal on alt+enter.
   - Links the windland Zebar pack (zebar/ in this repo) into ~/.glzr/zebar with a
-    directory junction (no admin needed) and makes it Zebar's only startup widget.
+    directory junction (no admin needed) and makes its bar Zebar's only startup widget
+    (the bar starts the bottom-right toast widget itself).
   - Points GlazeWM at this repo's config through the GLAZEWM_CONFIG_PATH user env var,
     so no symlink (and no admin / Developer Mode) is needed.
   Usage:  pwsh -File .\scripts\install.ps1  [-SkipApps]
@@ -27,7 +30,9 @@ if (-not $SkipApps) {
 
     $apps = @(
         'glzr-io.glazewm',
-        'glzr-io.zebar'
+        'glzr-io.zebar',
+        'Oven-sh.Bun',
+        'wez.wezterm'
     )
 
     foreach ($id in $apps) {
@@ -76,5 +81,8 @@ Write-Host '[ok] Zebar startup widget: windland/bar' -ForegroundColor Green
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor Yellow
 Write-Host '  1. Sign out / sign in (or restart Explorer) so the env var is picked up.'
-Write-Host '  2. Start GlazeWM from the Start menu.'
-Write-Host '  Reload config any time with alt+shift+r.'
+Write-Host '  2. Start GlazeWM from the Start menu (it starts Zebar).'
+Write-Host '  3. Optional: Google Calendar in the dashboard, see zebar\README.md (secret iCal address).'
+Write-Host '  4. Optional: turn off Windows notification banners per app (Settings > System >'
+Write-Host '     Notifications) so the bottom-right toasts are not doubled.'
+Write-Host '  Reload config and restart the bar any time with alt+shift+r.'

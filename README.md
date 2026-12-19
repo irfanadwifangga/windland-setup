@@ -1,13 +1,16 @@
 # Windland
 
-Hyprland-ish setup for Windows: tiling, keyboard-driven, with a custom top bar and dropdown panels.
-Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (search, debloat); its bar is meant to be turned off.
+Hyprland-ish setup for Windows: tiling, keyboard-driven, with a floating top bar, dropdown panels and
+bottom-right toasts. Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (search, debloat,
+system settings and its floating bottom bar).
 
 | Part | Tool |
 |---|---|
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
 | Launcher | WinRust search (`alt+space`, not managed here) |
+| Scripts | [Bun](https://bun.sh) (calendar, notifications, `alt+f` zoom) |
+| Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
 ## Install
 
@@ -18,18 +21,20 @@ Checkpoint-Computer -Description 'Before Windland' -RestorePointType MODIFY_SETT
 pwsh -File .\scripts\install.ps1
 ```
 
-The script installs GlazeWM and Zebar with winget, sets `GLAZEWM_CONFIG_PATH` to
+The script installs GlazeWM, Zebar, Bun and WezTerm with winget, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
 
-Undo the config pointer: `pwsh -File .\scripts\uninstall.ps1`.
+Undo: `pwsh -File .\scripts\uninstall.ps1` (removes the config pointer and the pack link, apps stay).
+Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCALAPPDATA%\windland` (cache).
 
 ## Repo layout
 
 | Path | What |
 |---|---|
 | `glazewm/config.yaml` | GlazeWM config (read via `GLAZEWM_CONFIG_PATH`) |
-| `zebar/` | Zebar pack `windland`: bar with dropdown panels (Vite + React + TS), helper scripts in `zebar/scripts/` |
+| `glazewm/zoom.ts` | `alt+f`: the focused window alone below the bar (GlazeWM IPC, run with bun) |
+| `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS), helper scripts in `zebar/scripts/` |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
 After changing anything in `zebar/src`, run `bun run build` in `zebar/` and commit `zebar/dist/` too.
