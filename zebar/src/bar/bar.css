@@ -15,8 +15,27 @@
   min-width: 0;
 }
 
+.bar-left {
+  gap: 10px;
+}
+
+.bar-left > .workspaces {
+  flex: none;
+}
+
 .bar-right {
   justify-content: flex-end;
+  /* On narrow screens the media chip shrinks first instead of spilling into the workspaces. */
+  overflow: hidden;
+}
+
+.bar-right > * {
+  flex: none;
+}
+
+.bar-right > .media-slot {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .bar-center {
@@ -63,6 +82,15 @@
   color: var(--error);
 }
 
+.stat-graph {
+  color: var(--primary);
+  opacity: 0.8;
+}
+
+.stat-high .stat-graph {
+  color: var(--error);
+}
+
 .icon-button {
   width: 28px;
   height: 28px;
@@ -86,6 +114,7 @@
 }
 
 .workspace {
+  transition: color 0.15s ease;
   gap: 4px;
   min-width: 24px;
   height: 22px;
@@ -121,8 +150,16 @@
 
 /* Media */
 .media-chip {
-  max-width: 320px;
+  max-width: 280px;
+  width: 100%;
+  min-width: 0;
   gap: 8px;
+}
+
+@media (max-width: 1600px) {
+  .media-artist {
+    display: none;
+  }
 }
 
 .media-chip-art {
@@ -164,7 +201,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 420px;
+  max-width: 360px;
   padding: 0 6px;
 }
 
@@ -178,4 +215,70 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--on-surface-variant);
+}
+
+/* Root: the window is just the bar (40px) until a panel opens and it grows. */
+.bar-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  flex: none;
+}
+
+.chip-button {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+/* Clock: plain text, no pill; a soft highlight on hover/open. */
+.clock-button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-chip);
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.clock-button:hover {
+  background: var(--surface-container-high);
+}
+
+.clock-button-open {
+  color: var(--primary);
+}
+
+.chip-button:hover,
+.chip-open {
+  background: var(--surface-container-highest);
+}
+
+/* Dropdown panels */
+.panel-layer {
+  position: relative;
+  flex: 1;
+}
+
+.dropdown {
+  position: absolute;
+  top: 8px;
+  padding: 16px;
+  border-radius: var(--radius-panel);
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+  transform-origin: top center;
+}
+
+.graphs-stacked {
+  grid-template-columns: 1fr;
+}
+
+.workspace:not(.workspace-active):hover {
+  color: var(--on-surface);
 }

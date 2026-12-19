@@ -20,8 +20,9 @@ gaps:
   # Small gaps for a near-fullscreen feel.
   inner_gap: '8px'
   outer_gap:
-    # 40px windland bar + 8px gap.
-    top: '48px'
+    # The windland bar is a docked app bar (zpack.json dockToEdge), so Windows already
+    # reserves its 40px. If windows end up under the bar, set this back to '48px'.
+    top: '8px'
     right: '8px'
     bottom: '8px'
     left: '8px'
@@ -44,7 +45,8 @@ window_behavior:
       centered: true
       shown_on_top: false
     fullscreen:
-      maximized: false
+      # alt+f = maximize: one app fills the screen below the docked bar; others stay open.
+      maximized: true
       shown_on_top: false
 
 workspaces:
@@ -61,7 +63,7 @@ workspaces:
 window_rules:
   - commands: ['ignore']
     match:
-      # Zebar widgets (bar, sidebar) must never be tiled.
+      # Zebar widgets (the bar and its panels) must never be tiled.
       - window_process: { equals: 'zebar' }
       # TODO: add WinRust search process here if it ever gets tiled.
       # Browser picture-in-picture windows.
@@ -94,8 +96,6 @@ keybindings:
     bindings: ['alt+enter']
   - commands: ['close']
     bindings: ['alt+q']
-  - commands: ['shell-exec zebar start-widget-preset --pack windland --widget-name sidebar --preset default']
-    bindings: ['alt+n']
 
   # --- Focus (vim keys + arrows) ---
   - commands: ['focus --direction left']

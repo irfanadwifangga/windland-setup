@@ -4,11 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && bun run build:scripts",
     "dev": "vite build --watch",
-    "preview": "vite --config vite.preview.config.ts"
+    "preview": "vite --config vite.preview.config.ts",
+    "build:scripts": "bun build scripts-src/calendar.ts --target=bun --outfile scripts/calendar.js && bun build scripts-src/notifications.ts --target=bun --outfile scripts/notifications.js"
   },
   "dependencies": {
+    "@tauri-apps/api": "2.0.2",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
@@ -20,6 +22,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "glazewm": "1.7.0",
+    "ical.js": "^2.2.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }

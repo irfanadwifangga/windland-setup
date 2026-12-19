@@ -1,145 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  BatteryCharging,
-  BatteryFull,
-  Cpu,
-  Music2,
-  MemoryStick,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  Volume1,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
-import * as zebar from 'zebar';
-import { useProviders } from '../shared/useProviders';
-import { Pressable } from '../shared/Pressable';
-import { bouncy, emphasisScale, enterOffset, snappy } from '../shared/motion';
-import { Triangles } from './Triangles';
-import { runScript } from '../shared/scripts';
-import { useAlbumArt } from '../shared/media';
-import { WorkspaceOverview } from './WorkspaceOverview';
-import { Card, cardVariants } from './Card';
+import { Music2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import type { AudioOutput, MediaOutput, MediaSession } from 'zebar';
+import { Pressable } from './Pressable';
+import { bouncy, emphasisScale } from './motion';
+import { runScript } from './scripts';
+import { useAlbumArt } from './media';
+import { Card } from './Card';
 
-const providers = zebar.createProviderGroup({
-  audio: { type: 'audio' },
-  media: { type: 'media' },
-  cpu: { type: 'cpu' },
-  memory: { type: 'memory' },
-  battery: { type: 'battery' },
-  glazewm: { type: 'glazewm' },
-  date: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
-  clock: { type: 'date', formatting: 'HH:mm' },
-});
-
-type Output = typeof providers.outputMap;
-
-const panelVariants = {
-  hidden: { x: enterOffset * 2.5, opacity: 0, scale: 0.98 },
-  shown: { x: 0, opacity: 1, scale: 1, transition: { ...snappy, staggerChildren: 0.05, delayChildren: 0.04 } },
-};
-
-
-export function Sidebar() {
-  const output = useProviders(providers);
-  const [open, setOpen] = useState(true);
-  const close = useCallback(() => setOpen(false), []);
-  useCloseTriggers(close);
-
-  return (
-    <AnimatePresence onExitComplete={closeWindow}>
-      {open && (
-        <motion.aside
-          key="panel"
-          className="panel"
-          variants={panelVariants}
-          initial="hidden"
-          animate="shown"
-          exit={{ x: enterOffset * 2.5, opacity: 0, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } }}
-        >
-          <Triangles />
-
-          <motion.header className="panel-header" variants={cardVariants}>
-            <div>
-              <div className="panel-time">{output.clock?.formatted}</div>
-              <div className="panel-date">{output.date?.formatted}</div>
-            </div>
-            <Pressable className="icon-button" onClick={close} aria-label="Close sidebar">
-              <X size={18} />
-            </Pressable>
-          </motion.header>
-
-          {output.glazewm && <WorkspaceOverview glazewm={output.glazewm} onFocus={close} />}
-          <VolumeCard audio={output.audio} />
-          <MediaCard media={output.media} />
-          <SystemCard output={output} />
-        </motion.aside>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function closeWindow() {
-  try {
-    void zebar.currentWidget().close();
-  } catch {
-    // Browser preview.
-  }
-}
-
-/** How long after opening a lost focus is treated as stolen (re-grab) instead of "clicked outside". */
-const FOCUS_GRACE_MS = 600;
-
-/**
- * Close on Esc, and when the user clicks outside (window loses focus).
- *
- * When opened from a hotkey, Windows/GlazeWM often hand focus back to the previous
- * window a moment later. Without the grace period that blur would close the sidebar
- * before it is even visible, so early blurs re-focus the sidebar instead.
+/*
+ * Media player pieces: now-playing card with cover, live seek bar and volume.
+ * Live position and seeking go through scripts/media.ps1 (see useTimeline).
  */
-function useCloseTriggers(close: () => void) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
 
-    const openedAt = performance.now();
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-
-    let tauriWindow: ReturnType<typeof zebar.currentWidget>['tauriWindow'] | undefined;
-    try {
-      tauriWindow = zebar.currentWidget().tauriWindow;
-    } catch {
-      // Not running inside Zebar (browser preview): Esc and the X button still work.
-    }
-
-    if (tauriWindow) {
-      const win = tauriWindow;
-      void win.setFocus().catch(() => {});
-      win
-        .onFocusChanged(({ payload: focused }) => {
-          if (focused) return;
-          if (performance.now() - openedAt < FOCUS_GRACE_MS) void win.setFocus().catch(() => {});
-          else close();
-        })
-        .then(fn => (cancelled ? fn() : (unlisten = fn)))
-        .catch(() => {});
-    }
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener('keydown', onKey);
-      unlisten?.();
-    };
-  }, [close]);
-}
-
-
-function VolumeCard({ audio }: { audio: Output['audio'] }) {
+function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
   const device = audio?.defaultPlaybackDevice;
   // Local value while dragging so the slider does not jump back between provider updates.
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -171,9 +45,10 @@ function VolumeCard({ audio }: { audio: Output['audio'] }) {
   const Icon = device.isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
-    <Card title="Volume">
+    <div className="volume">
       <div className="volume-row">
         <Pressable
+          scale
           className={`round-button ${device.isMuted ? 'round-button-off' : ''}`}
           onClick={() => {
             if (device.isMuted && volume === 0) void audio.setVolume(20);
@@ -199,11 +74,20 @@ function VolumeCard({ audio }: { audio: Output['audio'] }) {
         <span className="volume-value">{volume}</span>
       </div>
       <div className="card-sub">{device.name}</div>
+    </div>
+  );
+}
+
+export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined }) {
+  if (!audio?.defaultPlaybackDevice) return null;
+  return (
+    <Card title="Volume">
+      <VolumeControl audio={audio} />
     </Card>
   );
 }
 
-function MediaCard({ media }: { media: Output['media'] }) {
+export function MediaCard({ media, audio }: { media: MediaOutput | null | undefined; audio: AudioOutput | null | undefined }) {
   const session = media?.currentSession ?? null;
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
@@ -240,15 +124,18 @@ function MediaCard({ media }: { media: Output['media'] }) {
       </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
-        <Pressable className="round-button" onClick={() => media.previous()} aria-label="Previous">
+        <Pressable className="round-button" scale onClick={() => media.previous()} aria-label="Previous">
           <SkipBack size={18} />
         </Pressable>
-        <Pressable className="round-button round-button-big" hover={emphasisScale} onClick={() => media.togglePlayPause()} aria-label={session.isPlaying ? 'Pause' : 'Play'}>
+        <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause()} aria-label={session.isPlaying ? 'Pause' : 'Play'}>
           {session.isPlaying ? <Pause size={22} /> : <Play size={22} />}
         </Pressable>
-        <Pressable className="round-button" onClick={() => media.next()} aria-label="Next">
+        <Pressable className="round-button" scale onClick={() => media.next()} aria-label="Next">
           <SkipForward size={18} />
         </Pressable>
+      </div>
+      <div className="media-volume">
+        <VolumeControl audio={audio} />
       </div>
     </Card>
   );
@@ -297,7 +184,7 @@ function formatTime(totalSeconds: number) {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-type Session = NonNullable<NonNullable<Output['media']>['currentSession']>;
+type Session = MediaSession;
 
 interface Timeline {
   /** Live position in seconds, ticked locally between helper reads. */
@@ -405,36 +292,4 @@ function useTimeline(session: Session | null): Timeline {
   );
 
   return { position, duration: anchor.duration, canSeek: anchor.canSeek, seek };
-}
-
-function SystemCard({ output }: { output: Output }) {
-  return (
-    <Card title="System">
-      {output.cpu && <Meter icon={<Cpu size={16} />} label="CPU" value={output.cpu.usage} />}
-      {output.memory && <Meter icon={<MemoryStick size={16} />} label="RAM" value={output.memory.usage} />}
-      {output.battery && (
-        <Meter
-          icon={output.battery.isCharging ? <BatteryCharging size={16} /> : <BatteryFull size={16} />}
-          label="Battery"
-          value={output.battery.chargePercent}
-          invert
-        />
-      )}
-    </Card>
-  );
-}
-
-/** A bar that springs to its value. `invert` marks low values (battery) as the warning state. */
-function Meter({ icon, label, value, invert = false }: { icon: ReactNode; label: string; value: number; invert?: boolean }) {
-  const warn = invert ? value <= 20 : value > 85;
-  return (
-    <div className="meter">
-      <span className="meter-icon">{icon}</span>
-      <span className="meter-label">{label}</span>
-      <div className="meter-track">
-        <motion.div className={`meter-fill ${warn ? 'meter-fill-warn' : ''}`} animate={{ width: `${value}%` }} transition={bouncy} />
-      </div>
-      <span className="meter-value">{Math.round(value)}%</span>
-    </div>
-  );
 }

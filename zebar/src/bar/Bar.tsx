@@ -1,72 +1,127 @@
+import type { ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, PanelRight, Pause, type LucideIcon } from 'lucide-react';
+import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
-import { bouncy, emphasisScale } from '../shared/motion';
+import { bouncy } from '../shared/motion';
 import { appIcon, windowsIn } from '../shared/apps';
 import { useAlbumArt } from '../shared/media';
+import { useHistory, type Sample } from '../shared/history';
+import { Sparkline } from '../shared/Sparkline';
+import { MediaCard, VolumeCard } from '../shared/player';
+import { usePanels, type PanelId } from './usePanels';
+import { PanelLayer } from './PanelLayer';
+import { SystemPanel } from './panels/SystemPanel';
+import { DashboardPanel } from './panels/DashboardPanel';
+import { useCalendarEvents } from '../shared/calendar';
+import { useNotifications } from '../shared/notifications';
 
 const providers = zebar.createProviderGroup({
   glazewm: { type: 'glazewm' },
   media: { type: 'media' },
-  cpu: { type: 'cpu' },
-  memory: { type: 'memory' },
+  audio: { type: 'audio' },
+  cpu: { type: 'cpu', refreshInterval: 3000 },
+  memory: { type: 'memory', refreshInterval: 3000 },
   battery: { type: 'battery' },
-  date: { type: 'date', formatting: 'HH:mm' },
+  weather: { type: 'weather' },
+  ip: { type: 'ip' },
+  clock: { type: 'date', formatting: 'HH:mm' },
+  dateLong: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
 });
 
-function openSidebar() {
-  void zebar.startWidgetPreset('sidebar', 'default');
-}
+/** Panel widths in px; the dashboard is the wide one under the clock. */
+const PANEL_WIDTH: Record<PanelId, number> = { system: 380, media: 380, dashboard: 440 };
 
 export function Bar() {
   const output = useProviders(providers);
+  const cpuHistory = useHistory('cpu', output.cpu?.usage, { record: true });
+  const memoryHistory = useHistory('memory', output.memory?.usage, { record: true });
+  const panels = usePanels();
+  const calendar = useCalendarEvents();
+  const isOpen = (id: PanelId) => panels.open?.id === id;
+  // Every 10 s while the dashboard is open, once a minute otherwise.
+  const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
 
   return (
-    <div className="bar">
-      <div className="bar-side bar-left">{output.glazewm && <ActiveWindow glazewm={output.glazewm} />}</div>
-
-      <div className="bar-center">{output.glazewm && <Workspaces glazewm={output.glazewm} />}</div>
-
-      <div className="bar-side bar-right">
-        <MediaChip media={output.media} />
-        {output.glazewm && output.glazewm.bindingModes.length > 0 && (
-          <Pressable
-            className="chip chip-accent"
-            onClick={() => output.glazewm?.runCommand(`wm-disable-binding-mode --name ${output.glazewm.bindingModes[0].name}`)}
-          >
-            {output.glazewm.bindingModes[0].displayName ?? output.glazewm.bindingModes[0].name}
-          </Pressable>
-        )}
-        {output.glazewm?.isPaused && (
-          <Pressable className="chip chip-accent" onClick={() => output.glazewm?.runCommand('wm-toggle-pause')}>
-            <Pause size={14} /> paused
-          </Pressable>
-        )}
-
-        <div className="chip">
-          {output.cpu && (
-            <span className={`stat ${output.cpu.usage > 85 ? 'stat-high' : ''}`} title="CPU">
-              <Cpu size={14} />
-              {Math.round(output.cpu.usage)}%
-            </span>
-          )}
-          {output.memory && (
-            <span className={`stat ${output.memory.usage > 85 ? 'stat-high' : ''}`} title="RAM">
-              <MemoryStick size={14} />
-              {Math.round(output.memory.usage)}%
-            </span>
-          )}
-          {output.battery && <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />}
+    <div className="bar-root">
+      <div className="bar">
+        <div className="bar-side bar-left">
+          {output.glazewm && <Workspaces glazewm={output.glazewm} />}
+          {output.glazewm && <ActiveWindow glazewm={output.glazewm} />}
         </div>
 
-        <div className="chip clock">{output.date?.formatted}</div>
+        <div className="bar-center">
+          <Pressable
+            className={`clock-button ${isOpen('dashboard') ? 'clock-button-open' : ''}`}
+            onClick={event => {
+              if (!isOpen('dashboard')) {
+                void calendar.refresh(); // cheap: the script caches for 10 min
+                void notifications.refresh();
+              }
+              panels.toggle('dashboard', event.currentTarget);
+            }}
+            aria-expanded={isOpen('dashboard')}
+            aria-label="Open dashboard"
+          >
+            {output.clock?.formatted}
+          </Pressable>
+        </div>
 
-        <Pressable className="icon-button" onClick={openSidebar} aria-label="Open sidebar">
-          <PanelRight size={16} />
-        </Pressable>
+        <div className="bar-side bar-right">
+          <MediaChip media={output.media} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
+          {output.glazewm && output.glazewm.bindingModes.length > 0 && (
+            <Pressable
+              className="chip chip-accent"
+              onClick={() => output.glazewm?.runCommand(`wm-disable-binding-mode --name ${output.glazewm.bindingModes[0].name}`)}
+            >
+              {output.glazewm.bindingModes[0].displayName ?? output.glazewm.bindingModes[0].name}
+            </Pressable>
+          )}
+          {output.glazewm?.isPaused && (
+            <Pressable className="chip chip-accent" onClick={() => output.glazewm?.runCommand('wm-toggle-pause')}>
+              <Pause size={14} /> paused
+            </Pressable>
+          )}
+
+          <Pressable
+            className={`chip chip-button ${isOpen('system') ? 'chip-open' : ''}`}
+            onClick={event => panels.toggle('system', event.currentTarget)}
+            aria-expanded={isOpen('system')}
+            aria-label="System details"
+          >
+            <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
+            <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
+            {output.battery && <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />}
+          </Pressable>
+        </div>
       </div>
+
+      <PanelLayer panels={panels} width={panels.open ? PANEL_WIDTH[panels.open.id] : 380}>
+        {isOpen('system') && (
+          <SystemPanel
+            cpu={output.cpu}
+            memory={output.memory}
+            battery={output.battery}
+            cpuHistory={cpuHistory}
+            memoryHistory={memoryHistory}
+          />
+        )}
+        {isOpen('media') &&
+          (output.media?.currentSession ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
+        {isOpen('dashboard') && output.glazewm && (
+          <DashboardPanel
+            glazewm={output.glazewm}
+            weather={output.weather}
+            city={output.ip?.approxCity}
+            calendar={calendar.state}
+            notifications={notifications.state}
+            time={output.clock?.formatted}
+            date={output.dateLong?.formatted}
+            onDone={panels.close}
+          />
+        )}
+      </PanelLayer>
     </div>
   );
 }
@@ -84,7 +139,6 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
           <Pressable
             key={workspace.name}
             layout
-            hover={emphasisScale}
             className={`workspace ${active ? 'workspace-active' : ''}`}
             onClick={() => glazewm.runCommand(`focus --workspace ${workspace.name}`)}
             aria-label={`Workspace ${workspace.name}`}
@@ -143,7 +197,7 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
 
 type Media = Output['media'];
 
-function MediaChip({ media }: { media: Media }) {
+function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
   const session = media?.currentSession ?? null;
   const art = useAlbumArt(session);
 
@@ -152,16 +206,17 @@ function MediaChip({ media }: { media: Media }) {
       {session && (
         <motion.div
           key="media"
+          className="media-slot"
           initial={{ opacity: 0, x: -16, scale: 0.96 }}
           animate={{ opacity: 1, x: 0, scale: 1 }}
           exit={{ opacity: 0, x: -16, scale: 0.96 }}
           transition={bouncy}
         >
           <Pressable
-            className="chip media-chip"
-            hover={1 + (emphasisScale - 1) / 3}
-            onClick={() => media?.togglePlayPause()}
-            title={session.isPlaying ? 'Pause' : 'Play'}
+            className={`chip chip-button media-chip ${open ? 'chip-open' : ''}`}
+            onClick={event => onOpen(event.currentTarget)}
+            aria-expanded={open}
+            title="Now playing"
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
             {session.isPlaying && <Equalizer />}
@@ -198,6 +253,18 @@ function BatteryStat({ percent, charging }: { percent: number; charging: boolean
     <span className={`stat ${percent <= 20 && !charging ? 'stat-high' : ''}`} title="Battery">
       <Icon size={14} />
       {Math.round(percent)}%
+    </span>
+  );
+}
+
+/** Percentage with a 5-minute sparkline (history is recorded once, in Bar). */
+function StatWithGraph({ label, icon, value, samples }: { label: string; icon: ReactNode; value: number | undefined; samples: Sample[] }) {
+  if (value === undefined) return null;
+  return (
+    <span className={`stat ${value > 85 ? 'stat-high' : ''}`} title={`${label} (last 5 min)`}>
+      {icon}
+      <Sparkline samples={samples} width={28} height={14} className="stat-graph" />
+      {Math.round(value)}%
     </span>
   );
 }

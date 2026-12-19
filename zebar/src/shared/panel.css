@@ -1,0 +1,134 @@
+/* Cards, graphs and meters shared by the sidebar and the bar's dropdown panels. */
+
+.card {
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  /* Slightly see-through so the triangles drift behind the cards too. */
+  background: rgb(33 31 38 / 0.82);
+}
+
+.card-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.card-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 20px 56px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.meter-icon {
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+
+.meter-label {
+  color: var(--on-surface-variant);
+}
+
+.meter-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-container-highest);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary);
+}
+
+.meter-fill-warn {
+  background: var(--error);
+}
+
+.meter-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.graphs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.graph {
+  min-width: 0;
+  padding: 10px 10px 8px;
+  border-radius: 14px;
+  background: var(--surface-container-high);
+  color: var(--primary);
+}
+
+.graph-warn {
+  color: var(--error);
+}
+
+.graph-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.graph-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--on-surface-variant);
+}
+
+.graph-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+
+.graph-chart {
+  display: block;
+  width: 100%;
+}
+
+.graph-detail {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+
+.card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-action {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease;
+}
+
+.card-action:hover {
+  color: var(--primary);
+}

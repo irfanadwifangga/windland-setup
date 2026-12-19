@@ -12,14 +12,20 @@ let nextRingId = 0;
 
 type PressableProps = Omit<HTMLMotionProps<'button'>, 'children'> & {
   children?: ReactNode;
-  /** Scale on hover. Set to 1 to disable. */
-  hover?: number;
+  /**
+   * Grow on hover / shrink on press. Off by default: scaling text with a transform makes
+   * WebView2 render it blurry mid-animation and then snap sharp. Use it only for icon
+   * buttons; text items get a background change instead (CSS).
+   * `true` = the preset's hover scale, a number = that scale.
+   */
+  scale?: boolean | number;
 };
 
 /**
  * Button with an osu!-style feel: springy hover/tap and an expanding ring on click.
  */
-export function Pressable({ children, hover = hoverScale, onPointerDown, className, ...rest }: PressableProps) {
+export function Pressable({ children, scale = false, onPointerDown, className, ...rest }: PressableProps) {
+  const hover = scale === false ? undefined : scale === true ? hoverScale : scale;
   const reduceMotion = useReducedMotion();
   const [rings, setRings] = useState<Ring[]>([]);
 
@@ -36,8 +42,8 @@ export function Pressable({ children, hover = hoverScale, onPointerDown, classNa
     <motion.button
       {...rest}
       className={`pressable ${className ?? ''}`}
-      whileHover={{ scale: hover }}
-      whileTap={{ scale: tapScale }}
+      whileHover={hover ? { scale: hover } : undefined}
+      whileTap={hover ? { scale: tapScale } : undefined}
       transition={bouncy}
       onPointerDown={handlePointerDown}
     >

@@ -10,6 +10,8 @@ const layout: Record<string, [string, string][]> = {
   '2': [['WindowsTerminal', 'pwsh - windland-setup'], ['Notion', 'Windows Ricing (Windland)']],
   '3': [['Spotify', 'Spotify Premium'], ['Discord', '#general - Discord']],
   '4': [['Claude', 'Claude']],
+  '5': [['explorer', 'Downloads'], ['steam', 'Steam']],
+  '6': [['obsidian', 'Daily note - Obsidian']],
 };
 let focusedId = '2-0';
 let playing = true;
@@ -23,6 +25,7 @@ function windowsOf(name: string) {
     processName,
     title,
     hasFocus: `${name}-${i}` === focusedId,
+    state: { type: name === '5' && i === 1 ? 'minimized' : 'tiling' },
   }));
 }
 
@@ -92,10 +95,18 @@ export function createProviderGroup(config: Record<string, { type: string; forma
           };
           break;
         case 'cpu':
-          outputMap[key] = { usage: 20 + Math.random() * 30 };
+          outputMap[key] = { usage: 20 + Math.random() * 30, physicalCoreCount: 6, logicalCoreCount: 12, frequency: 3900 };
+          break;
+        case 'audio_placeholder':
           break;
         case 'memory':
-          outputMap[key] = { usage: 87 };
+          outputMap[key] = { usage: 80 + Math.random() * 8, usedMemory: 13.1 * 1024 ** 3, totalMemory: 15.4 * 1024 ** 3 };
+          break;
+        case 'ip':
+          outputMap[key] = { address: '0.0.0.0', approxCity: 'Bandar Lampung', approxCountry: 'ID', approxLatitude: -5.4, approxLongitude: 105.3 };
+          break;
+        case 'weather':
+          outputMap[key] = { status: 'cloudy_day', celsiusTemp: 27.4, isDaytime: true, windSpeed: 9 };
           break;
         case 'network':
           outputMap[key] = { defaultGateway: { ssid: 'Rumah-5G' } };
@@ -129,6 +140,36 @@ let mockPosition = 100;
 let mockAt = Date.now();
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
+  if (_program === 'bun' && args[0].endsWith('notifications.js')) {
+    const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+    const notifications = [
+      { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Pak Eddy', body: 'Meeting jam 10 ya, bawa laptop', time: ago(5) },
+      { id: '2', app: 'Chrome', appId: 'Chrome', launch: 'https://youtube.com', title: 'YouTube', body: 'Video baru dari channel yang kamu ikuti', time: ago(62) },
+      { id: '3', app: 'Discord', appId: 'com.squirrel.Discord.Discord', launch: null, title: '#general', body: 'zeya: gas mabar nanti malam?', time: ago(180) },
+      { id: '4', app: 'Outlook', appId: null, launch: null, title: 'Invoice Desember', body: 'Terlampir invoice bulan ini', time: ago(60 * 26) },
+    ];
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, notifications }) };
+  }
+  if (_program === 'bun') {
+    const at = (dayOffset: number, h: number, m = 0) => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(h, m, 0, 0);
+      return d.toISOString();
+    };
+    const date = (dayOffset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const events = [
+      { id: 'a', title: 'Review PR Windland', start: at(0, 10), end: at(0, 23, 30), allDay: false, location: null, calendar: 'Pribadi' },
+      { id: 'b', title: 'Makan malam keluarga', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Rumah', calendar: 'Pribadi' },
+      { id: 'c', title: 'Libur Natal', start: date(6), end: date(7), allDay: true, location: null, calendar: 'Libur' },
+      { id: 'd', title: 'Daily standup', start: at(2, 9), end: at(2, 9, 15), allDay: false, location: 'Teams', calendar: 'Kantor' },
+    ];
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, events }) };
+  }
   if (args[args.length - 1] === 'art') {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb3"/><stop offset="1" stop-color="#5b3cc4"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></svg>`;
     const dataUrl = `data:image/svg+xml;base64,${btoa(svg)}`;
