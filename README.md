@@ -33,7 +33,7 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 | Path | What |
 |---|---|
 | `glazewm/config.yaml` | GlazeWM config (read via `GLAZEWM_CONFIG_PATH`) |
-| `glazewm/zoom.ts` | `alt+f`: the focused window alone below the bar (GlazeWM IPC, run with bun) |
+| `glazewm/zoom.ts` | `alt+f` zoom below the bar (GlazeWM IPC via `ipc.ts`, run with bun) |
 | `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS), helper scripts in `zebar/scripts/` |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
@@ -54,7 +54,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+s` / `alt+a` | Next / previous active workspace |
 | `alt+d` | Last used workspace |
 | `alt+v` | Toggle floating |
-| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open (again to return to tiling). Runs `glazewm/zoom.ts` with bun |
+| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open. Again to undo (back to tiling, or a floating app back to its old size and place). Runs `glazewm/zoom.ts` with bun |
 | `alt+shift+f` | Real fullscreen (covers the bar) |
 | `alt+t` | Flip tiling direction |
 | `alt+m` | Minimize |
@@ -90,4 +90,4 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 ### Small things (later)
 
 - [x] Test seek bar + live position (`zebar/scripts/media.ps1`) on Windows
-- [ ] Per-app window rules: none needed yet; add one to `glazewm/config.yaml` when an app misbehaves
+- [x] Per-app window rules: games (Unity/Unreal) ignored; PC Manager, Steam, HoYoPlay, FL Studio, CapCut, Calculator, Task Manager open floating

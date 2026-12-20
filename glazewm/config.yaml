@@ -73,11 +73,30 @@ window_rules:
       - window_title: { regex: '[Pp]icture.in.[Pp]icture' }
         window_class: { regex: 'Chrome_WidgetWin_1|MozillaDialogClass' }
 
+  # WezTerm opened floating on its own (GlazeWM floats windows it thinks can't be resized,
+  # e.g. with WezTerm's window_decorations = "NONE"); a terminal should tile.
+  - commands: ['set-tiling']
+    match:
+      - window_process: { equals: 'wezterm-gui' }
+
+  # Games: leave them alone (no tiling, no borders), so fullscreen stays fullscreen.
+  # Unity (Genshin, HSR, ...) and Unreal games are matched by their window class.
+  - commands: ['ignore']
+    match:
+      - window_class: { regex: '^(UnityWndClass|UnrealWindow)$' }
+
+  # Open floating instead of tiled: utilities, launchers and apps with their own layout.
+  # They can still be tiled with alt+v, or zoomed below the bar with alt+f.
+  # Names are process names without .exe (check with: glazewm query windows).
   - commands: ['set-floating --centered']
     match:
-      # Small utility windows look better floating.
       - window_process: { equals: 'CalculatorApp' }
       - window_title: { regex: '^Task Manager$' }
+      - window_process: { regex: '^MSPCManager' } # Microsoft PC Manager
+      - window_process: { regex: '^(steam|steamwebhelper)$' } # Steam
+      - window_process: { regex: '^(HYP|HoYoPlay)$' } # HoYoPlay launcher
+      - window_process: { regex: '^FL(64)?$' } # FL Studio
+      - window_process: { regex: '^CapCut$' }
 
 binding_modes:
   - name: 'resize'
