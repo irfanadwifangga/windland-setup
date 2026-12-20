@@ -118,7 +118,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
           outputMap[key] = { usage: 80 + Math.random() * 8, usedMemory: 13.1 * 1024 ** 3, totalMemory: 15.4 * 1024 ** 3 };
           break;
         case 'ip':
-          outputMap[key] = { address: '0.0.0.0', approxCity: 'Bandar Lampung', approxCountry: 'ID', approxLatitude: -5.4, approxLongitude: 105.3 };
+          outputMap[key] = { address: '0.0.0.0', approxCity: 'Jakarta', approxCountry: 'ID', approxLatitude: -6.2, approxLongitude: 106.8 };
           break;
         case 'weather':
           outputMap[key] = { status: 'cloudy_day', celsiusTemp: 27.4, isDaytime: true, windSpeed: 9 };
@@ -172,7 +172,7 @@ let mockAt = Date.now();
 /** Preview helpers: `__mockNotify()` adds a fresh notification, `__mockVolume(40)` changes the volume. */
 const extraNotifications: object[] = [];
 (window as any).__mockNotify = () => {
-  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Mas Imam', body: 'Data rapat bulan ini sudah aku kirim ya, tolong dicek sebelum Senin', time: new Date().toISOString() });
+  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Budi', body: 'Filenya sudah aku kirim ya, tolong dicek sebelum Senin', time: new Date().toISOString() });
   void (window as any).__mockWatchEmit?.();
 };
 
@@ -191,7 +191,7 @@ export async function shellExec(_program: string, args: string[] | string) {
   if (_program === 'bun' && args[0].endsWith('notifications.js')) {
     const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
     const notifications = [
-      { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Pak Eddy', body: 'Meeting jam 10 ya, bawa laptop', time: ago(5) },
+      { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Tim Proyek', body: 'Meeting jam 10 ya, bawa laptop', time: ago(5) },
       { id: '2', app: 'Chrome', appId: 'Chrome', launch: 'https://youtube.com', title: 'YouTube', body: 'Video baru dari channel yang kamu ikuti', time: ago(62) },
       { id: '3', app: 'Discord', appId: 'com.squirrel.Discord.Discord', launch: null, title: '#general', body: 'zeya: gas mabar nanti malam?', time: ago(180) },
       { id: '4', app: 'Outlook', appId: null, launch: null, title: 'Invoice Desember', body: 'Terlampir invoice bulan ini', time: ago(60 * 26) },
@@ -218,7 +218,7 @@ export async function shellExec(_program: string, args: string[] | string) {
       { id: 'e', title: 'Sprint planning', start: at(2, 13), end: at(2, 14), allDay: false, location: 'Teams', calendar: 'Kantor' },
       { id: 'f', title: 'Gym', start: at(2, 17), end: at(2, 18), allDay: false, location: null, calendar: 'Pribadi' },
       { id: 'g', title: 'Cuti bersama', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Libur' },
-      { id: 'h', title: 'Ulang tahun Rani', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Keluarga' },
+      { id: 'h', title: 'Ulang tahun teman', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Keluarga' },
       { id: 'i', title: 'Nonton bareng', start: at(2, 20), end: at(2, 22), allDay: false, location: null, calendar: 'Keluarga' },
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, events }) };

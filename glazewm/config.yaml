@@ -73,12 +73,6 @@ window_rules:
       - window_title: { regex: '[Pp]icture.in.[Pp]icture' }
         window_class: { regex: 'Chrome_WidgetWin_1|MozillaDialogClass' }
 
-  # WezTerm opened floating on its own (GlazeWM floats windows it thinks can't be resized,
-  # e.g. with WezTerm's window_decorations = "NONE"); a terminal should tile.
-  - commands: ['set-tiling']
-    match:
-      - window_process: { equals: 'wezterm-gui' }
-
   # Games: leave them alone (no tiling, no borders), so fullscreen stays fullscreen.
   # Unity (Genshin, HSR, ...) and Unreal games are matched by their window class.
   - commands: ['ignore']
@@ -97,6 +91,8 @@ window_rules:
       - window_process: { regex: '^(HYP|HoYoPlay)$' } # HoYoPlay launcher
       - window_process: { regex: '^FL(64)?$' } # FL Studio
       - window_process: { regex: '^CapCut$' }
+      # WezTerm: its own config opens it centred at a set size; keep it floating.
+      - window_process: { equals: 'wezterm-gui' }
 
 binding_modes:
   # alt+/: while this mode is on, the Zebar bar shows a cheatsheet of the keybindings.

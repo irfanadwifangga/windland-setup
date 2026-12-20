@@ -12,6 +12,42 @@ system settings and its floating bottom bar).
 | Scripts | [Bun](https://bun.sh) (calendar, notifications, `alt+f` zoom) |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
+## Screenshots
+
+From the browser preview of the Zebar pack (`bun run preview` in `zebar/`) with sample data,
+so names, events and numbers are made up.
+
+**Bar**: workspaces, active window, clock with the next calendar event, now playing,
+CPU/RAM/network/battery.
+
+![Bar](docs/screenshots/bar.png)
+
+While a focus timer runs, a chip shows the time left:
+
+![Bar with a running timer](docs/screenshots/bar-timer.png)
+
+**Dashboard** (click the clock). Three pages; swipe or use the dots/arrow keys:
+
+| Overview: weather, workspaces, notifications | Calendar: month + agenda (Google Calendar via iCal) | Fokus: Pomodoro, timer, stopwatch |
+|---|---|---|
+| ![Dashboard overview](docs/screenshots/dashboard-overview.png) | ![Dashboard calendar](docs/screenshots/dashboard-calendar.png) | ![Dashboard focus](docs/screenshots/dashboard-focus.png) |
+
+**Panels**: now playing (cover, seek, volume) and system (CPU/RAM graphs, battery, drives):
+
+| Media | System |
+|---|---|
+| ![Media panel](docs/screenshots/media.png) | ![System panel](docs/screenshots/system.png) |
+
+**Toasts** (bottom-right): new notifications and track changes, plus the eye-break reminder:
+
+| Notifications and track change | Eye break (20-20-20) |
+|---|---|
+| ![Toasts](docs/screenshots/toasts.png) | ![Eye-break reminder](docs/screenshots/eye-break.png) |
+
+**Shortcut cheatsheet** (`alt+/`), read from `glazewm/config.yaml`:
+
+![Shortcut cheatsheet](docs/screenshots/cheatsheet.png)
+
 ## Install
 
 ```powershell
@@ -34,6 +70,7 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 |---|---|
 | `glazewm/config.yaml` | GlazeWM config (read via `GLAZEWM_CONFIG_PATH`) |
 | `glazewm/zoom.ts` | `alt+f` zoom below the bar (GlazeWM IPC via `ipc.ts`, run with bun) |
+| `docs/screenshots/` | README screenshots (browser preview, sample data) |
 | `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS), helper scripts in `zebar/scripts/` |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
