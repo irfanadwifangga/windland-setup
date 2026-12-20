@@ -137,6 +137,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
             disks: [
               { name: 'Windows', fileSystem: 'NTFS', mountPoint: 'C:\\', totalSpace: { bytes: 305.6 * 1024 ** 3 }, availableSpace: { bytes: 79.7 * 1024 ** 3 }, isRemovable: false, driveType: 'SSD' },
               { name: 'Data', fileSystem: 'NTFS', mountPoint: 'D:\\', totalSpace: { bytes: 931 * 1024 ** 3 }, availableSpace: { bytes: 48 * 1024 ** 3 }, isRemovable: false, driveType: 'HDD' },
+              { name: 'Media Storage', fileSystem: 'NTFS', mountPoint: 'E:\\', totalSpace: { bytes: 1863 * 1024 ** 3 }, availableSpace: { bytes: 712 * 1024 ** 3 }, isRemovable: false, driveType: 'HDD' },
             ],
           };
           break;

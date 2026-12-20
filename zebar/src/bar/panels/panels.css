@@ -1181,14 +1181,21 @@ button.calendar-day {
 }
 
 .drive {
-  display: grid;
-  grid-template-columns: auto 90px 1fr auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.drive-head {
+  display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
 }
 
 .drive-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

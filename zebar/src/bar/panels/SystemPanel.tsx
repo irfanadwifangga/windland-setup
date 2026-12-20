@@ -59,7 +59,7 @@ function cpuDetail(cpu: CpuOutput) {
   return parts.join(' · ') || undefined;
 }
 
-/** Space per drive: used share as a bar, free space as text. Removable drives included. */
+/** Space per drive: "free / total GB" and a full-width bar of the used share. Removable drives included. */
 function Drives({ disks }: { disks: DiskOutput['disks'] }) {
   const drives = [...disks].sort((a, b) => a.mountPoint.localeCompare(b.mountPoint));
   return (
@@ -72,18 +72,28 @@ function Drives({ disks }: { disks: DiskOutput['disks'] }) {
         const letter = drive.mountPoint.replace(/[\\/]+$/, '');
         return (
           <div key={drive.mountPoint} className={`drive ${used >= 90 ? 'drive-full' : ''}`}>
-            <HardDrive size={14} />
-            <span className="drive-name" title={drive.name ?? undefined}>
-              {letter}
-              {drive.name && <span className="drive-label"> {drive.name}</span>}
-            </span>
+            <div className="drive-head">
+              <HardDrive size={14} />
+              <span className="drive-name" title={drive.name ?? undefined}>
+                {letter}
+                {drive.name && <span className="drive-label"> {drive.name}</span>}
+              </span>
+              <span className="drive-free" title="Sisa / total">
+                {gb(free)} / {gb(total)} GB
+              </span>
+            </div>
             <span className="drive-meter" aria-hidden>
               <span className="drive-meter-fill" style={{ width: `${used}%` }} />
             </span>
-            <span className="drive-free">{formatBytes(free)} bebas</span>
           </div>
         );
       })}
     </div>
   );
+}
+
+/** Bytes as whole GB (one decimal under 10 GB), without the unit. */
+function gb(bytes: number) {
+  const value = bytes / 1024 ** 3;
+  return value < 10 ? value.toFixed(1) : Math.round(value).toString();
 }
