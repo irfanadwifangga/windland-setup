@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && vite build && bun run build:scripts",
     "dev": "vite build --watch",
     "preview": "vite --config vite.preview.config.ts",
-    "build:scripts": "bun build scripts-src/calendar.ts --target=bun --outfile scripts/calendar.js && bun build scripts-src/notifications.ts --target=bun --outfile scripts/notifications.js"
+    "build:scripts": "bun build scripts-src/calendar.ts --target=bun --outfile scripts/calendar.js && bun build scripts-src/notifications.ts --target=bun --outfile scripts/notifications.js && bun build scripts-src/keys.ts --target=bun --outfile scripts/keys.js && bun build scripts-src/idle.ts --target=bun --outfile scripts/idle.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

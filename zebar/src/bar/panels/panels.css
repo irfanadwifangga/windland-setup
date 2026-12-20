@@ -1061,3 +1061,165 @@ button.calendar-day {
 .laps li span:last-child {
   color: var(--on-surface);
 }
+
+/* Cheatsheet (alt+/): keybindings from the GlazeWM config, three balanced columns. */
+.cheatsheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cheatsheet-head .card-title {
+  font-size: 13px;
+}
+
+.cheatsheet-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.cheatsheet {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+}
+
+.cheatsheet-section {
+  margin-bottom: 20px;
+}
+
+.cheatsheet-section h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.cheatsheet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.cheatsheet-keys {
+  flex: none;
+  min-width: 164px;
+}
+
+.cheatsheet-label {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--on-surface);
+}
+
+/* Keycaps: raised key with a darker bottom edge, like a real keyboard. */
+.kbd-combo {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kbd-part {
+  display: inline-flex;
+  align-items: center;
+}
+
+.kbd-plus {
+  margin: 0 4px;
+  font-size: 11px;
+  color: var(--outline);
+}
+
+.kbd-combo kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: linear-gradient(180deg, #3d3945 0%, #2e2b34 100%);
+  box-shadow:
+    0 3px 0 #141218,
+    0 4px 6px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--on-surface);
+  transform: translateY(-1px);
+}
+
+.kbd-combo kbd.kbd-wide {
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+/* Drives (system panel) */
+.drives {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.drives-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.drive {
+  display: grid;
+  grid-template-columns: auto 90px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.drive-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.drive-label {
+  font-weight: 400;
+  color: var(--on-surface-variant);
+}
+
+.drive-meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--outline-variant);
+  overflow: hidden;
+}
+
+.drive-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
+.drive-full .drive-meter-fill {
+  background: var(--error);
+}
+
+.drive-free {
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}

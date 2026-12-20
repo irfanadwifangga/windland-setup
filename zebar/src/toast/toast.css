@@ -108,3 +108,46 @@
   background: var(--surface-container-highest);
   color: var(--on-surface);
 }
+
+/* Eye-break toast: buttons, and a bar that fills over the 20 seconds. */
+.toast-break-body {
+  position: relative;
+  cursor: default;
+}
+
+.toast-break-body:hover {
+  background: none;
+}
+
+.toast-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.toast-actions button {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--surface-container-high);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.toast-actions button:first-child {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.toast-actions button:hover {
+  filter: brightness(1.1);
+}
+
+.toast-break-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--primary);
+  transition: width 1s linear;
+}

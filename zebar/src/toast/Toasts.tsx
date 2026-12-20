@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Music2, X } from 'lucide-react';
+import { Bell, Eye, Music2, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
 import { useAlbumArt } from '../shared/media';
 import { Marquee } from '../shared/Marquee';
-import { openNotificationTarget, playNotificationSound, watchScript } from '../shared/scripts';
+import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
 import type { WinNotification } from '../shared/notifications';
 import { snappy } from '../shared/motion';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
 
 type Toast =
   | { id: string; kind: 'notification'; notification: WinNotification }
-  | { id: string; kind: 'media'; session: MediaSession };
+  | { id: string; kind: 'media'; session: MediaSession }
+  | { id: string; kind: 'break' };
 
 interface WatchResult {
   ok: boolean;
@@ -20,7 +21,16 @@ interface WatchResult {
 }
 
 const MAX_TOASTS = 3;
-const SHOW_MS = { notification: 6000, media: 4000 } as const;
+/** Eye break (20-20-20 rule): every 20 min of screen time, look ~6 m away for 20 s. */
+const BREAK_EVERY_MS = 20 * 60 * 1000;
+const BREAK_SECONDS = 20;
+/** Away this long (no keyboard/mouse) counts as a break and restarts the 20 minutes. */
+const AWAY_S = 5 * 60;
+/** Idle under this counts as using the screen (reading without touching anything). */
+const ACTIVE_S = 2 * 60;
+const CHECK_MS = 60 * 1000;
+const SNOOZE_MS = 60 * 60 * 1000;
+const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000 } as const;
 /** Older than this = Windows catching up after a restart, not a new message. */
 const MAX_AGE_MS = 2 * 60 * 1000;
 const PADDING = 12;
@@ -48,6 +58,7 @@ export function Toasts() {
 
   useNotificationToasts(push);
   useTrackToasts(push, toasts, dismiss);
+  const snoozeBreaks = useEyeBreak(push);
 
   // Keep the window exactly as tall as the stack.
   useEffect(() => {
@@ -65,7 +76,7 @@ export function Toasts() {
       <div ref={stackRef} className="toast-stack" style={{ width: TOAST_WIDTH }}>
         <AnimatePresence initial={false} onExitComplete={() => isEmpty.current && void fitToastWindow(0)}>
           {toasts.map(toast => (
-            <ToastCard key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} />
+            <ToastCard key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} onSnooze={snoozeBreaks} />
           ))}
         </AnimatePresence>
       </div>
@@ -73,7 +84,7 @@ export function Toasts() {
   );
 }
 
-function ToastCard({ toast, paused, dismiss }: { toast: Toast; paused: boolean; dismiss: (id: string) => void }) {
+function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: boolean; dismiss: (id: string) => void; onSnooze: () => void }) {
   const onDismiss = () => dismiss(toast.id);
 
   // Auto-dismiss; hovering the stack holds every toast (the countdown restarts after).
@@ -97,9 +108,19 @@ function ToastCard({ toast, paused, dismiss }: { toast: Toast; paused: boolean; 
       exit={{ opacity: 0, x: 48, transition: { duration: 0.16 } }}
       transition={snappy}
     >
-      <button className="toast-body" onClick={onOpen}>
-        {toast.kind === 'notification' ? <NotificationContent notification={toast.notification} /> : <TrackContent session={toast.session} />}
-      </button>
+      {toast.kind === 'break' ? (
+        <BreakContent
+          onDone={onDismiss}
+          onSnooze={() => {
+            onSnooze();
+            onDismiss();
+          }}
+        />
+      ) : (
+        <button className="toast-body" onClick={onOpen}>
+          {toast.kind === 'notification' ? <NotificationContent notification={toast.notification} /> : <TrackContent session={toast.session} />}
+        </button>
+      )}
       <button className="toast-close" onClick={onDismiss} aria-label="Tutup">
         <X size={12} />
       </button>
@@ -134,6 +155,65 @@ function TrackContent({ session }: { session: MediaSession }) {
       </span>
     </>
   );
+}
+
+function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () => void }) {
+  const [left, setLeft] = useState(BREAK_SECONDS);
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = window.setTimeout(() => setLeft(l => l - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+
+  return (
+    <div className="toast-body toast-break-body">
+      <span className="toast-icon">
+        <Eye size={18} />
+      </span>
+      <span className="toast-text">
+        <span className="toast-app">Istirahat mata</span>
+        <span className="toast-title">{left > 0 ? `Lihat yang jauh selama ${left} detik` : 'Sip, lanjut lagi'}</span>
+        <span className="toast-message">20 menit di layar. Lihat benda sejauh ±6 meter, kedip-kedip.</span>
+        <span className="toast-actions">
+          <button onClick={onDone}>Oke</button>
+          <button onClick={onSnooze}>Jeda 1 jam</button>
+        </span>
+      </span>
+      <span className="toast-break-progress" style={{ width: `${(1 - left / BREAK_SECONDS) * 100}%` }} aria-hidden />
+    </div>
+  );
+}
+
+/**
+ * Eye-break reminder. Counts screen time once a minute from the idle time (scripts/idle.js):
+ * being away for 5 minutes resets it. Returns a function that snoozes reminders for an hour.
+ */
+function useEyeBreak(push: (toast: Toast) => void) {
+  const activeMs = useRef(0);
+  const snoozedUntil = useRef(0);
+
+  useEffect(() => {
+    const id = window.setInterval(async () => {
+      let idle = 0;
+      try {
+        const result = await runScript<{ ok: boolean; idleSeconds?: number }>('idle', ['seconds']);
+        if (result.ok && typeof result.idleSeconds === 'number') idle = result.idleSeconds;
+      } catch {
+        // can't tell: count it as screen time
+      }
+      if (idle >= AWAY_S) activeMs.current = 0;
+      else if (idle < ACTIVE_S) activeMs.current += CHECK_MS;
+
+      if (activeMs.current < BREAK_EVERY_MS || Date.now() < snoozedUntil.current) return;
+      activeMs.current = 0;
+      push({ id: `break-${Date.now()}`, kind: 'break' });
+    }, CHECK_MS);
+    return () => window.clearInterval(id);
+  }, [push]);
+
+  return useCallback(() => {
+    snoozedUntil.current = Date.now() + SNOOZE_MS;
+  }, []);
 }
 
 /** New Windows notifications, live from `notifications.js watch`. */

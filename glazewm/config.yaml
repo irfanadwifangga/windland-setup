@@ -99,6 +99,14 @@ window_rules:
       - window_process: { regex: '^CapCut$' }
 
 binding_modes:
+  # alt+/: while this mode is on, the Zebar bar shows a cheatsheet of the keybindings.
+  # Other shortcuts are paused meanwhile; Esc or alt+/ closes it.
+  - name: 'cheatsheet'
+    display_name: 'Shortcut'
+    keybindings:
+      - commands: ['wm-disable-binding-mode --name cheatsheet']
+        bindings: ['escape', 'alt+oem_question']
+
   - name: 'resize'
     keybindings:
       - commands: ['resize --width -2%']
@@ -164,6 +172,8 @@ keybindings:
     bindings: ['alt+shift+p']
   - commands: ['wm-exit']
     bindings: ['alt+shift+e']
+  - commands: ['wm-enable-binding-mode --name cheatsheet']
+    bindings: ['alt+oem_question']
 
   # --- Workspaces ---
   # alt+tab is left to Windows on purpose.

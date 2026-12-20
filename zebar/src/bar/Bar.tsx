@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
@@ -13,7 +13,9 @@ import { Sparkline } from '../shared/Sparkline';
 import { MediaCard, VolumeCard } from '../shared/player';
 import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer } from './PanelLayer';
+import { setWindowHeight } from './panelWindow';
 import { SystemPanel } from './panels/SystemPanel';
+import { Cheatsheet, preloadCheatsheet } from './panels/Cheatsheet';
 import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
 import { Island } from './Island';
 import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
@@ -34,10 +36,13 @@ const providers = zebar.createProviderGroup({
   clock: { type: 'date', formatting: 'HH:mm' },
   dateLong: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
   network: { type: 'network', refreshInterval: 2000 },
+  disk: { type: 'disk', refreshInterval: 60_000 },
 });
 
 /** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
-const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard'>, number> = { system: 380, media: 380 };
+const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard'>, number> = { system: 380, media: 380, cheatsheet: 1040 };
+/** GlazeWM binding mode that alt+/ turns on; while it is active the cheatsheet is open. */
+const CHEATSHEET_MODE = 'cheatsheet';
 
 export function Bar() {
   const output = useProviders(providers);
@@ -65,7 +70,31 @@ export function Bar() {
     panels.toggle('dashboard', anchor);
   }
   const [dashboardPage, setDashboardPage] = useState(0);
-  const panelWidth = !panels.open ? 380 : panels.open.id === 'dashboard' ? dashboardWidth(dashboardPage) : PANEL_WIDTH[panels.open.id];
+  const panelWidth = !panels.open
+    ? 380
+    : panels.open.id === 'dashboard'
+      ? dashboardWidth(dashboardPage)
+      : Math.min(PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
+
+  // Cheatsheet: GlazeWM's alt+/ turns on the "cheatsheet" binding mode (which also pauses the
+  // other shortcuts); the bar follows it. Closing the panel any other way turns the mode off.
+  const modes = output.glazewm?.bindingModes ?? [];
+  const cheatsheetMode = modes.some(mode => mode.name === CHEATSHEET_MODE);
+  const cheatsheetOpen = isOpen('cheatsheet');
+  useEffect(() => {
+    if (cheatsheetMode && !cheatsheetOpen) {
+      // Cover the screen first, so the pop-up opens straight in the middle.
+      void setWindowHeight(window.screen.height).then(() =>
+        panels.toggle('cheatsheet', document.querySelector<HTMLElement>('.island') ?? document.body),
+      );
+    }
+    if (!cheatsheetMode && cheatsheetOpen) panels.close();
+  }, [cheatsheetMode]);
+  useEffect(() => {
+    if (!cheatsheetOpen && cheatsheetMode) void output.glazewm?.runCommand(`wm-disable-binding-mode --name ${CHEATSHEET_MODE}`);
+  }, [cheatsheetOpen]);
+  const otherModes = modes.filter(mode => mode.name !== CHEATSHEET_MODE);
+  useEffect(preloadCheatsheet, []);
 
   return (
     <div className="bar-root">
@@ -87,12 +116,12 @@ export function Bar() {
 
         <div className="bar-side bar-right">
           <MediaChip media={output.media} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
-          {output.glazewm && output.glazewm.bindingModes.length > 0 && (
+          {otherModes.length > 0 && (
             <Pressable
               className="chip chip-accent"
-              onClick={() => output.glazewm?.runCommand(`wm-disable-binding-mode --name ${output.glazewm.bindingModes[0].name}`)}
+              onClick={() => output.glazewm?.runCommand(`wm-disable-binding-mode --name ${otherModes[0].name}`)}
             >
-              {output.glazewm.bindingModes[0].displayName ?? output.glazewm.bindingModes[0].name}
+              {otherModes[0].displayName ?? otherModes[0].name}
             </Pressable>
           )}
           {output.glazewm?.isPaused && (
@@ -129,11 +158,13 @@ export function Bar() {
       </div>
 
       <PanelLayer panels={panels} width={panelWidth}>
+        {isOpen('cheatsheet') && <Cheatsheet />}
         {isOpen('system') && (
           <SystemPanel
             cpu={output.cpu}
             memory={output.memory}
             battery={output.battery}
+            disk={output.disk}
             cpuHistory={cpuHistory}
             memoryHistory={memoryHistory}
           />

@@ -62,6 +62,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+r` | Reload config and restart the Zebar bar |
 | `alt+shift+p` | Pause WM (handy for games) |
 | `alt+shift+e` | Quit GlazeWM |
+| `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
 
 ## Known caveats
 
@@ -86,6 +87,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Bottom-right toasts: new notifications (live) and track changes
 - [x] Fokus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
+- [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast
 
 ### Small things (later)
 

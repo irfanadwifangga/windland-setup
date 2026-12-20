@@ -34,7 +34,7 @@
           },
           {
             "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
+            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch)|keys\\.js list|idle\\.js seconds)$"
           },
           {
             "program": "explorer",
@@ -85,7 +85,7 @@
           },
           {
             "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
+            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch)|keys\\.js list|idle\\.js seconds)$"
           },
           {
             "program": "explorer",

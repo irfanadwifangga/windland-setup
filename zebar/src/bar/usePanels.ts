@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BAR_HEIGHT, focusWindow, onWindowBlur, setRaised, setWindowHeight } from './panelWindow';
 
-export type PanelId = 'system' | 'media' | 'dashboard';
+export type PanelId = 'system' | 'media' | 'dashboard' | 'cheatsheet';
 
 export interface OpenPanel {
   id: PanelId;

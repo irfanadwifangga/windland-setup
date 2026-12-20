@@ -3,10 +3,10 @@ import * as zebar from 'zebar';
 /**
  * Runs one of the pack's helper scripts and parses its JSON output.
  *  - media:    scripts/media.ps1 via Windows PowerShell 5.1 (needs WinRT)
- *  - calendar, notifications: scripts/<name>.js via bun (bundled, no node_modules needed)
+ *  - calendar, notifications, keys, idle: scripts/<name>.js via bun (bundled, no node_modules needed)
  * Allowed scripts and arguments are locked down in zpack.json (privileges.shellCommands).
  */
-export async function runScript<T>(script: 'media' | 'calendar' | 'notifications', args: string[]): Promise<T> {
+export async function runScript<T>(script: 'media' | 'calendar' | 'notifications' | 'keys' | 'idle', args: string[]): Promise<T> {
   const dir = scriptsDir();
   if (!dir) throw new Error('Not running inside Zebar');
 

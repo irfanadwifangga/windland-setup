@@ -1,3 +1,5 @@
+import { parse as parseKeys } from '../scripts-src/keysParse';
+import glazewmConfig from '../../glazewm/config.yaml?raw';
 /**
  * Fake 'zebar' module for previewing widgets in a normal browser (bun run preview).
  * Production builds never include this file.
@@ -16,6 +18,12 @@ const layout: Record<string, [string, string][]> = {
 let focusedId = '2-0';
 let playing = true;
 let volume = 42;
+/** Preview: `__mockCheatsheet()` toggles GlazeWM's "cheatsheet" binding mode (alt+/). */
+let mockModes: string[] = [];
+(window as any).__mockCheatsheet = () => {
+  mockModes = mockModes.includes('cheatsheet') ? [] : ['cheatsheet'];
+  (window as any).__mockEmit?.();
+};
 const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
 /** Preview: `__mockNextTrack()` switches to another song. */
 (window as any).__mockNextTrack = (title = 'Menteri Durmagati', artist = 'Kajawi') => Object.assign(mockTrack, { title, artist });
@@ -63,9 +71,13 @@ export function createProviderGroup(config: Record<string, { type: string; forma
             currentWorkspaces: workspaces,
             allWorkspaces: workspaces,
             focusedContainer: focused,
-            bindingModes: [],
+            bindingModes: mockModes.map(name => ({ name })),
             isPaused: false,
             runCommand: (cmd: string) => {
+              if (cmd.startsWith('wm-disable-binding-mode')) {
+                mockModes = [];
+                setTimeout(() => (window as any).__mockEmit?.());
+              }
               const ws = cmd.match(/focus --workspace (\S+)/);
               if (ws) focusedId = `${ws[1]}-0`;
               const win = cmd.match(/focus --container-id (\S+)/);
@@ -120,6 +132,14 @@ export function createProviderGroup(config: Record<string, { type: string; forma
             },
           };
           break;
+        case 'disk':
+          outputMap[key] = {
+            disks: [
+              { name: 'Windows', fileSystem: 'NTFS', mountPoint: 'C:\\', totalSpace: { bytes: 305.6 * 1024 ** 3 }, availableSpace: { bytes: 79.7 * 1024 ** 3 }, isRemovable: false, driveType: 'SSD' },
+              { name: 'Data', fileSystem: 'NTFS', mountPoint: 'D:\\', totalSpace: { bytes: 931 * 1024 ** 3 }, availableSpace: { bytes: 48 * 1024 ** 3 }, isRemovable: false, driveType: 'HDD' },
+            ],
+          };
+          break;
         case 'battery':
           outputMap[key] = { chargePercent: 64, isCharging: false };
           break;
@@ -136,6 +156,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
 
   build();
   setInterval(emit, 2000);
+  (window as any).__mockEmit = () => (build(), emit());
   (window as any).__mockVolume = (v: number) => ((volume = v), emit());
   return { outputMap, onOutput: (l: Listener) => listeners.push(l) };
 }
@@ -157,6 +178,12 @@ const extraNotifications: object[] = [];
 
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
+  if (args[0]?.endsWith('keys.js')) {
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, sections: parseKeys(glazewmConfig) }) };
+  }
+  if (args[0]?.endsWith('idle.js')) {
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, idleSeconds: 5 }) };
+  }
   if (args.some(a => a.endsWith('sound.ps1'))) {
     console.log('[mock] notification sound');
     return { code: 0, signal: null, stderr: '', stdout: '' };
