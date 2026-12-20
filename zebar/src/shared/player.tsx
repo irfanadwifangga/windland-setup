@@ -8,6 +8,7 @@ import { runScript } from './scripts';
 import { useAlbumArt } from './media';
 import { Card } from './Card';
 import { Marquee } from './Marquee';
+import { useLang } from './i18n';
 
 /*
  * Media player pieces: now-playing card with cover, live seek bar and volume.
@@ -15,6 +16,7 @@ import { Marquee } from './Marquee';
  */
 
 function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
+  const { t } = useLang();
   const device = audio?.defaultPlaybackDevice;
   // Local value while dragging so the slider does not jump back between provider updates.
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -56,7 +58,7 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
             requestedMute.current = null;
             void audio.setMute(!device.isMuted);
           }}
-          aria-label={device.isMuted ? 'Unmute' : 'Mute'}
+          aria-label={device.isMuted ? t('media.unmute') : t('media.mute')}
         >
           <Icon size={18} />
         </Pressable>
@@ -70,7 +72,7 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
           onChange={event => setVolume(Number(event.target.value))}
           onPointerUp={commit}
           onKeyUp={commit}
-          aria-label="Volume"
+          aria-label={t('media.volume')}
         />
         <span className="volume-value">{volume}</span>
       </div>
@@ -80,15 +82,17 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
 }
 
 export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined }) {
+  const { t } = useLang();
   if (!audio?.defaultPlaybackDevice) return null;
   return (
-    <Card title="Volume">
+    <Card title={t('media.volume')}>
       <VolumeControl audio={audio} />
     </Card>
   );
 }
 
 export function MediaCard({ media, audio }: { media: MediaOutput | null | undefined; audio: AudioOutput | null | undefined }) {
+  const { t } = useLang();
   const session = media?.currentSession ?? null;
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
@@ -96,7 +100,7 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
 
   return (
     <Card
-      title="Now playing"
+      title={t('media.nowPlaying')}
       className="media-card"
       background={
         <AnimatePresence>
@@ -119,19 +123,19 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
           </AnimatePresence>
         </div>
         <div className="media-meta">
-          <Marquee className="media-title">{session.title ?? 'Unknown'}</Marquee>
+          <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
           <Marquee className="card-sub">{session.artist ?? '\u00a0'}</Marquee>
         </div>
       </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
-        <Pressable className="round-button" scale onClick={() => media.previous()} aria-label="Previous">
+        <Pressable className="round-button" scale onClick={() => media.previous()} aria-label={t('media.previous')}>
           <SkipBack size={18} />
         </Pressable>
-        <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause()} aria-label={session.isPlaying ? 'Pause' : 'Play'}>
+        <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause()} aria-label={session.isPlaying ? t('media.pause') : t('media.play')}>
           {session.isPlaying ? <Pause size={22} /> : <Play size={22} />}
         </Pressable>
-        <Pressable className="round-button" scale onClick={() => media.next()} aria-label="Next">
+        <Pressable className="round-button" scale onClick={() => media.next()} aria-label={t('media.next')}>
           <SkipForward size={18} />
         </Pressable>
       </div>
@@ -143,6 +147,7 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
 }
 
 function SeekBar({ timeline }: { timeline: Timeline }) {
+  const { t } = useLang();
   const [dragValue, setDragValue] = useState<number | null>(null);
   const shown = dragValue ?? timeline.position;
   const fill = `${(shown / timeline.duration) * 100}%`;
@@ -166,8 +171,8 @@ function SeekBar({ timeline }: { timeline: Timeline }) {
         onChange={event => setDragValue(Number(event.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
-        aria-label="Playback position"
-        title={timeline.canSeek ? undefined : 'This player does not allow seeking'}
+        aria-label={t('media.position')}
+        title={timeline.canSeek ? undefined : t('media.noSeek')}
       />
       <div className="seek-times">
         <span>{formatTime(shown)}</span>

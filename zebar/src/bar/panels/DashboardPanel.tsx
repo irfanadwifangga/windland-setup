@@ -7,6 +7,7 @@ import { NotificationsCard } from './NotificationsCard';
 import { useHiddenNotifications, type NotificationsState } from '../../shared/notifications';
 import { Calendar } from './Calendar';
 import { FocusPage } from './FocusPage';
+import { useLang } from '../../shared/i18n';
 import type { Timers } from '../../shared/timer';
 import { Triangles } from './Triangles';
 import { WeatherChip } from './Weather';
@@ -28,7 +29,7 @@ interface DashboardPanelProps {
   onDone: () => void;
 }
 
-const PAGES = ['Overview', 'Calendar', 'Fokus'] as const;
+const PAGES = ['dashboard.pageOverview', 'dashboard.pageCalendar', 'dashboard.pageFocus'] as const;
 /** Panel width per page (px): the calendar page is wide (month grid + agenda side by side). */
 const PAGE_WIDTHS = [440, 760, 440];
 /** Dropdown padding (16px) and border (1px) on both sides. */
@@ -54,6 +55,7 @@ export function dashboardWidth(page: number) {
  */
 export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, timers, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
+  const { t } = useLang();
   const [dragging, setDragging] = useState(false);
   const draggedFar = useRef(false);
 
@@ -138,13 +140,13 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, n
         </motion.div>
       </div>
 
-      <nav className="dots" aria-label="Dashboard pages">
+      <nav className="dots" aria-label={t('dashboard.pages')}>
         {PAGES.map((name, index) => (
           <button
             key={name}
             className={`dot ${index === page ? 'dot-active' : ''}`}
             onClick={() => goTo(index)}
-            aria-label={name}
+            aria-label={t(name)}
             aria-current={index === page}
           />
         ))}

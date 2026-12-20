@@ -4,6 +4,7 @@ import type { Window } from 'glazewm';
 import { Card } from '../../shared/Card';
 import { Pressable } from '../../shared/Pressable';
 import { appIcon, windowsIn } from '../../shared/apps';
+import { useLang } from '../../shared/i18n';
 
 /**
  * Every workspace (all monitors) with its windows, in a fixed-height list that scrolls.
@@ -11,6 +12,7 @@ import { appIcon, windowsIn } from '../../shared/apps';
  * number switches to it; both close the dashboard.
  */
 export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput; onFocus: () => void }) {
+  const { t } = useLang();
   const workspaces = [...glazewm.allWorkspaces].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const { ref, hasMore } = useHasMoreBelow();
 
@@ -31,7 +33,7 @@ export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput
   }
 
   return (
-    <Card title="Workspaces" className="overview-card">
+    <Card title={t('workspaces.title')} className="overview-card">
       <div ref={ref} className={`overview ${hasMore ? 'overview-more' : ''}`}>
         {workspaces.map(workspace => {
           const windows = windowsIn(workspace);
@@ -41,12 +43,12 @@ export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput
               <Pressable
                 className={`overview-badge ${active ? 'overview-badge-active' : ''}`}
                 onClick={() => focusWorkspace(workspace.name)}
-                aria-label={`Go to workspace ${workspace.name}`}
+                aria-label={t('workspaces.goTo', { name: workspace.name })}
               >
                 {workspace.displayName ?? workspace.name}
               </Pressable>
               <div className="overview-windows">
-                {windows.length === 0 && <span className="overview-empty">Empty</span>}
+                {windows.length === 0 && <span className="overview-empty">{t('workspaces.empty')}</span>}
                 {windows.map(win => {
                   const Icon = appIcon(win.processName);
                   const minimized = win.state.type === 'minimized';
@@ -55,7 +57,7 @@ export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput
                       key={win.id}
                       className={`overview-window ${win.hasFocus ? 'overview-window-focused' : ''} ${minimized ? 'overview-window-minimized' : ''}`}
                       onClick={() => void focusWindow(win)}
-                      title={minimized ? `${win.title} (minimized)` : win.title}
+                      title={minimized ? t('workspaces.minimized', { title: win.title }) : win.title}
                     >
                       <Icon size={14} className="overview-window-icon" aria-hidden />
                       <span className="overview-window-title">{win.title || win.processName}</span>

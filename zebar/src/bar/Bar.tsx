@@ -23,6 +23,7 @@ import { ProgressRing } from '../shared/ProgressRing';
 import { eventInBar } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
+import { useLang } from '../shared/i18n';
 
 const providers = zebar.createProviderGroup({
   glazewm: { type: 'glazewm' },
@@ -34,7 +35,6 @@ const providers = zebar.createProviderGroup({
   weather: { type: 'weather' },
   ip: { type: 'ip' },
   clock: { type: 'date', formatting: 'HH:mm' },
-  dateLong: { type: 'date', formatting: 'cccc, d LLLL', locale: 'id' },
   network: { type: 'network', refreshInterval: 2000 },
   disk: { type: 'disk', refreshInterval: 60_000 },
 });
@@ -46,6 +46,9 @@ const CHEATSHEET_MODE = 'cheatsheet';
 
 export function Bar() {
   const output = useProviders(providers);
+  const { t, locale } = useLang();
+  // Long date for the dashboard; recomputed whenever the clock output changes.
+  const dateLong = new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const cpuHistory = useHistory('cpu', output.cpu?.usage, { record: true });
   const memoryHistory = useHistory('memory', output.memory?.usage, { record: true });
   const panels = usePanels();
@@ -57,7 +60,7 @@ export function Bar() {
   const timers = useTimers();
   const busyTimer = activeTool(timers);
   // Recomputed whenever the clock output changes (each minute).
-  const upcoming = calendar.state.status === 'ready' ? eventInBar(calendar.state.events) : null;
+  const upcoming = calendar.state.status === 'ready' ? eventInBar(calendar.state.events, t) : null;
 
   /** Opens the dashboard on `page` (always anchored on the clock), or closes it. */
   function toggleDashboard(anchor: HTMLElement, page: number) {
@@ -126,7 +129,7 @@ export function Bar() {
           )}
           {output.glazewm?.isPaused && (
             <Pressable className="chip chip-accent" onClick={() => output.glazewm?.runCommand('wm-toggle-pause')}>
-              <Pause size={14} /> paused
+              <Pause size={14} /> {t('bar.paused')}
             </Pressable>
           )}
 
@@ -135,8 +138,8 @@ export function Bar() {
             <Pressable
               className={`chip chip-button timer-chip timer-chip-${busyTimer.tool} ${busyTimer.run.runningSince ? '' : 'timer-chip-paused'}`}
               onClick={() => toggleDashboard(document.querySelector<HTMLElement>('.island') ?? document.body, 2)}
-              aria-label="Timer"
-              title="Buka Fokus"
+              aria-label={t('bar.timer')}
+              title={t('bar.openFocus')}
             >
               {busyTimer.run.runningSince ? <ProgressRing progress={busyTimer.tool === 'stopwatch' ? 1 : runProgress(busyTimer.run, timers.now)} /> : <Pause size={14} />}
               {busyTimer.label}
@@ -147,7 +150,7 @@ export function Bar() {
             className={`chip chip-button ${isOpen('system') ? 'chip-open' : ''}`}
             onClick={event => panels.toggle('system', event.currentTarget)}
             aria-expanded={isOpen('system')}
-            aria-label="System details"
+            aria-label={t('bar.systemDetails')}
           >
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
@@ -179,7 +182,7 @@ export function Bar() {
             calendar={calendar.state}
             notifications={notifications.state}
             time={output.clock?.formatted}
-            date={output.dateLong?.formatted}
+            date={dateLong}
             timers={timers}
             page={dashboardPage}
             onPageChange={setDashboardPage}
@@ -195,6 +198,7 @@ type Output = typeof providers.outputMap;
 type GlazeWm = NonNullable<Output['glazewm']>;
 
 function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
+  const { t } = useLang();
   return (
     <div className="workspaces">
       {glazewm.currentWorkspaces.map(workspace => {
@@ -206,7 +210,7 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
             layout
             className={`workspace ${active ? 'workspace-active' : ''}`}
             onClick={() => glazewm.runCommand(`focus --workspace ${workspace.name}`)}
-            aria-label={`Workspace ${workspace.name}`}
+            aria-label={t('bar.workspace', { name: workspace.name })}
           >
             {active && <motion.span layoutId="workspace-pill" className="workspace-pill" transition={bouncy} />}
             <span className="workspace-label">{workspace.displayName ?? workspace.name}</span>
@@ -265,6 +269,7 @@ type Media = Output['media'];
 function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
   const session = media?.currentSession ?? null;
   const art = useAlbumArt(session);
+  const { t } = useLang();
 
   return (
     <AnimatePresence>
@@ -281,12 +286,12 @@ function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpe
             className={`chip chip-button media-chip ${open ? 'chip-open' : ''}`}
             onClick={event => onOpen(event.currentTarget)}
             aria-expanded={open}
-            title="Now playing"
+            title={t('bar.nowPlaying')}
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
             {session.isPlaying && <Equalizer />}
             <Marquee className="media-text">
-              {session.title ?? 'Unknown'}
+              {session.title ?? t('bar.unknownTrack')}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
             </Marquee>
           </Pressable>
@@ -314,8 +319,9 @@ function Equalizer() {
 
 /** Download/upload speed per second, compact ("1.2M", "340K"). */
 function NetSpeed({ traffic }: { traffic: NonNullable<NonNullable<Output['network']>['traffic']> }) {
+  const { t } = useLang();
   return (
-    <span className="stat net-speed" title="Kecepatan internet (unduh / unggah per detik)">
+    <span className="stat net-speed" title={t('bar.netSpeed')}>
       <ArrowDown size={12} />
       {formatRate(traffic.received.bytes)}
       <ArrowUp size={12} />
@@ -332,8 +338,9 @@ function formatRate(bytes: number) {
 
 function BatteryStat({ percent, charging }: { percent: number; charging: boolean }) {
   const Icon = charging ? BatteryCharging : percent > 70 ? BatteryFull : percent > 30 ? BatteryMedium : BatteryLow;
+  const { t } = useLang();
   return (
-    <span className={`stat ${percent <= 20 && !charging ? 'stat-high' : ''}`} title="Battery">
+    <span className={`stat ${percent <= 20 && !charging ? 'stat-high' : ''}`} title={t('bar.battery')}>
       <Icon size={14} />
       {Math.round(percent)}%
     </span>
@@ -342,9 +349,10 @@ function BatteryStat({ percent, charging }: { percent: number; charging: boolean
 
 /** Percentage with a 5-minute sparkline (history is recorded once, in Bar). */
 function StatWithGraph({ label, icon, value, samples }: { label: string; icon: ReactNode; value: number | undefined; samples: Sample[] }) {
+  const { t } = useLang();
   if (value === undefined) return null;
   return (
-    <span className={`stat ${value > 85 ? 'stat-high' : ''}`} title={`${label} (last 5 min)`}>
+    <span className={`stat ${value > 85 ? 'stat-high' : ''}`} title={t('bar.last5min', { label })}>
       {icon}
       <Sparkline samples={samples} width={28} height={14} className="stat-graph" />
       {Math.round(value)}%

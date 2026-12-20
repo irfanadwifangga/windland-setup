@@ -37,7 +37,9 @@ export type Tool = 'pomodoro' | 'countdown' | 'stopwatch';
 
 /** Shown in the island for a few seconds when something ends. */
 export interface TimerDone {
-  message: string;
+  /** Translated where it is shown (see i18n.tsx). */
+  key: 'focus.doneTimer' | 'focus.doneFocus' | 'focus.doneBreak';
+  minutes?: number;
   at: number;
 }
 
@@ -146,7 +148,7 @@ export function useTimers() {
       if (countdown.run?.runningSince && remaining(countdown.run, at) === 0) {
         window.clearInterval(id);
         chime();
-        setDone({ message: `Timer ${countdown.minutes} mnt selesai`, at });
+        setDone({ key: 'focus.doneTimer', minutes: countdown.minutes, at });
         update(s => ({ ...s, countdown: { ...s.countdown, run: null } }));
       }
     }, 200);
@@ -169,10 +171,10 @@ export function useTimers() {
       }
       const cycle = p.cycle + 1;
       const phase: Phase = cycle >= CYCLE_LENGTH ? 'longBreak' : 'break';
-      if (!skipped) setDone({ message: `Fokus selesai, istirahat ${BREAK_MINUTES[phase]} mnt`, at });
+      if (!skipped) setDone({ key: 'focus.doneFocus', minutes: BREAK_MINUTES[phase], at });
       update(s => ({ ...s, pomodoro: { ...s.pomodoro, phase, cycle, run: startRun(BREAK_MINUTES[phase] * 60_000, at) } }));
     } else {
-      if (!skipped) setDone({ message: 'Istirahat selesai', at });
+      if (!skipped) setDone({ key: 'focus.doneBreak', at });
       update(s => ({
         ...s,
         pomodoro: { ...s.pomodoro, phase: 'focus', cycle: s.pomodoro.phase === 'longBreak' ? 0 : s.pomodoro.cycle, run: null },

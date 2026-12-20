@@ -6,13 +6,12 @@ import { Pressable } from '../../shared/Pressable';
 import { snappy } from '../../shared/motion';
 import { calendarColor, dayKey, eventsByDay, type CalendarEvent, type CalendarState } from '../../shared/calendar';
 import { EventList } from './EventList';
+import { useLang } from '../../shared/i18n';
 
-const LOCALE = 'id-ID';
-
-/** Monday-first weekday labels in the user's locale (Sen, Sel, ...). */
-const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
-  new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'short' }).replace('.', ''),
-);
+/** Monday-first weekday labels in the UI language (Mon, Tue … / Sen, Sel …). */
+function weekdays(locale: string) {
+  return Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }).replace('.', ''));
+}
 
 /** More events than this on one day show as dots plus "+N". */
 const MAX_DOTS = 4;
@@ -23,6 +22,7 @@ const MAX_DOTS = 4;
  * Arrows browse months; the title jumps back to today.
  */
 export function Calendar({ state }: { state: CalendarState }) {
+  const { t, locale } = useLang();
   const today = new Date();
   const [offset, setOffset] = useState(0); // months away from the current one
   const [selected, setSelected] = useState(today);
@@ -30,9 +30,9 @@ export function Calendar({ state }: { state: CalendarState }) {
   const view = new Date(today.getFullYear(), today.getMonth() + offset, 1);
   const days = useMemo(() => monthGrid(view.getFullYear(), view.getMonth()), [view.getFullYear(), view.getMonth()]);
   const byDay = useMemo(() => (state.status === 'ready' ? eventsByDay(state.events) : new Map<string, CalendarEvent[]>()), [state]);
-  const title = view.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
-  const selectedWeekday = selected.toLocaleDateString(LOCALE, { weekday: 'long' });
-  const selectedDate = selected.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+  const title = view.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+  const selectedWeekday = selected.toLocaleDateString(locale, { weekday: 'long' });
+  const selectedDate = selected.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   const selectedCount = byDay.get(dayKey(selected))?.length ?? 0;
 
   function backToToday() {
@@ -41,25 +41,25 @@ export function Calendar({ state }: { state: CalendarState }) {
   }
 
   return (
-    <Card title="Calendar" className="calendar-card">
+    <Card title={t('calendar.title')} className="calendar-card">
       <div className="calendar-layout">
         <div className="calendar-month">
           <div className="calendar-head">
-            <Pressable className="calendar-title" onClick={backToToday} title="Kembali ke hari ini">
+            <Pressable className="calendar-title" onClick={backToToday} title={t('calendar.backToToday')}>
               {title}
             </Pressable>
             <div className="calendar-nav">
-              <Pressable className="calendar-arrow" scale onClick={() => setOffset(o => o - 1)} aria-label="Bulan sebelumnya">
+              <Pressable className="calendar-arrow" scale onClick={() => setOffset(o => o - 1)} aria-label={t('calendar.prevMonth')}>
                 <ChevronLeft size={16} />
               </Pressable>
-              <Pressable className="calendar-arrow" scale onClick={() => setOffset(o => o + 1)} aria-label="Bulan berikutnya">
+              <Pressable className="calendar-arrow" scale onClick={() => setOffset(o => o + 1)} aria-label={t('calendar.nextMonth')}>
                 <ChevronRight size={16} />
               </Pressable>
             </div>
           </div>
 
           <div className="calendar-grid calendar-weekdays">
-            {WEEKDAYS.map(day => (
+            {weekdays(locale).map(day => (
               <span key={day}>{day}</span>
             ))}
           </div>
@@ -89,7 +89,7 @@ export function Calendar({ state }: { state: CalendarState }) {
                     key={key}
                     className={classes}
                     onClick={() => setSelected(day.date)}
-                    aria-label={`${day.date.getDate()}${events.length ? `, ${events.length} acara` : ''}`}
+                    aria-label={events.length ? t('calendar.dayEvents', { day: day.date.getDate(), count: events.length }) : String(day.date.getDate())}
                   >
                     <span className="calendar-day-number">{day.date.getDate()}</span>
                     <span className="calendar-dots" aria-hidden>
@@ -110,10 +110,10 @@ export function Calendar({ state }: { state: CalendarState }) {
             <div className="calendar-agenda-weekday">{selectedWeekday}</div>
             <div className="calendar-agenda-date">{selectedDate}</div>
             {state.status === 'ready' && (
-              <div className="calendar-agenda-count">{selectedCount ? `${selectedCount} acara` : 'Kosong'}</div>
+              <div className="calendar-agenda-count">{selectedCount === 1 ? t('calendar.oneEvent') : selectedCount ? t('calendar.eventCount', { count: selectedCount }) : t('calendar.free')}</div>
             )}
           </div>
-          <EventList state={state} day={selected} emptyText="Tidak ada acara." />
+          <EventList state={state} day={selected} emptyText={t('calendar.noEvents')} />
         </div>
       </div>
     </Card>

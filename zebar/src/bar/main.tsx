@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import * as zebar from 'zebar';
 import { MotionConfig } from 'motion/react';
+import { LangProvider } from '../shared/i18n';
 import '@fontsource-variable/inter/opsz.css';
 import '../shared/theme.css';
 import '../shared/pressable.css';
@@ -16,6 +17,8 @@ void zebar.startWidgetPreset('toast', 'default').catch(error => console.warn('[w
 
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
-    <Bar />
+    <LangProvider owner>
+      <Bar />
+    </LangProvider>
   </MotionConfig>,
 );

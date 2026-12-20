@@ -1,0 +1,471 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+/**
+ * UI language: English or Indonesian, never mixed. Picked in the system panel.
+ *
+ * The bar and the toast widget are separate windows that don't share storage, so the bar
+ * owns the setting and broadcasts it as a Tauri event; the toast widget asks for it on
+ * start and keeps its own copy for the next start.
+ */
+export type Lang = 'en' | 'id';
+export const LANGS: Lang[] = ['en', 'id'];
+const DEFAULT_LANG: Lang = 'id';
+const STORAGE_KEY = 'windland:lang';
+const EVENT = 'windland:lang';
+const REQUEST_EVENT = 'windland:lang-request';
+
+/** Locale for dates and times. */
+export const LOCALES: Record<Lang, string> = { en: 'en-GB', id: 'id-ID' };
+
+const en = {
+  // Bar
+  'bar.openDashboard': 'Open dashboard',
+  'bar.systemDetails': 'System details',
+  'bar.nowPlaying': 'Now playing',
+  'bar.unknownTrack': 'Unknown',
+  'bar.timer': 'Timer',
+  'bar.openFocus': 'Open Focus',
+  'bar.paused': 'paused',
+  'bar.netSpeed': 'Internet speed (download / upload per second)',
+  'bar.workspace': 'Workspace {name}',
+  'bar.battery': 'Battery',
+  'bar.last5min': '{label} (last 5 min)',
+
+  // Calendar and events
+  'calendar.title': 'Calendar',
+  'calendar.backToToday': 'Back to today',
+  'calendar.prevMonth': 'Previous month',
+  'calendar.nextMonth': 'Next month',
+  'calendar.dayEvents': '{day}, {count} events',
+  'calendar.eventCount': '{count} events',
+  'calendar.oneEvent': '1 event',
+  'calendar.free': 'Free',
+  'calendar.noEvents': 'No events.',
+  'calendar.loading': 'Loading calendar…',
+  'calendar.notConfigured': 'Google Calendar is not connected. Save its iCal address in',
+  'calendar.failed': 'Calendar failed to load: {message}',
+  'calendar.allDay': 'All day',
+  'calendar.more': '+{count} more',
+  'calendar.ongoing': 'happening now',
+  'calendar.inMinutes': 'in {minutes} min',
+
+  // Dashboard
+  'dashboard.pageOverview': 'Overview',
+  'dashboard.pageCalendar': 'Calendar',
+  'dashboard.pageFocus': 'Focus',
+  'dashboard.page': 'Page {n}',
+  'workspaces.title': 'Workspaces',
+  'workspaces.goTo': 'Go to workspace {name}',
+  'workspaces.minimized': '{title} (minimized)',
+  'workspaces.empty': 'Empty',
+  'dashboard.pages': 'Dashboard pages',
+
+  // Notifications
+  'notifications.title': 'Notifications',
+  'notifications.clear': 'Clear',
+  'notifications.clearHint': 'Hide all from the dashboard (Windows keeps them)',
+  'notifications.loading': 'Loading…',
+  'notifications.none': 'No notifications.',
+  'notifications.noDatabase': "Windows' notification database was not found.",
+  'notifications.unsupported': 'The notification database format changed (probably a Windows update).',
+  'notifications.unreadable': 'Notifications could not be read: {reason}',
+  'notifications.openLink': 'Open link',
+  'notifications.openApp': 'Open {app}',
+  'notifications.hide': 'Hide',
+  'notifications.hideHint': 'Hide from the dashboard',
+  'notifications.showAll': 'Show all ({count})',
+  'notifications.showLess': 'Show less',
+  'time.justNow': 'just now',
+  'time.minutesAgo': '{n} min ago',
+  'time.hoursAgo': '{n} h ago',
+  'time.yesterday': 'yesterday',
+
+  // Weather
+  'weather.clear': 'Clear',
+  'weather.cloudy': 'Cloudy',
+  'weather.lightRain': 'Drizzle',
+  'weather.heavyRain': 'Rain',
+  'weather.snow': 'Snow',
+  'weather.thunder': 'Thunderstorm',
+  'weather.wind': '{label}, wind {speed} km/h',
+
+  // System panel
+  'system.title': 'System',
+  'system.battery': 'Battery',
+  'system.cores': '{cores} cores / {threads} threads',
+  'system.storage': 'Storage',
+  'system.freeOfTotal': 'Free / total',
+  'system.language': 'Language',
+
+  // Media
+  'media.nowPlaying': 'Now playing',
+  'media.volume': 'Volume',
+  'media.mute': 'Mute',
+  'media.unmute': 'Unmute',
+  'media.position': 'Playback position',
+  'media.noSeek': 'This player does not allow seeking',
+  'media.previous': 'Previous',
+  'media.next': 'Next',
+  'media.play': 'Play',
+  'media.pause': 'Pause',
+  'media.nothing': 'Nothing is playing.',
+
+  // Focus page
+  'focus.title': 'Focus',
+  'focus.pomodoro': 'Pomodoro',
+  'focus.timer': 'Timer',
+  'focus.stopwatch': 'Stopwatch',
+  'focus.focus': 'Focus',
+  'focus.break': 'Break',
+  'focus.longBreak': 'Long break',
+  'focus.paused': 'Paused',
+  'focus.length': 'Focus length',
+  'focus.cycle': '{done} of {total} sessions before the long break',
+  'focus.note': 'Break {short} min, every {cycle} sessions {long} min.',
+  'focus.sessionsToday': '{count} sessions done today · ',
+  'focus.skipToBreak': 'Skip to the break',
+  'focus.skipBreak': 'Skip the break',
+  'focus.skip': 'Skip',
+  'focus.restart': 'Restart',
+  'focus.cancel': 'Cancel',
+  'focus.reset': 'Reset',
+  'focus.start': 'Start',
+  'focus.pause': 'Pause',
+  'focus.resume': 'Resume',
+  'focus.minus': 'One minute less',
+  'focus.plus': 'One minute more',
+  'focus.minutes': '{n} min',
+  'focus.timerOf': '{n} min timer',
+  'focus.oneHour': '1h',
+  'focus.lap': 'Lap',
+  'focus.lapN': 'Lap {n}',
+  'focus.doneTimer': '{n} min timer done',
+  'focus.doneFocus': 'Focus done, {n} min break',
+  'focus.doneBreak': 'Break over',
+
+  // Cheatsheet
+  'keys.title': 'Shortcuts',
+  'keys.close': 'to close',
+  'keys.or': 'or',
+  'keys.loading': 'Loading…',
+  'keys.unreadable': 'Could not read the GlazeWM config ({error}).',
+  'keys.section.Apps': 'Apps',
+  'keys.section.Focus': 'Focus',
+  'keys.section.Move window': 'Move window',
+  'keys.section.Window state': 'Window state',
+  'keys.section.WM control': 'WM control',
+  'keys.section.Workspaces': 'Workspaces',
+  'keys.dir.left': 'left',
+  'keys.dir.right': 'right',
+  'keys.dir.up': 'up',
+  'keys.dir.down': 'down',
+  'keys.moveFollow': 'Move window to workspace {n} (and follow)',
+  'keys.goWorkspace': 'Go to workspace {n}',
+  'keys.moveWorkspace': 'Move window to workspace {n}',
+  'keys.focusDir': 'Focus {dir} (or arrow keys)',
+  'keys.moveDir': 'Move window {dir} (or arrow keys)',
+  'keys.zoom': 'Zoom: window alone below the bar',
+  'keys.terminal': 'Open terminal (WezTerm)',
+  'keys.run': 'Run {program}',
+  'keys.close-window': 'Close window',
+  'keys.toggleFloating': 'Floating / tiling',
+  'keys.fullscreen': 'Real fullscreen (covers the bar)',
+  'keys.tilingDirection': 'Flip tiling direction',
+  'keys.minimize': 'Minimize',
+  'keys.reload': 'Reload config + restart bar',
+  'keys.redraw': 'Redraw all windows',
+  'keys.pause': 'Pause / resume GlazeWM',
+  'keys.exit': 'Quit GlazeWM',
+  'keys.nextWorkspace': 'Next active workspace',
+  'keys.prevWorkspace': 'Previous active workspace',
+  'keys.recentWorkspace': 'Last workspace',
+  'keys.resize': 'Resize mode (h j k l, Esc to leave)',
+  'keys.cheatsheet': 'This cheatsheet',
+
+  // Toasts
+  'toast.close': 'Close',
+  'toast.nowPlaying': 'Now playing',
+  'toast.eyeBreak': 'Eye break',
+  'toast.lookAway': 'Look at something far away for {n} s',
+  'toast.backToWork': 'Nice, back to it',
+  'toast.eyeHint': '20 minutes on screen. Look ~6 m away and blink a few times.',
+  'toast.ok': 'OK',
+  'toast.snooze': 'Pause 1 hour',
+};
+
+export type Key = keyof typeof en;
+
+const id: Record<Key, string> = {
+  'bar.openDashboard': 'Buka dashboard',
+  'bar.systemDetails': 'Detail sistem',
+  'bar.nowPlaying': 'Sedang diputar',
+  'bar.unknownTrack': 'Tanpa judul',
+  'bar.timer': 'Timer',
+  'bar.openFocus': 'Buka Fokus',
+  'bar.paused': 'dijeda',
+  'bar.netSpeed': 'Kecepatan internet (unduh / unggah per detik)',
+  'bar.workspace': 'Workspace {name}',
+  'bar.battery': 'Baterai',
+  'bar.last5min': '{label} (5 menit terakhir)',
+
+  'calendar.title': 'Kalender',
+  'calendar.backToToday': 'Kembali ke hari ini',
+  'calendar.prevMonth': 'Bulan sebelumnya',
+  'calendar.nextMonth': 'Bulan berikutnya',
+  'calendar.dayEvents': '{day}, {count} acara',
+  'calendar.eventCount': '{count} acara',
+  'calendar.oneEvent': '1 acara',
+  'calendar.free': 'Kosong',
+  'calendar.noEvents': 'Tidak ada acara.',
+  'calendar.loading': 'Memuat kalender…',
+  'calendar.notConfigured': 'Google Calendar belum terhubung. Simpan alamat iCal-nya di',
+  'calendar.failed': 'Kalender gagal dimuat: {message}',
+  'calendar.allDay': 'Seharian',
+  'calendar.more': '+{count} lainnya',
+  'calendar.ongoing': 'sedang berlangsung',
+  'calendar.inMinutes': '{minutes} mnt lagi',
+
+  'dashboard.pageOverview': 'Ringkasan',
+  'dashboard.pageCalendar': 'Kalender',
+  'dashboard.pageFocus': 'Fokus',
+  'dashboard.page': 'Halaman {n}',
+  'workspaces.title': 'Workspace',
+  'workspaces.goTo': 'Ke workspace {name}',
+  'workspaces.minimized': '{title} (diminimize)',
+  'workspaces.empty': 'Kosong',
+  'dashboard.pages': 'Halaman dashboard',
+
+  'notifications.title': 'Notifikasi',
+  'notifications.clear': 'Bersihkan',
+  'notifications.clearHint': 'Sembunyikan semua dari dashboard (tetap ada di Windows)',
+  'notifications.loading': 'Memuat…',
+  'notifications.none': 'Tidak ada notifikasi.',
+  'notifications.noDatabase': 'Database notifikasi Windows tidak ditemukan.',
+  'notifications.unsupported': 'Format database notifikasi berubah (kemungkinan karena update Windows).',
+  'notifications.unreadable': 'Notifikasi tidak bisa dibaca: {reason}',
+  'notifications.openLink': 'Buka tautan',
+  'notifications.openApp': 'Buka {app}',
+  'notifications.hide': 'Sembunyikan',
+  'notifications.hideHint': 'Sembunyikan dari dashboard',
+  'notifications.showAll': 'Lihat semua ({count})',
+  'notifications.showLess': 'Tampilkan lebih sedikit',
+  'time.justNow': 'baru saja',
+  'time.minutesAgo': '{n} mnt lalu',
+  'time.hoursAgo': '{n} jam lalu',
+  'time.yesterday': 'kemarin',
+
+  'weather.clear': 'Cerah',
+  'weather.cloudy': 'Berawan',
+  'weather.lightRain': 'Gerimis',
+  'weather.heavyRain': 'Hujan',
+  'weather.snow': 'Salju',
+  'weather.thunder': 'Badai petir',
+  'weather.wind': '{label}, angin {speed} km/j',
+
+  'system.title': 'Sistem',
+  'system.battery': 'Baterai',
+  'system.cores': '{cores} core / {threads} thread',
+  'system.storage': 'Penyimpanan',
+  'system.freeOfTotal': 'Sisa / total',
+  'system.language': 'Bahasa',
+
+  'media.nowPlaying': 'Sedang diputar',
+  'media.volume': 'Volume',
+  'media.mute': 'Bisukan',
+  'media.unmute': 'Bunyikan',
+  'media.position': 'Posisi lagu',
+  'media.noSeek': 'Pemutar ini tidak bisa digeser',
+  'media.previous': 'Sebelumnya',
+  'media.next': 'Berikutnya',
+  'media.play': 'Putar',
+  'media.pause': 'Jeda',
+  'media.nothing': 'Tidak ada yang diputar.',
+
+  'focus.title': 'Fokus',
+  'focus.pomodoro': 'Pomodoro',
+  'focus.timer': 'Timer',
+  'focus.stopwatch': 'Stopwatch',
+  'focus.focus': 'Fokus',
+  'focus.break': 'Istirahat',
+  'focus.longBreak': 'Istirahat panjang',
+  'focus.paused': 'Dijeda',
+  'focus.length': 'Lama fokus',
+  'focus.cycle': '{done} dari {total} sesi sebelum istirahat panjang',
+  'focus.note': 'Istirahat {short} mnt, tiap {cycle} sesi {long} mnt.',
+  'focus.sessionsToday': '{count} sesi selesai hari ini · ',
+  'focus.skipToBreak': 'Lewati ke istirahat',
+  'focus.skipBreak': 'Lewati istirahat',
+  'focus.skip': 'Lewati',
+  'focus.restart': 'Ulang',
+  'focus.cancel': 'Batal',
+  'focus.reset': 'Reset',
+  'focus.start': 'Mulai',
+  'focus.pause': 'Jeda',
+  'focus.resume': 'Lanjut',
+  'focus.minus': 'Kurangi 1 menit',
+  'focus.plus': 'Tambah 1 menit',
+  'focus.minutes': '{n} mnt',
+  'focus.timerOf': 'Timer {n} mnt',
+  'focus.oneHour': '1j',
+  'focus.lap': 'Lap',
+  'focus.lapN': 'Lap {n}',
+  'focus.doneTimer': 'Timer {n} mnt selesai',
+  'focus.doneFocus': 'Fokus selesai, istirahat {n} mnt',
+  'focus.doneBreak': 'Istirahat selesai',
+
+  'keys.title': 'Shortcut',
+  'keys.close': 'untuk tutup',
+  'keys.or': 'atau',
+  'keys.loading': 'Memuat…',
+  'keys.unreadable': 'Config GlazeWM tidak terbaca ({error}).',
+  'keys.section.Apps': 'Aplikasi',
+  'keys.section.Focus': 'Fokus',
+  'keys.section.Move window': 'Pindah window',
+  'keys.section.Window state': 'Status window',
+  'keys.section.WM control': 'Kontrol WM',
+  'keys.section.Workspaces': 'Workspace',
+  'keys.dir.left': 'kiri',
+  'keys.dir.right': 'kanan',
+  'keys.dir.up': 'atas',
+  'keys.dir.down': 'bawah',
+  'keys.moveFollow': 'Pindah window ke workspace {n} (ikut)',
+  'keys.goWorkspace': 'Ke workspace {n}',
+  'keys.moveWorkspace': 'Pindah window ke workspace {n}',
+  'keys.focusDir': 'Fokus ke {dir} (atau panah)',
+  'keys.moveDir': 'Pindah window ke {dir} (atau panah)',
+  'keys.zoom': 'Zoom: window sendirian di bawah bar',
+  'keys.terminal': 'Buka terminal (WezTerm)',
+  'keys.run': 'Jalankan {program}',
+  'keys.close-window': 'Tutup window',
+  'keys.toggleFloating': 'Floating / tiling',
+  'keys.fullscreen': 'Fullscreen asli (menutup bar)',
+  'keys.tilingDirection': 'Balik arah tiling',
+  'keys.minimize': 'Minimize',
+  'keys.reload': 'Reload config + restart bar',
+  'keys.redraw': 'Gambar ulang semua window',
+  'keys.pause': 'Jeda / lanjut GlazeWM',
+  'keys.exit': 'Keluar dari GlazeWM',
+  'keys.nextWorkspace': 'Workspace aktif berikutnya',
+  'keys.prevWorkspace': 'Workspace aktif sebelumnya',
+  'keys.recentWorkspace': 'Workspace terakhir',
+  'keys.resize': 'Mode resize (h j k l, Esc untuk keluar)',
+  'keys.cheatsheet': 'Cheatsheet ini',
+
+  'toast.close': 'Tutup',
+  'toast.nowPlaying': 'Sedang diputar',
+  'toast.eyeBreak': 'Istirahat mata',
+  'toast.lookAway': 'Lihat yang jauh selama {n} detik',
+  'toast.backToWork': 'Sip, lanjut lagi',
+  'toast.eyeHint': '20 menit di layar. Lihat benda sejauh ±6 meter, kedip-kedip.',
+  'toast.ok': 'Oke',
+  'toast.snooze': 'Jeda 1 jam',
+};
+
+const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, id };
+
+export type Translate = (key: Key, vars?: Record<string, string | number>) => string;
+
+export function translator(lang: Lang): Translate {
+  return (key, vars) => DICTIONARIES[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? `{${name}}`));
+}
+
+/** Looks up a key that may not exist (e.g. a section title from the GlazeWM config). */
+export function hasKey(key: string): key is Key {
+  return key in en;
+}
+
+function loadLang(): Lang {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved === 'en' || saved === 'id' ? saved : DEFAULT_LANG;
+  } catch {
+    return DEFAULT_LANG;
+  }
+}
+
+function saveLang(lang: Lang) {
+  try {
+    localStorage.setItem(STORAGE_KEY, lang);
+  } catch {
+    // keeps working in memory
+  }
+}
+
+/** Tauri's event bus between the bar and the toast widget; absent in the browser preview. */
+async function events() {
+  try {
+    return await import('@tauri-apps/api/event');
+  } catch {
+    return null;
+  }
+}
+
+interface LangContextValue {
+  lang: Lang;
+  locale: string;
+  t: Translate;
+  setLang: (lang: Lang) => void;
+}
+
+const LangContext = createContext<LangContextValue | null>(null);
+
+/**
+ * `owner` (the bar) answers language requests and broadcasts changes; the toast widget
+ * listens. Both keep the last language in their own localStorage.
+ */
+export function LangProvider({ owner = false, children }: { owner?: boolean; children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(loadLang);
+
+  const setLang = useCallback(
+    (next: Lang) => {
+      setLangState(next);
+      saveLang(next);
+      if (owner) void events().then(api => api?.emit(EVENT, next).catch(() => {}));
+    },
+    [owner],
+  );
+
+  useEffect(() => {
+    let stop: Array<() => void> = [];
+    let cancelled = false;
+    void events().then(async api => {
+      if (!api || cancelled) return;
+      try {
+        if (owner) {
+          stop.push(await api.listen(REQUEST_EVENT, () => void api.emit(EVENT, loadLang()).catch(() => {})));
+          await api.emit(EVENT, loadLang()); // for a toast widget that started first
+        } else {
+          stop.push(
+            await api.listen<Lang>(EVENT, event => {
+              if (event.payload === 'en' || event.payload === 'id') {
+                setLangState(event.payload);
+                saveLang(event.payload);
+              }
+            }),
+          );
+          await api.emit(REQUEST_EVENT);
+        }
+      } catch {
+        // no event bus (preview): the stored language is used
+      }
+    });
+    return () => {
+      cancelled = true;
+      stop.forEach(fn => fn());
+      stop = [];
+    };
+  }, [owner]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const value = useMemo(() => ({ lang, locale: LOCALES[lang], t: translator(lang), setLang }), [lang, setLang]);
+  return <LangContext.Provider value={value}>{children}</LangContext.Provider>;
+}
+
+export function useLang() {
+  const value = useContext(LangContext);
+  if (!value) throw new Error('useLang outside LangProvider');
+  return value;
+}

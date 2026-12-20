@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Coffee, Flag, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Timer } from 'lucide-react';
 import { Card } from '../../shared/Card';
+import { useLang, type Key } from '../../shared/i18n';
 import { Pressable } from '../../shared/Pressable';
 import { ProgressRing } from '../../shared/ProgressRing';
 import {
@@ -19,27 +20,28 @@ import {
   type Timers,
 } from '../../shared/timer';
 
-const TABS: { id: Tool; label: string }[] = [
-  { id: 'pomodoro', label: 'Pomodoro' },
-  { id: 'countdown', label: 'Timer' },
-  { id: 'stopwatch', label: 'Stopwatch' },
+const TABS: { id: Tool; label: Key }[] = [
+  { id: 'pomodoro', label: 'focus.pomodoro' },
+  { id: 'countdown', label: 'focus.timer' },
+  { id: 'stopwatch', label: 'focus.stopwatch' },
 ];
 const FOCUS_PRESETS = [15, 25, 50];
 const TIMER_PRESETS = [1, 5, 10, 15, 30, 60];
 
 /** Dashboard page 3: Pomodoro, a countdown timer and a stopwatch, each pausable. */
 export function FocusPage({ timers }: { timers: Timers }) {
+  const { t } = useLang();
   // Open on the tool the bar chip shows, Pomodoro otherwise.
   const [tab, setTab] = useState<Tool>(() => activeTool(timers)?.tool ?? 'pomodoro');
 
   return (
-    <Card title="Fokus" className="focus-card">
+    <Card title={t('focus.title')} className="focus-card">
       <div className="segmented" role="tablist">
         {TABS.map(({ id, label }) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`segment ${tab === id ? 'segment-active' : ''}`} onClick={() => setTab(id)}>
             {tab === id && <motion.span layoutId="segment-pill" className="segment-pill" />}
             <span className="segment-label">
-              {label}
+              {t(label)}
               {timers[id].run && <span className={`segment-dot ${timers[id].run?.runningSince ? '' : 'segment-dot-paused'}`} />}
             </span>
           </button>
@@ -65,6 +67,7 @@ export function FocusPage({ timers }: { timers: Timers }) {
 }
 
 function PomodoroTab({ timers }: { timers: Timers }) {
+  const { t } = useLang();
   const { pomodoro: p, now, sessions } = timers;
   const isBreak = p.phase !== 'focus';
   const shown = p.run ? remaining(p.run, now) : phaseMinutes(p) * 60_000;
@@ -78,31 +81,31 @@ function PomodoroTab({ timers }: { timers: Timers }) {
         caption={
           isBreak ? (
             <>
-              <Coffee size={12} /> {p.phase === 'longBreak' ? 'Istirahat panjang' : 'Istirahat'}
+              <Coffee size={12} /> {p.phase === 'longBreak' ? t('focus.longBreak') : t('focus.break')}
             </>
           ) : (
             <>
-              <Timer size={12} /> Fokus
+              <Timer size={12} /> {t('focus.focus')}
             </>
           )
         }
         paused={Boolean(p.run && !p.run.runningSince)}
       />
 
-      <div className="cycle-dots" aria-label={`${p.cycle} dari ${CYCLE_LENGTH} sesi sebelum istirahat panjang`}>
+      <div className="cycle-dots" aria-label={t('focus.cycle', { done: p.cycle, total: CYCLE_LENGTH })}>
         {Array.from({ length: CYCLE_LENGTH }, (_, i) => (
           <span key={i} className={`cycle-dot ${i < p.cycle ? 'cycle-dot-done' : ''}`} />
         ))}
       </div>
 
-      <Controls run={p.run} onStart={p.start} onPause={p.pause} onResume={p.resume} onReset={p.reset} resetLabel="Ulang">
-        <Pressable className="focus-icon-button" onClick={p.skip} title={isBreak ? 'Lewati istirahat' : 'Lewati ke istirahat'} aria-label="Lewati">
+      <Controls run={p.run} onStart={p.start} onPause={p.pause} onResume={p.resume} onReset={p.reset} resetLabel={t('focus.restart')}>
+        <Pressable className="focus-icon-button" onClick={p.skip} title={isBreak ? t('focus.skipBreak') : t('focus.skipToBreak')} aria-label={t('focus.skip')}>
           <SkipForward size={15} />
         </Pressable>
       </Controls>
 
       <div className="focus-options">
-        <span className="focus-options-label">Lama fokus</span>
+        <span className="focus-options-label">{t('focus.length')}</span>
         {FOCUS_PRESETS.map(minutes => (
           <button
             key={minutes}
@@ -116,13 +119,15 @@ function PomodoroTab({ timers }: { timers: Timers }) {
       </div>
 
       <p className="focus-note">
-        {sessions > 0 && `${sessions} sesi selesai hari ini · `}Istirahat {BREAK_MINUTES.break} mnt, tiap {CYCLE_LENGTH} sesi {BREAK_MINUTES.longBreak} mnt.
+        {sessions > 0 && t('focus.sessionsToday', { count: sessions })}
+        {t('focus.note', { short: BREAK_MINUTES.break, cycle: CYCLE_LENGTH, long: BREAK_MINUTES.longBreak })}
       </p>
     </>
   );
 }
 
 function CountdownTab({ timers }: { timers: Timers }) {
+  const { t } = useLang();
   const { countdown: c, now } = timers;
   const shown = c.run ? remaining(c.run, now) : c.minutes * 60_000;
   const idle = !c.run;
@@ -136,22 +141,22 @@ function CountdownTab({ timers }: { timers: Timers }) {
         caption={
           idle ? (
             <span className="dial-adjust">
-              <Pressable className="dial-adjust-button" onClick={() => c.setMinutes(c.minutes - 1)} aria-label="Kurangi 1 menit">
+              <Pressable className="dial-adjust-button" onClick={() => c.setMinutes(c.minutes - 1)} aria-label={t('focus.minus')}>
                 <Minus size={12} />
               </Pressable>
-              {c.minutes} mnt
-              <Pressable className="dial-adjust-button" onClick={() => c.setMinutes(c.minutes + 1)} aria-label="Tambah 1 menit">
+              {t('focus.minutes', { n: c.minutes })}
+              <Pressable className="dial-adjust-button" onClick={() => c.setMinutes(c.minutes + 1)} aria-label={t('focus.plus')}>
                 <Plus size={12} />
               </Pressable>
             </span>
           ) : (
-            <>Timer {c.minutes} mnt</>
+            <>{t('focus.timerOf', { n: c.minutes })}</>
           )
         }
         paused={Boolean(c.run && !c.run.runningSince)}
       />
 
-      <Controls run={c.run} onStart={c.start} onPause={c.pause} onResume={c.resume} onReset={c.reset} resetLabel="Batal" />
+      <Controls run={c.run} onStart={c.start} onPause={c.pause} onResume={c.resume} onReset={c.reset} resetLabel={t('focus.cancel')} />
 
       <div className="focus-options">
         {TIMER_PRESETS.map(minutes => (
@@ -161,7 +166,7 @@ function CountdownTab({ timers }: { timers: Timers }) {
             onClick={() => c.setMinutes(minutes)}
             disabled={!idle}
           >
-            {minutes < 60 ? `${minutes}m` : '1j'}
+            {minutes < 60 ? `${minutes}m` : t('focus.oneHour')}
           </button>
         ))}
       </div>
@@ -170,6 +175,7 @@ function CountdownTab({ timers }: { timers: Timers }) {
 }
 
 function StopwatchTab({ timers }: { timers: Timers }) {
+  const { t } = useLang();
   const { stopwatch: w, now } = timers;
   const total = elapsed(w.run, now);
   // Lap times: each lap minus the one before it (laps are stored newest first).
@@ -177,10 +183,10 @@ function StopwatchTab({ timers }: { timers: Timers }) {
 
   return (
     <>
-      <Dial progress={(total % 60_000) / 60_000} tone="timer" time={formatStopwatch(total)} caption="Stopwatch" paused={Boolean(w.run && !w.run.runningSince)} />
+      <Dial progress={(total % 60_000) / 60_000} tone="timer" time={formatStopwatch(total)} caption={t('focus.stopwatch')} paused={Boolean(w.run && !w.run.runningSince)} />
 
-      <Controls run={w.run} onStart={w.start} onPause={w.pause} onResume={w.resume} onReset={w.reset} resetLabel="Reset">
-        <Pressable className="focus-icon-button" onClick={w.lap} disabled={!w.run?.runningSince} title="Catat lap" aria-label="Lap">
+      <Controls run={w.run} onStart={w.start} onPause={w.pause} onResume={w.resume} onReset={w.reset} resetLabel={t('focus.reset')}>
+        <Pressable className="focus-icon-button" onClick={w.lap} disabled={!w.run?.runningSince} title={t('focus.lap')} aria-label={t('focus.lap')}>
           <Flag size={15} />
         </Pressable>
       </Controls>
@@ -189,7 +195,7 @@ function StopwatchTab({ timers }: { timers: Timers }) {
         <ol className="laps">
           {laps.map(lap => (
             <li key={lap.n}>
-              <span>Lap {lap.n}</span>
+              <span>{t('focus.lapN', { n: lap.n })}</span>
               <span>+{formatStopwatch(lap.split)}</span>
               <span>{formatStopwatch(lap.at)}</span>
             </li>
@@ -201,12 +207,13 @@ function StopwatchTab({ timers }: { timers: Timers }) {
 }
 
 function Dial({ progress, tone, time, caption, paused }: { progress: number; tone: 'focus' | 'break' | 'timer'; time: string; caption: ReactNode; paused: boolean }) {
+  const { t } = useLang();
   return (
     <div className={`focus-dial focus-dial-${tone} ${paused ? 'focus-dial-paused' : ''}`}>
       <ProgressRing progress={progress} size={168} stroke={6} />
       <div className="focus-dial-text">
         <span className="focus-dial-time">{time}</span>
-        <span className="focus-dial-mode">{paused ? 'Dijeda' : caption}</span>
+        <span className="focus-dial-mode">{paused ? t('focus.paused') : caption}</span>
       </div>
     </div>
   );
@@ -230,6 +237,7 @@ function Controls({
   resetLabel: string;
   children?: ReactNode;
 }) {
+  const { t } = useLang();
   const running = Boolean(run?.runningSince);
   return (
     <div className="focus-actions">
@@ -239,7 +247,7 @@ function Controls({
       <Pressable
         className="focus-main-button"
         onClick={!run ? onStart : running ? onPause : onResume}
-        aria-label={!run ? 'Mulai' : running ? 'Jeda' : 'Lanjut'}
+        aria-label={!run ? t('focus.start') : running ? t('focus.pause') : t('focus.resume')}
       >
         {running ? <Pause size={20} /> : <Play size={20} />}
       </Pressable>

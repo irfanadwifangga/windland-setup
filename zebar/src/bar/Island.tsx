@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell } from 'lucide-react';
 import { Pressable } from '../shared/Pressable';
 import type { TimerDone } from '../shared/timer';
+import { useLang } from '../shared/i18n';
 import type { CalendarEvent } from '../shared/calendar';
 
 interface IslandProps {
@@ -22,6 +23,7 @@ interface IslandProps {
  * The width animates between states, like a dynamic island.
  */
 export function Island({ clock, open, timerDone, event, onToggle }: IslandProps) {
+  const { t } = useLang();
   const view: { key: string; pill: boolean; content: ReactNode } = timerDone
     ? { key: 'done', pill: true, content: <DoneView done={timerDone} /> }
     : { key: 'clock', pill: false, content: <ClockView clock={clock} event={event} /> };
@@ -32,7 +34,7 @@ export function Island({ clock, open, timerDone, event, onToggle }: IslandProps)
       className={`island ${view.pill ? 'island-pill' : ''} ${open ? 'island-open' : ''}`}
       onClick={e => onToggle(e.currentTarget)}
       aria-expanded={open}
-      aria-label="Open dashboard"
+      aria-label={t('bar.openDashboard')}
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
@@ -66,10 +68,11 @@ function ClockView({ clock, event }: { clock: string | undefined; event: IslandP
 }
 
 function DoneView({ done }: { done: TimerDone }) {
+  const { t } = useLang();
   return (
     <>
       <Bell size={15} className="island-icon" />
-      <span>{done.message}</span>
+      <span>{t(done.key, { n: done.minutes ?? '' })}</span>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { Bell, Eye, Music2, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
 import { useAlbumArt } from '../shared/media';
+import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
 import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
 import type { WinNotification } from '../shared/notifications';
@@ -85,6 +86,7 @@ export function Toasts() {
 }
 
 function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: boolean; dismiss: (id: string) => void; onSnooze: () => void }) {
+  const { t } = useLang();
   const onDismiss = () => dismiss(toast.id);
 
   // Auto-dismiss; hovering the stack holds every toast (the countdown restarts after).
@@ -121,7 +123,7 @@ function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused:
           {toast.kind === 'notification' ? <NotificationContent notification={toast.notification} /> : <TrackContent session={toast.session} />}
         </button>
       )}
-      <button className="toast-close" onClick={onDismiss} aria-label="Tutup">
+      <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
         <X size={12} />
       </button>
     </motion.div>
@@ -144,12 +146,13 @@ function NotificationContent({ notification }: { notification: WinNotification }
 }
 
 function TrackContent({ session }: { session: MediaSession }) {
+  const { t } = useLang();
   const art = useAlbumArt(session);
   return (
     <>
       <span className="toast-art">{art ? <img src={art} alt="" /> : <Music2 size={18} />}</span>
       <span className="toast-text">
-        <span className="toast-app">Sedang diputar</span>
+        <span className="toast-app">{t('toast.nowPlaying')}</span>
         <Marquee className="toast-title">{session.title}</Marquee>
         {session.artist && <span className="toast-message">{session.artist}</span>}
       </span>
@@ -158,6 +161,7 @@ function TrackContent({ session }: { session: MediaSession }) {
 }
 
 function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () => void }) {
+  const { t } = useLang();
   const [left, setLeft] = useState(BREAK_SECONDS);
   useEffect(() => {
     if (left <= 0) return;
@@ -171,12 +175,12 @@ function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () =
         <Eye size={18} />
       </span>
       <span className="toast-text">
-        <span className="toast-app">Istirahat mata</span>
-        <span className="toast-title">{left > 0 ? `Lihat yang jauh selama ${left} detik` : 'Sip, lanjut lagi'}</span>
-        <span className="toast-message">20 menit di layar. Lihat benda sejauh ±6 meter, kedip-kedip.</span>
+        <span className="toast-app">{t('toast.eyeBreak')}</span>
+        <span className="toast-title">{left > 0 ? t('toast.lookAway', { n: left }) : t('toast.backToWork')}</span>
+        <span className="toast-message">{t('toast.eyeHint')}</span>
         <span className="toast-actions">
-          <button onClick={onDone}>Oke</button>
-          <button onClick={onSnooze}>Jeda 1 jam</button>
+          <button onClick={onDone}>{t('toast.ok')}</button>
+          <button onClick={onSnooze}>{t('toast.snooze')}</button>
         </span>
       </span>
       <span className="toast-break-progress" style={{ width: `${(1 - left / BREAK_SECONDS) * 100}%` }} aria-hidden />

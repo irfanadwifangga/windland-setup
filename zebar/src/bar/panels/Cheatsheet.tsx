@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { runScript } from '../../shared/scripts';
+import { hasKey, useLang, type Key, type Translate } from '../../shared/i18n';
 
 interface KeyItem {
   keys: string[];
@@ -13,42 +14,51 @@ interface KeySection {
 
 type KeysResult = { ok: true; sections: KeySection[] } | { ok: false; error: string };
 
-const DIRECTIONS: Record<string, string> = { left: 'kiri', right: 'kanan', up: 'atas', down: 'bawah' };
+const DIRECTIONS: Record<string, Key> = { left: 'keys.dir.left', right: 'keys.dir.right', up: 'keys.dir.up', down: 'keys.dir.down' };
+
+const LABELS: Record<string, Key> = {
+  close: 'keys.close-window',
+  'toggle-floating': 'keys.toggleFloating',
+  'toggle-fullscreen': 'keys.fullscreen',
+  'toggle-tiling-direction': 'keys.tilingDirection',
+  'toggle-minimized': 'keys.minimize',
+  'wm-reload-config': 'keys.reload',
+  'wm-redraw': 'keys.redraw',
+  'wm-toggle-pause': 'keys.pause',
+  'wm-exit': 'keys.exit',
+  'focus --next-active-workspace': 'keys.nextWorkspace',
+  'focus --prev-active-workspace': 'keys.prevWorkspace',
+  'focus --recent-workspace': 'keys.recentWorkspace',
+};
 
 /** A plain-language label for a binding's commands; falls back to the raw command. */
-function describe(commands: string[]): string {
+function describe(commands: string[], t: Translate): string {
   const [first = '', second] = commands;
   const n = first.match(/--workspace (\S+)/)?.[1] ?? '';
-  const direction = DIRECTIONS[first.match(/--direction (\w+)/)?.[1] ?? ''];
+  const dirKey = DIRECTIONS[first.match(/--direction (\w+)/)?.[1] ?? ''];
+  const dir = dirKey ? t(dirKey) : '';
 
-  if (first.startsWith('move --workspace') && second?.startsWith('focus --workspace')) return `Pindah window ke workspace ${n} (ikut)`;
-  if (first.startsWith('focus --workspace')) return `Ke workspace ${n}`;
-  if (first.startsWith('move --workspace')) return `Pindah window ke workspace ${n}`;
-  if (first.startsWith('focus --direction')) return `Fokus ke ${direction} (atau panah)`;
-  if (first.startsWith('move --direction')) return `Pindah window ke ${direction} (atau panah)`;
-  if (first.includes('zoom.ts')) return 'Zoom: window sendirian di bawah bar';
+  if (first.startsWith('move --workspace') && second?.startsWith('focus --workspace')) return t('keys.moveFollow', { n });
+  if (first.startsWith('focus --workspace')) return t('keys.goWorkspace', { n });
+  if (first.startsWith('move --workspace')) return t('keys.moveWorkspace', { n });
+  if (first.startsWith('focus --direction')) return t('keys.focusDir', { dir });
+  if (first.startsWith('move --direction')) return t('keys.moveDir', { dir });
+  if (first.includes('zoom.ts')) return t('keys.zoom');
   if (first.startsWith('shell-exec')) {
     const program = first.replace(/^shell-exec\s+(--hide-window\s+)?/, '').split(/\s+/)[0];
-    return program.startsWith('wezterm') ? 'Buka terminal (WezTerm)' : `Jalankan ${program}`;
+    return program.startsWith('wezterm') ? t('keys.terminal') : t('keys.run', { program });
   }
-  const labels: Record<string, string> = {
-    close: 'Tutup window',
-    'toggle-floating': 'Floating / tiling',
-    'toggle-fullscreen': 'Fullscreen asli (menutup bar)',
-    'toggle-tiling-direction': 'Balik arah tiling',
-    'toggle-minimized': 'Minimize',
-    'wm-reload-config': 'Reload config + restart bar',
-    'wm-redraw': 'Gambar ulang semua window',
-    'wm-toggle-pause': 'Jeda / lanjut GlazeWM',
-    'wm-exit': 'Keluar dari GlazeWM',
-    'focus --next-active-workspace': 'Workspace aktif berikutnya',
-    'focus --prev-active-workspace': 'Workspace aktif sebelumnya',
-    'focus --recent-workspace': 'Workspace terakhir',
-  };
-  if (first.startsWith('wm-enable-binding-mode --name resize')) return 'Mode resize (h j k l, Esc untuk keluar)';
-  if (first.startsWith('wm-enable-binding-mode --name cheatsheet')) return 'Cheatsheet ini';
-  const base = Object.keys(labels).find(key => first === key || first.startsWith(`${key} `));
-  return base ? labels[base] : commands.join(' + ');
+  if (first.startsWith('wm-enable-binding-mode --name resize')) return t('keys.resize');
+  if (first.startsWith('wm-enable-binding-mode --name cheatsheet')) return t('keys.cheatsheet');
+  const base = Object.keys(LABELS).find(key => first === key || first.startsWith(`${key} `));
+  return base ? t(LABELS[base]) : commands.join(' + ');
+}
+
+/** Section title from the config comment, translated when it is one of ours. */
+function sectionTitle(title: string, t: Translate) {
+  const plain = title.replace(/\s*\(.*\)$/, '');
+  const key = `keys.section.${plain}`;
+  return hasKey(key) ? t(key as Key) : plain;
 }
 
 /**
@@ -56,10 +66,10 @@ function describe(commands: string[]): string {
  * Only the first key of each binding is shown; the rest are alternatives (arrow keys), so the
  * direction rows say so in their label instead.
  */
-function compact(items: KeyItem[]): { keys: string[]; label: string }[] {
+function compact(items: KeyItem[], t: Translate): { keys: string[]; label: string }[] {
   const rows: { keys: string[]; label: string; template?: string; from?: string; to?: string }[] = [];
   for (const item of items) {
-    const label = describe(item.commands);
+    const label = describe(item.commands, t);
     const key = item.keys[0];
     const digit = key.match(/(\d)$/)?.[1];
     const template = digit ? `${key.slice(0, -1)}#|${label.replace(digit, '#')}` : undefined;
@@ -76,8 +86,8 @@ function compact(items: KeyItem[]): { keys: string[]; label: string }[] {
 }
 
 /** Splits sections over `count` columns, in order, so the columns end up about equally tall. */
-function balance(sections: KeySection[], count: number): KeySection[][] {
-  const height = (section: KeySection) => compact(section.items).length + 2; // + title
+function balance(sections: KeySection[], count: number, t: Translate): KeySection[][] {
+  const height = (section: KeySection) => compact(section.items, t).length + 2; // + title
   const total = sections.reduce((sum, section) => sum + height(section), 0);
   const columns: KeySection[][] = [[]];
   let filled = 0;
@@ -112,6 +122,7 @@ export function preloadCheatsheet() {
 
 /** Keybindings read live from the GlazeWM config (scripts/keys.js). Opened with alt+/. */
 export function Cheatsheet() {
+  const { t } = useLang();
   const [result, setResult] = useState<KeysResult | null>(cached);
 
   // Re-read after opening (the config may have changed); only re-render if it did.
@@ -122,24 +133,24 @@ export function Cheatsheet() {
   return (
     <>
       <div className="cheatsheet-head">
-        <h2 className="card-title">Shortcut</h2>
+        <h2 className="card-title">{t('keys.title')}</h2>
         <span className="cheatsheet-hint">
-          <Key k="esc" /> atau <Key k="alt+/" /> untuk tutup
+          <KeyCap k="esc" /> {t('keys.or')} <KeyCap k="alt+/" /> {t('keys.close')}
         </span>
       </div>
-      {!result && <p className="events-note">Memuat…</p>}
-      {result && !result.ok && <p className="events-note">Config GlazeWM tidak terbaca ({result.error}).</p>}
+      {!result && <p className="events-note">{t('keys.loading')}</p>}
+      {result && !result.ok && <p className="events-note">{t('keys.unreadable', { error: result.error })}</p>}
       {result?.ok && (
         <div className="cheatsheet">
-          {balance(result.sections.filter(section => !/^cheatsheet$/i.test(section.title)), 3).map((column, i) => (
+          {balance(result.sections.filter(section => !/^cheatsheet$/i.test(section.title)), 3, t).map((column, i) => (
             <div key={i} className="cheatsheet-column">
               {column.map(section => (
                 <section key={section.title} className="cheatsheet-section">
-                  <h3>{section.title.replace(/\s*\(.*\)$/, '')}</h3>
-                  {compact(section.items).map(row => (
+                  <h3>{sectionTitle(section.title, t)}</h3>
+                  {compact(section.items, t).map(row => (
                     <div key={row.keys.join()} className="cheatsheet-row">
                       <span className="cheatsheet-keys">
-                        <Key k={row.keys[0]} />
+                        <KeyCap k={row.keys[0]} />
                       </span>
                       <span className="cheatsheet-label">{row.label}</span>
                     </div>
@@ -164,7 +175,7 @@ const KEY_NAMES: Record<string, string> = {
   escape: 'esc',
 };
 
-function Key({ k }: { k: string }) {
+function KeyCap({ k }: { k: string }) {
   const parts = k.split('+');
   return (
     <span className="kbd-combo">

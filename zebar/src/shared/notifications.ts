@@ -1,3 +1,4 @@
+import type { Translate } from './i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { runScript } from './scripts';
 
@@ -53,16 +54,16 @@ export function useNotifications(intervalMs: number) {
   return { state, refresh };
 }
 
-/** "baru saja", "5 mnt lalu", "2 jam lalu", "kemarin", or a date. */
-export function timeAgo(iso: string | null, now = Date.now()) {
+/** "just now", "5 min ago", "2 h ago", "yesterday", or a date (in the UI language). */
+export function timeAgo(iso: string | null, t: Translate, locale: string, now = Date.now()) {
   if (!iso) return '';
   const minutes = Math.round((now - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return 'baru saja';
-  if (minutes < 60) return `${minutes} mnt lalu`;
+  if (minutes < 1) return t('time.justNow');
+  if (minutes < 60) return t('time.minutesAgo', { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} jam lalu`;
-  if (hours < 48) return 'kemarin';
-  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  if (hours < 24) return t('time.hoursAgo', { n: hours });
+  if (hours < 48) return t('time.yesterday');
+  return new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
 
 const HIDDEN_KEY = 'windland:notifications:hidden';

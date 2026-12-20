@@ -15,7 +15,8 @@ system settings and its floating bottom bar).
 ## Screenshots
 
 From the browser preview of the Zebar pack (`bun run preview` in `zebar/`) with sample data,
-so names, events and numbers are made up.
+so names, events and numbers are made up. The UI is in English or Indonesian (switch at the
+bottom of the system panel); these shots use English.
 
 **Bar**: workspaces, active window, clock with the next calendar event, now playing,
 CPU/RAM/network/battery.
@@ -28,11 +29,11 @@ While a focus timer runs, a chip shows the time left:
 
 **Dashboard** (click the clock). Three pages; swipe or use the dots/arrow keys:
 
-| Overview: weather, workspaces, notifications | Calendar: month + agenda (Google Calendar via iCal) | Fokus: Pomodoro, timer, stopwatch |
+| Overview: weather, workspaces, notifications | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
 |---|---|---|
 | ![Dashboard overview](docs/screenshots/dashboard-overview.png) | ![Dashboard calendar](docs/screenshots/dashboard-calendar.png) | ![Dashboard focus](docs/screenshots/dashboard-focus.png) |
 
-**Panels**: now playing (cover, seek, volume) and system (CPU/RAM graphs, battery, drives):
+**Panels**: now playing (cover, seek, volume) and system (CPU/RAM graphs, battery, drives, language):
 
 | Media | System |
 |---|---|
@@ -122,9 +123,10 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Floating bar (8px from the screen edges)
 - [x] Center "island": clock + next event; briefly shows "timer done"
 - [x] Bottom-right toasts: new notifications (live) and track changes
-- [x] Fokus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
+- [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast
+- [x] UI language setting: English / Indonesian (system panel), shared by the bar and the toasts
 
 ### Small things (later)
 

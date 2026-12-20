@@ -1,3 +1,4 @@
+import type { Translate } from './i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { runScript } from './scripts';
 
@@ -96,10 +97,10 @@ export function eventsByDay(events: CalendarEvent[]): Map<string, CalendarEvent[
   return days;
 }
 
-/** "09:00 – 09:15" or "Seharian". */
-export function timeLabel(event: CalendarEvent) {
-  if (event.allDay) return 'Seharian';
-  const fmt = (d: Date) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+/** "09:00 – 09:15", or "All day" / "Seharian". */
+export function timeLabel(event: CalendarEvent, t: Translate, locale: string) {
+  if (event.allDay) return t('calendar.allDay');
+  const fmt = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   return `${fmt(startOf(event))} – ${fmt(endOf(event))}`;
 }
 
@@ -125,16 +126,16 @@ const SOON_MS = 60 * 60 * 1000;
  * The timed event to show next to the clock: one that is on now, or else the next one
  * starting within the hour. All-day events (holidays) never show there.
  */
-export function eventInBar(events: CalendarEvent[], now = new Date()): { event: CalendarEvent; label: string } | null {
+export function eventInBar(events: CalendarEvent[], t: Translate, now = new Date()): { event: CalendarEvent; label: string } | null {
   const timed = events
     .filter(event => !event.allDay)
     .map(event => ({ event, start: startOf(event).getTime(), end: endOf(event).getTime() }))
     .sort((a, b) => a.start - b.start);
   const at = now.getTime();
   const current = timed.find(t => t.start <= at && t.end > at);
-  if (current) return { event: current.event, label: 'sedang berlangsung' };
+  if (current) return { event: current.event, label: t('calendar.ongoing') };
   const next = timed.find(t => t.start > at && t.start - at <= SOON_MS);
   if (!next) return null;
   const minutes = Math.max(1, Math.round((next.start - at) / 60_000));
-  return { event: next.event, label: `${minutes} mnt lagi` };
+  return { event: next.event, label: t('calendar.inMinutes', { minutes }) };
 }

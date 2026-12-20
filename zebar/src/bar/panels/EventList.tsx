@@ -1,24 +1,27 @@
 import { CalendarClock, MapPin } from 'lucide-react';
 import { calendarColor, eventsOn, isUpcoming, timeLabel, type CalendarState } from '../../shared/calendar';
+import { useLang } from '../../shared/i18n';
 
 /** Shown instead of events when the calendar is not connected or failed. */
 export function CalendarStatus({ state }: { state: CalendarState }) {
-  if (state.status === 'loading') return <p className="events-note">Memuat kalender…</p>;
+  const { t } = useLang();
+  if (state.status === 'loading') return <p className="events-note">{t('calendar.loading')}</p>;
   if (state.status === 'not-configured')
     return (
       <p className="events-note">
-        <CalendarClock size={14} /> Google Calendar belum terhubung. Simpan alamat iCal di <code>%APPDATA%\windland\ical-url.txt</code>.
+        <CalendarClock size={14} /> {t('calendar.notConfigured')} <code>%APPDATA%\windland\ical-url.txt</code>.
       </p>
     );
-  if (state.status === 'error') return <p className="events-note events-error">Kalender gagal dimuat: {state.message}</p>;
+  if (state.status === 'error') return <p className="events-note events-error">{t('calendar.failed', { message: state.message })}</p>;
   return null;
 }
 
 /**
- * Events of one day. With `upcomingOnly`, finished events are hidden (used for "Hari ini").
- * `limit` caps the list and shows "+N lainnya".
+ * Events of one day. With `upcomingOnly`, finished events are hidden.
+ * `limit` caps the list and shows "+N more".
  */
 export function EventList({ state, day, upcomingOnly = false, limit, emptyText }: { state: CalendarState; day: Date; upcomingOnly?: boolean; limit?: number; emptyText: string }) {
+  const { t, locale } = useLang();
   if (state.status !== 'ready') return <CalendarStatus state={state} />;
 
   const now = new Date();
@@ -39,7 +42,7 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText }
             <div className="event-body">
               <span className="event-title">{event.title}</span>
               <span className="event-meta">
-                {timeLabel(event)}
+                {timeLabel(event, t, locale)}
                 {event.calendar && ` · ${event.calendar}`}
                 {event.location && (
                   <>
@@ -52,7 +55,7 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText }
           </li>
         );
       })}
-      {hidden > 0 && <li className="events-more">+{hidden} lainnya</li>}
+      {hidden > 0 && <li className="events-more">{t('calendar.more', { count: hidden })}</li>}
     </ul>
   );
 }

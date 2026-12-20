@@ -173,7 +173,7 @@ let mockAt = Date.now();
 /** Preview helpers: `__mockNotify()` adds a fresh notification, `__mockVolume(40)` changes the volume. */
 const extraNotifications: object[] = [];
 (window as any).__mockNotify = () => {
-  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Budi', body: 'Filenya sudah aku kirim ya, tolong dicek sebelum Senin', time: new Date().toISOString() });
+  extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Alex', body: 'Sent you the files, could you check them before Monday?', time: new Date().toISOString() });
   void (window as any).__mockWatchEmit?.();
 };
 
@@ -192,10 +192,10 @@ export async function shellExec(_program: string, args: string[] | string) {
   if (_program === 'bun' && args[0].endsWith('notifications.js')) {
     const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
     const notifications = [
-      { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Tim Proyek', body: 'Meeting jam 10 ya, bawa laptop', time: ago(5) },
-      { id: '2', app: 'Chrome', appId: 'Chrome', launch: 'https://youtube.com', title: 'YouTube', body: 'Video baru dari channel yang kamu ikuti', time: ago(62) },
-      { id: '3', app: 'Discord', appId: 'com.squirrel.Discord.Discord', launch: null, title: '#general', body: 'zeya: gas mabar nanti malam?', time: ago(180) },
-      { id: '4', app: 'Outlook', appId: null, launch: null, title: 'Invoice Desember', body: 'Terlampir invoice bulan ini', time: ago(60 * 26) },
+      { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Project team', body: 'Meeting at 10, bring your laptop', time: ago(5) },
+      { id: '2', app: 'Chrome', appId: 'Chrome', launch: 'https://youtube.com', title: 'YouTube', body: 'New video from a channel you follow', time: ago(62) },
+      { id: '3', app: 'Discord', appId: 'com.squirrel.Discord.Discord', launch: null, title: '#general', body: 'sam: game night later?', time: ago(180) },
+      { id: '4', app: 'Outlook', appId: null, launch: null, title: 'December invoice', body: "This month's invoice is attached", time: ago(60 * 26) },
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, notifications: [...extraNotifications, ...notifications] }) };
   }
@@ -212,15 +212,15 @@ export async function shellExec(_program: string, args: string[] | string) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     };
     const events = [
-      { id: 'a', title: 'Review PR Windland', start: at(0, 10), end: at(0, 23, 30), allDay: false, location: null, calendar: 'Pribadi' },
-      { id: 'b', title: 'Makan malam keluarga', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Rumah', calendar: 'Pribadi' },
-      { id: 'c', title: 'Libur Natal', start: date(6), end: date(7), allDay: true, location: null, calendar: 'Libur' },
-      { id: 'd', title: 'Daily standup', start: at(2, 9), end: at(2, 9, 15), allDay: false, location: 'Teams', calendar: 'Kantor' },
-      { id: 'e', title: 'Sprint planning', start: at(2, 13), end: at(2, 14), allDay: false, location: 'Teams', calendar: 'Kantor' },
-      { id: 'f', title: 'Gym', start: at(2, 17), end: at(2, 18), allDay: false, location: null, calendar: 'Pribadi' },
-      { id: 'g', title: 'Cuti bersama', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Libur' },
-      { id: 'h', title: 'Ulang tahun teman', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Keluarga' },
-      { id: 'i', title: 'Nonton bareng', start: at(2, 20), end: at(2, 22), allDay: false, location: null, calendar: 'Keluarga' },
+      { id: 'a', title: 'Review PR Windland', start: at(0, 10), end: at(0, 23, 30), allDay: false, location: null, calendar: 'Personal' },
+      { id: 'b', title: 'Family dinner', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Home', calendar: 'Personal' },
+      { id: 'c', title: 'Christmas holiday', start: date(6), end: date(7), allDay: true, location: null, calendar: 'Holidays' },
+      { id: 'd', title: 'Daily standup', start: at(2, 9), end: at(2, 9, 15), allDay: false, location: 'Teams', calendar: 'Work' },
+      { id: 'e', title: 'Sprint planning', start: at(2, 13), end: at(2, 14), allDay: false, location: 'Teams', calendar: 'Work' },
+      { id: 'f', title: 'Gym', start: at(2, 17), end: at(2, 18), allDay: false, location: null, calendar: 'Personal' },
+      { id: 'g', title: 'Day off', start: date(2), end: date(3), allDay: true, location: null, calendar: 'Holidays' },
+      { id: 'h', title: "Friend's birthday", start: date(2), end: date(3), allDay: true, location: null, calendar: 'Family' },
+      { id: 'i', title: 'Movie night', start: at(2, 20), end: at(2, 22), allDay: false, location: null, calendar: 'Family' },
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, events }) };
   }
