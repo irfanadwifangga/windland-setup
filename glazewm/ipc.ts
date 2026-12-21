@@ -1,4 +1,4 @@
-// Tiny GlazeWM IPC client for the scripts in this folder (zoom.ts, desktop.ts).
+// Tiny GlazeWM IPC client for the scripts in this folder (zoom.ts, retile.ts).
 // GlazeWM answers on ws://localhost:6123; each reply echoes the message it answers.
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -6,6 +6,9 @@ export type Node = Rect & {
   id: string;
   type: string;
   scaleFactor?: number;
+  processName?: string;
+  className?: string;
+  title?: string;
   hasFocus?: boolean;
   state?: { type: string };
   children?: Node[];

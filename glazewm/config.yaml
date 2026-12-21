@@ -150,6 +150,10 @@ keybindings:
   # Zoom: the focused window alone, below the bar; other windows stay open. Again = back to tiling.
   - commands: ['shell-exec --hide-window bun %GLAZEWM_CONFIG_PATH%\..\zoom.ts']
     bindings: ['alt+f']
+  # Tile every floating window on this workspace (alt+f / alt+v / opened floating); apps floated
+  # by a window rule above (WezTerm, Steam, ...) stay. Press again to float them back.
+  - commands: ['shell-exec --hide-window bun %GLAZEWM_CONFIG_PATH%\..\retile.ts']
+    bindings: ['alt+shift+v']
   - commands: ['toggle-fullscreen']
     bindings: ['alt+shift+f']
   - commands: ['toggle-tiling-direction']

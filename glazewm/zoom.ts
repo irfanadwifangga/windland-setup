@@ -2,40 +2,23 @@
 // Run by GlazeWM: shell-exec --hide-window bun %GLAZEWM_CONFIG_PATH%\..\zoom.ts
 // Press again to undo: a window zoomed from tiling goes back to tiling, one zoomed from
 // floating (launchers, PC Manager, ...) goes back to its old floating size and place.
+// alt+shift+v (retile.ts) undoes all zooms at once.
 //
 // Why not GlazeWM's maximized fullscreen: it uses the Windows work area, and WinRust's
 // bottom bar resets the work area to the whole screen, so a maximized window covers the bar.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { connect, contains, type Node, type Rect } from './ipc';
+import { connect, contains, type Node } from './ipc';
+import { KEEP, ZOOM_FILE, readJson, writeJson, type Zoomed } from './state';
 
 // Keep in step with glazewm/config.yaml (outer_gap) and the bar height in zebar/zpack.json.
 const GAP = 8;
 const TOP = 56; // 8px margin + 40px floating bar + 8px gap
-
-/** Zoomed windows and where they came from, so a second press can put them back. */
-type Zoomed = Record<string, { from: 'tiling' | 'floating'; rect: Rect }>;
-const STATE_FILE = join(process.env.LOCALAPPDATA ?? process.env.TMPDIR ?? '/tmp', 'windland', 'zoom.json');
-
-function load(): Zoomed {
-  try {
-    return JSON.parse(readFileSync(STATE_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function save(state: Zoomed) {
-  mkdirSync(dirname(STATE_FILE), { recursive: true });
-  writeFileSync(STATE_FILE, JSON.stringify(state));
-}
 
 const send = await connect();
 const { focused } = (await send('query focused')) as { focused: Node };
 
 if (focused.type === 'window') {
   const run = (command: string) => send(`command --id ${focused.id} ${command}`);
-  const state = load();
+  const state = readJson<Zoomed>(ZOOM_FILE, {});
   const zoomed = state[focused.id];
   const isFloating = focused.state?.type === 'floating';
 
@@ -64,10 +47,9 @@ if (focused.type === 'window') {
     await run(`position --x-pos ${monitor.x + px(GAP)} --y-pos ${monitor.y + px(TOP)}`);
   }
 
-  // Forget windows that closed long ago; the ids are random, so the file only needs a few.
   const ids = Object.keys(state);
-  if (ids.length > 50) for (const id of ids.slice(0, ids.length - 50)) delete state[id];
-  save(state);
+  if (ids.length > KEEP) for (const id of ids.slice(0, ids.length - KEEP)) delete state[id];
+  writeJson(ZOOM_FILE, state);
 }
 
 process.exit(0);
