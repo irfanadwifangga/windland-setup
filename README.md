@@ -10,6 +10,7 @@ system settings and its floating bottom bar).
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
 | Launcher | WinRust search (`alt+space`, not managed here) |
 | Scripts | [Bun](https://bun.sh) (calendar, notifications, `alt+f` zoom, `alt+shift+v` retile) |
+| Helper | `windland`, a small [Rust](https://rustup.rs) program in `helper/` (shortcut cheatsheet, eye-break idle time) |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
 ## Screenshots
@@ -51,6 +52,10 @@ While a focus timer runs, a chip shows the time left:
 
 ## Install
 
+Requirements: Windows with `winget`, PowerShell 7, and the MSVC C++ build tools (Visual Studio
+Build Tools, "Desktop development with C++" workload), which Rust needs to build the helper.
+The install script does not install the build tools.
+
 ```powershell
 # Optional but recommended: create a restore point first (admin PowerShell)
 Checkpoint-Computer -Description 'Before Windland' -RestorePointType MODIFY_SETTINGS
@@ -58,7 +63,8 @@ Checkpoint-Computer -Description 'Before Windland' -RestorePointType MODIFY_SETT
 pwsh -File .\scripts\install.ps1
 ```
 
-The script installs GlazeWM, Zebar, Bun and WezTerm with winget, sets `GLAZEWM_CONFIG_PATH` to
+The script installs GlazeWM, Zebar, Bun, WezTerm and Rustup with winget, builds `helper/` into
+`~\.cargo\bin\windland.exe`, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
 
@@ -74,9 +80,12 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 | `glazewm/retile.ts`, `rules.ts`, `state.ts` | `alt+shift+v` tile/untile all floating windows; reads the `set-floating` window rules from `config.yaml` to leave those apps alone. State in `%LOCALAPPDATA%\windland\` |
 | `docs/screenshots/` | README screenshots (browser preview, sample data) |
 | `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS), helper scripts in `zebar/scripts/` |
+| `helper/` | Rust source of `windland`: `keys list` and `idle seconds` |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
 After changing anything in `zebar/src`, run `bun run build` in `zebar/` and commit `zebar/dist/` too.
+After changing anything in `helper/`, run `cargo test` there, then
+`cargo install --path helper` from the repo root (the bar uses the installed copy).
 
 ## Keybindings
 
