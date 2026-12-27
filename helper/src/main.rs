@@ -1,4 +1,7 @@
+mod idle;
 mod keys;
+
+use idle::seconds;
 use keys::list;
 
 fn main() {
@@ -8,6 +11,7 @@ fn main() {
 
     match args.as_slice() {
         ["keys", "list"] => list(),
+        ["idle", "seconds"] => seconds(),
         _ => println!(
             "{}",
             serde_json::json!({ "ok": false, "error": "unknown action" })
