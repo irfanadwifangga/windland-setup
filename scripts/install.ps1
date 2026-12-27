@@ -1,9 +1,12 @@
 #Requires -Version 7
 <#
   Windland installer.
-  - Installs GlazeWM, Zebar, Bun and WezTerm via winget (skips ones already installed).
-    Bun runs the bar's helper scripts (calendar, notifications) and glazewm/zoom.ts (alt+f);
+  - Installs GlazeWM, Zebar, Bun, WezTerm and Rustup via winget (skips ones already installed).
+    Bun runs the bar's helper scripts (calendar, notifications) and the glazewm/*.ts scripts;
     WezTerm is the terminal on alt+enter.
+  - Builds and installs the `windland` Rust helper (helper/) into ~/.cargo/bin; the bar uses
+    it for the shortcut cheatsheet and the eye-break reminder. Building needs the MSVC linker
+    (Visual Studio Build Tools), which this script does not install.
   - Links the windland Zebar pack (zebar/ in this repo) into ~/.glzr/zebar with a
     directory junction (no admin needed) and makes its bar Zebar's only startup widget
     (the bar starts the bottom-right toast widget itself).
@@ -32,7 +35,8 @@ if (-not $SkipApps) {
         'glzr-io.glazewm',
         'glzr-io.zebar',
         'Oven-sh.Bun',
-        'wez.wezterm'
+        'wez.wezterm',
+        'Rustlang.Rustup'
     )
 
     foreach ($id in $apps) {
@@ -45,6 +49,22 @@ if (-not $SkipApps) {
         winget install --id $id --exact --accept-package-agreements --accept-source-agreements
     }
 }
+
+# --- windland helper -----------------------------------------------------------
+# Outside the -SkipApps block on purpose: the helper must be rebuilt after code changes.
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    # A Rust install from this same session is not on PATH yet.
+    $env:Path = "$(Join-Path $HOME '.cargo\bin');$env:Path"
+}
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    throw 'cargo not found. Install Rust (https://rustup.rs), open a new terminal and run again.'
+}
+cargo install --path (Join-Path $repoRoot 'helper') --locked
+# Native commands do not trigger $ErrorActionPreference, so check the exit code.
+if ($LASTEXITCODE -ne 0) {
+    throw 'Building the windland helper failed (see the cargo output above).'
+}
+Write-Host '[ok] windland helper installed' -ForegroundColor Green
 
 # User-scoped env var; new processes (incl. GlazeWM after restart) will read it.
 [Environment]::SetEnvironmentVariable('GLAZEWM_CONFIG_PATH', $configPath, 'User')
