@@ -3,7 +3,8 @@ import * as zebar from 'zebar';
 /**
  * Runs one of the pack's helper scripts and parses its JSON output.
  *  - media:    scripts/media.ps1 via Windows PowerShell 5.1 (needs WinRT)
- *  - calendar, notifications, keys, idle: scripts/<name>.js via bun (bundled, no node_modules needed)
+ *  - calendar, notifications: scripts/<name>.js via bun (bundled, no node_modules needed)
+ *  - keys, idle: the `windland` Rust helper (installed with `cargo install --path helper`)
  * Allowed scripts and arguments are locked down in zpack.json (privileges.shellCommands).
  */
 export async function runScript<T>(script: 'media' | 'calendar' | 'notifications' | 'keys' | 'idle', args: string[]): Promise<T> {
@@ -21,7 +22,10 @@ export async function runScript<T>(script: 'media' | 'calendar' | 'notifications
           `${dir}\\media.ps1`,
           ...args,
         ])
-      : await zebar.shellExec('bun', [`${dir}\\${script}.js`, ...args]);
+      : script === 'keys' || script === 'idle'
+        ? await zebar.shellExec('windland', [script, ...args])
+        : await zebar.shellExec('bun', [`${dir}\\${script}.js`, ...args]);
+
 
   return JSON.parse(result.stdout.trim()) as T;
 }

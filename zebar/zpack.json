@@ -3,10 +3,7 @@
   "name": "windland",
   "version": "0.1.0",
   "description": "Windland: floating Material-style bar with dropdown panels (system, media, dashboard), a center island, and bottom-right toasts.",
-  "tags": [
-    "topbar",
-    "glazewm"
-  ],
+  "tags": ["topbar", "glazewm"],
   "previewImages": [],
   "repositoryUrl": "",
   "widgets": [
@@ -18,10 +15,7 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": [
-        "dist/**",
-        "scripts/**"
-      ],
+      "includeFiles": ["dist/**", "scripts/**"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -33,8 +27,12 @@
             "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
           },
           {
+            "program": "windland",
+            "argsRegex": "^(keys list|idle seconds)$"
+          },
+          {
             "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch)|keys\\.js list|idle\\.js seconds)$"
+            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
           },
           {
             "program": "explorer",
@@ -69,10 +67,7 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": [
-        "dist/**",
-        "scripts/**"
-      ],
+      "includeFiles": ["dist/**", "scripts/**"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -84,8 +79,12 @@
             "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
           },
           {
+            "program": "windland",
+            "argsRegex": "^(keys list|idle seconds)$"
+          },
+          {
             "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch)|keys\\.js list|idle\\.js seconds)$"
+            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
           },
           {
             "program": "explorer",

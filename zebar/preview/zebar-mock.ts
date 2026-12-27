@@ -179,10 +179,10 @@ const extraNotifications: object[] = [];
 
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
-  if (args[0]?.endsWith('keys.js')) {
+  if (_program === 'windland' && args[0] === 'keys') {
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, sections: parseKeys(glazewmConfig) }) };
   }
-  if (args[0]?.endsWith('idle.js')) {
+  if (_program === 'windland' && args[0] === 'idle') {
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, idleSeconds: 5 }) };
   }
   if (args.some(a => a.endsWith('sound.ps1'))) {
