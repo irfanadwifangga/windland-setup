@@ -67,6 +67,11 @@ pub fn run(args: &[&str]) {
     }
 }
 
+/// How many iCal addresses are configured (used by `doctor`; never shows them).
+pub fn source_count() -> usize {
+    sources().len()
+}
+
 fn sources() -> Vec<String> {
     let file = std::env::var("WINDLAND_ICAL_FILE").unwrap_or_else(|_| {
         let app_data = std::env::var("APPDATA").unwrap_or_default();

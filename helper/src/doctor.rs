@@ -1,0 +1,140 @@
+//! `windland doctor`: checks everything Windland needs, one line per check, for humans.
+//! Exit code 1 if something is wrong, so scripts can use it too.
+//!
+//! Each check is a plain function returning Ok(what we found) or Err(what is wrong and what to
+//! do). `report` only formats; it is pure and tested. The checks themselves look at the real
+//! machine, so they are tried by hand: run `windland doctor`.
+
+use std::path::{Path, PathBuf};
+
+use crate::glazewm::{self, Client, FloatingRules, Node};
+use crate::{keys, notifications, store};
+
+type Outcome = Result<String, String>;
+
+pub fn run() {
+    let checks: Vec<(&str, Outcome)> = vec![
+        ("windland on PATH", on_path()),
+        ("GlazeWM config", glazewm_config()),
+        ("GlazeWM running", glazewm_running()),
+        ("Zebar pack link", zebar_pack()),
+        ("State folder", state_folder()),
+        ("Notifications", notifications_db()),
+        ("Media sessions", media()),
+        ("Calendar", calendar()),
+    ];
+    let (text, all_ok) = report(&checks);
+    print!("{text}");
+    if !all_ok {
+        std::process::exit(1);
+    }
+}
+
+/// "[ok] name   found" / "[!!] name   problem", aligned, plus a summary line.
+fn report(checks: &[(&str, Outcome)]) -> (String, bool) {
+    let width = checks.iter().map(|(name, _)| name.len()).max().unwrap_or(0);
+    let mut text = String::new();
+    let mut problems = 0;
+    for (name, outcome) in checks {
+        let (mark, detail) = match outcome {
+            Ok(found) => ("ok", found),
+            Err(problem) => {
+                problems += 1;
+                ("!!", problem)
+            }
+        };
+        text.push_str(&format!("[{mark}] {name:<width$}  {detail}\n"));
+    }
+    text.push_str(&match problems {
+        0 => "All good.\n".to_string(),
+        n => format!("{n} problem(s) found.\n"),
+    });
+    (text, problems == 0)
+}
+
+fn on_path() -> Outcome {
+    let path = std::env::var("PATH").unwrap_or_default();
+    let found: Vec<PathBuf> =
+        path.split(';').map(|dir| Path::new(dir).join("windland.exe")).filter(|exe| exe.is_file()).collect();
+    match found.first() {
+        None => Err("not found; run scripts\\install.ps1 (GlazeWM and Zebar call `windland` by name)".into()),
+        Some(first) if found.len() == 1 => Ok(first.display().to_string()),
+        Some(first) => Ok(format!("{} (and {} more copies later on PATH)", first.display(), found.len() - 1)),
+    }
+}
+
+fn glazewm_config() -> Outcome {
+    let path = glazewm::config_path();
+    let yaml = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let shortcuts: usize = keys::parser::parse(&yaml).iter().map(|section| section.items.len()).sum();
+    let rules = FloatingRules::parse(&yaml).len();
+    if std::env::var("GLAZEWM_CONFIG_PATH").is_err() {
+        return Err(format!("{path} read, but GLAZEWM_CONFIG_PATH is not set (run scripts\\install.ps1)"));
+    }
+    Ok(format!("{path}: {shortcuts} shortcuts, {rules} floating rules"))
+}
+
+fn glazewm_running() -> Outcome {
+    let mut client = Client::connect().map_err(|e| e.to_string())?;
+    #[derive(serde::Deserialize)]
+    struct Monitors {
+        monitors: Vec<Node>,
+    }
+    let Monitors { monitors } = client.query("monitors").map_err(|e| e.to_string())?;
+    let windows: usize = monitors.iter().map(|m| m.windows().len()).sum();
+    Ok(format!("IPC answers: {} monitor(s), {windows} window(s)", monitors.len()))
+}
+
+fn zebar_pack() -> Outcome {
+    let home = std::env::var("USERPROFILE").unwrap_or_default();
+    let link = Path::new(&home).join(r".glzr\zebar\windland");
+    let target = std::fs::read_link(&link).or_else(|_| link.canonicalize());
+    match target {
+        Ok(target) if target.join("zpack.json").is_file() => Ok(format!("{} -> {}", link.display(), target.display())),
+        Ok(target) => Err(format!("{} points to {}, which has no zpack.json", link.display(), target.display())),
+        Err(_) => Err(format!("{} missing (run scripts\\install.ps1)", link.display())),
+    }
+}
+
+fn state_folder() -> Outcome {
+    let probe = "doctor-probe.json";
+    store::write(probe, &true).map_err(|e| format!("cannot write to {}: {e}", store::path(probe).display()))?;
+    let _ = std::fs::remove_file(store::path(probe));
+    Ok(store::path("").display().to_string())
+}
+
+fn notifications_db() -> Outcome {
+    let found = notifications::read(20)?;
+    Ok(format!("database readable, {} recent toast(s)", found.len()))
+}
+
+fn media() -> Outcome {
+    crate::media::status().map_err(|e| e.message())
+}
+
+fn calendar() -> Outcome {
+    match crate::calendar::source_count() {
+        0 => Ok("not set up (optional: one iCal address per line in %APPDATA%\\windland\\ical-url.txt)".into()),
+        n => Ok(format!("{n} iCal address(es) configured (not fetched here)")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aligns_and_counts_problems() {
+        let checks = [("A", Ok("fine".to_string())), ("Longer name", Err("broken".to_string()))];
+        let (text, all_ok) = report(&checks);
+        assert!(!all_ok);
+        assert_eq!(text, "[ok] A            fine\n[!!] Longer name  broken\n1 problem(s) found.\n");
+    }
+
+    #[test]
+    fn says_all_good_without_problems() {
+        let (text, all_ok) = report(&[("A", Ok("fine".to_string()))]);
+        assert!(all_ok);
+        assert!(text.ends_with("All good.\n"));
+    }
+}

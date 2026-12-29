@@ -67,6 +67,9 @@ The script installs GlazeWM, Zebar, Bun (only to rebuild the bar UI), WezTerm an
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
 
+Something not working? `windland doctor` checks each part (GlazeWM, the bar link,
+notifications, media, calendar) and says what to fix.
+
 Undo: `pwsh -File .\scripts\uninstall.ps1` (removes the config pointer and the pack link, apps stay).
 Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCALAPPDATA%\windland` (cache).
 

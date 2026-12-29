@@ -1,4 +1,5 @@
 mod calendar;
+mod doctor;
 mod glazewm;
 mod idle;
 mod keys;
@@ -24,6 +25,7 @@ fn main() {
         ["media", rest @ ..] => media::run(rest),
         ["sound", rest @ ..] => sound::run(rest),
         ["calendar", rest @ ..] => calendar::run(rest),
+        ["doctor"] => doctor::run(),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => output::print_error("unknown action"),

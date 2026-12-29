@@ -52,6 +52,11 @@ fn read_json() -> String {
     }
 }
 
+/// The newest notifications (used by `doctor`).
+pub fn read(limit: usize) -> Result<Vec<Notification>, String> {
+    db::read(limit)
+}
+
 pub fn list() {
     println!("{}", read_json());
 }

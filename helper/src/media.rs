@@ -63,6 +63,14 @@ fn current() -> Result<Option<Session>> {
     Ok(manager()?.GetCurrentSession().ok())
 }
 
+/// For `doctor`: whether the media API answers, and which app plays now.
+pub fn status() -> Result<String> {
+    Ok(match current()? {
+        Some(session) => format!("session from {}", session.SourceAppUserModelId()?.to_string_lossy()),
+        None => "API answers, nothing playing right now".to_string(),
+    })
+}
+
 fn read_timeline(session: &Session) -> Result<timeline::Timeline> {
     let props = session.GetTimelineProperties()?;
     let info = session.GetPlaybackInfo()?;
