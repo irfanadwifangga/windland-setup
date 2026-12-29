@@ -126,9 +126,13 @@ impl Client {
 }
 
 /// `localhost` can resolve to both ::1 and 127.0.0.1; try each with a timeout.
+/// IPv4 first: GlazeWM listens on 127.0.0.1 only, and on Windows a refused connection is not
+/// reported at once but after ~2 s of retries, which made every alt+f wait 2 s on ::1.
 fn open_tcp(address: &str) -> Result<TcpStream, std::io::Error> {
     let mut last_error = std::io::Error::other("no address");
-    for socket_address in address.to_socket_addrs()? {
+    let mut addresses: Vec<_> = address.to_socket_addrs()?.collect();
+    addresses.sort_by_key(|socket_address| !socket_address.is_ipv4()); // false (IPv4) sorts first
+    for socket_address in addresses {
         match TcpStream::connect_timeout(&socket_address, TIMEOUT) {
             Ok(stream) => return Ok(stream),
             Err(error) => last_error = error,
