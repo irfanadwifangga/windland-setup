@@ -26,6 +26,10 @@ cargo run -- retile --dry-run   # try a command
 cargo install --path . --locked # install, so the bar and GlazeWM use the new version
 ```
 
+`cargo install` fails with "Access is denied" while the bar runs, because the two `watch`
+commands keep `windland.exe` open. `pwsh -File ..\scripts\install.ps1 -SkipApps` handles it
+(it renames the running copy first); then press `alt+shift+r` to restart the bar.
+
 Code layout: one module per feature (`zoom.rs`, `calendar.rs` + `calendar/`, ...), shared
 modules only for what 2+ features use (`glazewm`, `store`, `output`). Each feature keeps its
 decisions in a pure function with tests (`plan`, `events_in`, `live`) and does its I/O in

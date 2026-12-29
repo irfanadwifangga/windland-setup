@@ -59,6 +59,16 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     throw 'cargo not found. Install Rust (https://rustup.rs), open a new terminal and run again.'
 }
+# The bar keeps `windland notifications watch` and `windland media watch` running, and Windows
+# cannot overwrite a running .exe. It can rename one, though: move the old copy aside so cargo
+# can put the new one in place (running copies keep working until the bar restarts).
+$cargoBin = Join-Path $HOME '.cargo\bin'
+Get-ChildItem $cargoBin -Filter 'windland.old-*.exe' -ErrorAction SilentlyContinue |
+    Remove-Item -ErrorAction SilentlyContinue   # leftovers from earlier installs, if no longer running
+$installed = Join-Path $cargoBin 'windland.exe'
+if (Test-Path $installed) {
+    Move-Item $installed (Join-Path $cargoBin "windland.old-$(Get-Date -Format yyyyMMddHHmmss).exe")
+}
 cargo install --path (Join-Path $repoRoot 'helper') --locked
 # Native commands do not trigger $ErrorActionPreference, so check the exit code.
 if ($LASTEXITCODE -ne 0) {
