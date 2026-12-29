@@ -12,11 +12,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::glazewm::{Client, Error, Node, Rect};
+use crate::settings;
 use crate::store;
-
-// Keep in step with glazewm/config.yaml (outer_gap) and the bar height in zebar/zpack.json.
-const GAP: i32 = 8;
-const TOP: i32 = 56; // 8px margin + 40px floating bar + 8px gap
 
 pub const FILE: &str = "zoom.json";
 /// Window ids are random and closed windows are never reported, so keep only the newest few.
@@ -48,7 +45,8 @@ pub struct Plan {
     pub remember: Option<Zoomed>,
 }
 
-pub fn plan(window: &Node, monitor: &Node, saved: Option<&Zoomed>) -> Plan {
+/// `margins` come from settings.json (defaults: 8 around, 56 at the top for the bar).
+pub fn plan(window: &Node, monitor: &Node, saved: Option<&Zoomed>, margins: settings::Zoom) -> Plan {
     let floating = window.state() == "floating";
 
     if let (Some(saved), true) = (saved, floating) {
@@ -63,11 +61,12 @@ pub fn plan(window: &Node, monitor: &Node, saved: Option<&Zoomed>) -> Plan {
     // Zoom. Margins are in logical pixels, the monitor in physical ones (125% scaling etc.).
     let scale = monitor.scale_factor.unwrap_or(1.0);
     let px = |value: i32| (value as f64 * scale).round() as i32;
+    let settings::Zoom { gap, top } = margins;
     let target = Rect {
-        x: monitor.x + px(GAP),
-        y: monitor.y + px(TOP),
-        width: monitor.width - px(GAP * 2),
-        height: monitor.height - px(TOP + GAP),
+        x: monitor.x + px(gap),
+        y: monitor.y + px(top),
+        width: monitor.width - px(gap * 2),
+        height: monitor.height - px(top + gap),
     };
 
     let mut commands = Vec::new();
@@ -115,7 +114,7 @@ pub fn run(dry_run: bool) -> Result<(), Error> {
     };
 
     let mut state: ZoomState = store::read(FILE);
-    let plan = plan(&focused, monitor, state.get(&focused.id));
+    let plan = plan(&focused, monitor, state.get(&focused.id), settings::load().zoom);
 
     for command in &plan.commands {
         if dry_run {
@@ -170,7 +169,7 @@ mod tests {
 
     #[test]
     fn zooms_a_tiled_window() {
-        let plan = plan(&window("tiling", SMALL), &monitor(1.0), None);
+        let plan = plan(&window("tiling", SMALL), &monitor(1.0), None, settings::Zoom::default());
         assert_eq!(
             plan.commands,
             [
@@ -184,7 +183,7 @@ mod tests {
 
     #[test]
     fn scales_margins_on_hidpi_monitors() {
-        let plan = plan(&window("tiling", SMALL), &monitor(1.25), None);
+        let plan = plan(&window("tiling", SMALL), &monitor(1.25), None, settings::Zoom::default());
         // 8 * 1.25 = 10, 56 * 1.25 = 70, (56 + 8) * 1.25 = 80
         assert_eq!(plan.commands[1], "size --width 1900px --height 1000px");
         assert_eq!(plan.commands[2], "position --x-pos 10 --y-pos 70");
@@ -192,7 +191,7 @@ mod tests {
 
     #[test]
     fn zooms_a_floating_window_without_set_floating() {
-        let plan = plan(&window("floating", SMALL), &monitor(1.0), None);
+        let plan = plan(&window("floating", SMALL), &monitor(1.0), None, settings::Zoom::default());
         assert_eq!(plan.commands.len(), 2);
         assert_eq!(plan.remember.unwrap().from, Origin::Floating);
     }
@@ -200,14 +199,14 @@ mod tests {
     #[test]
     fn undoes_back_to_tiling() {
         let saved = Zoomed { from: Origin::Tiling, rect: SMALL };
-        let plan = plan(&window("floating", SMALL), &monitor(1.0), Some(&saved));
+        let plan = plan(&window("floating", SMALL), &monitor(1.0), Some(&saved), settings::Zoom::default());
         assert_eq!(plan, Plan { commands: vec!["set-tiling".into()], remember: None });
     }
 
     #[test]
     fn undoes_back_to_old_floating_place() {
         let saved = Zoomed { from: Origin::Floating, rect: SMALL };
-        let plan = plan(&window("floating", SMALL), &monitor(1.0), Some(&saved));
+        let plan = plan(&window("floating", SMALL), &monitor(1.0), Some(&saved), settings::Zoom::default());
         assert_eq!(plan.commands, size_and_position(SMALL));
     }
 
@@ -215,8 +214,16 @@ mod tests {
     fn zooms_again_if_the_window_was_tiled_meanwhile() {
         // saved info exists, but the window is tiling now (e.g. alt+v by hand): zoom, not undo
         let saved = Zoomed { from: Origin::Floating, rect: SMALL };
-        let plan = plan(&window("tiling", SMALL), &monitor(1.0), Some(&saved));
+        let plan = plan(&window("tiling", SMALL), &monitor(1.0), Some(&saved), settings::Zoom::default());
         assert_eq!(plan.commands[0], "set-floating --centered=false");
+    }
+
+    #[test]
+    fn uses_margins_from_settings() {
+        let margins = settings::Zoom { gap: 0, top: 40 };
+        let plan = plan(&window("tiling", SMALL), &monitor(1.0), None, margins);
+        assert_eq!(plan.commands[1], "size --width 1920px --height 1040px");
+        assert_eq!(plan.commands[2], "position --x-pos 0 --y-pos 40");
     }
 
     #[test]

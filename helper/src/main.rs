@@ -9,6 +9,7 @@ mod media;
 mod notifications;
 mod output;
 mod retile;
+mod settings;
 mod sound;
 mod store;
 mod zoom;
@@ -29,6 +30,7 @@ fn main() {
         ["calendar", rest @ ..] => calendar::run(rest),
         ["doctor"] => doctor::run(),
         ["log"] => log::show(),
+        ["settings"] => settings::show(),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => output::print_error("unknown action"),

@@ -16,9 +16,24 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
 | `doctor` | you, in a terminal | checks every part Windland needs; exit code 1 if something is wrong |
+| `settings` | you, in a terminal | the settings in effect (see below) |
 | `log` | you, in a terminal | last 20 errors from `%LOCALAPPDATA%\windland\windland.log` (every command writes its errors there) |
 
 `--dry-run` prints what would be sent to GlazeWM without sending it.
+
+## Settings
+
+Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't change:
+
+```json
+{ "zoom": { "gap": 8, "top": 56 } }
+```
+
+- `zoom.gap`: space left, right and below a zoomed window (match `outer_gap` in `glazewm/config.yaml`).
+- `zoom.top`: space above it, for the bar.
+
+`windland settings` shows what is in effect. A typo is not silently ignored: the defaults are
+used, and `windland settings`, `windland doctor` and `windland log` say what is wrong.
 
 ## Develop
 

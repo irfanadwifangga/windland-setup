@@ -22,6 +22,7 @@ pub fn run() {
         ("Notifications", notifications_db()),
         ("Media sessions", media()),
         ("Calendar", calendar()),
+        ("Settings", settings()),
         ("Error log", error_log()),
     ];
     let (text, all_ok) = report(&checks);
@@ -118,6 +119,12 @@ fn calendar() -> Outcome {
         0 => Ok("not set up (optional: one iCal address per line in %APPDATA%\\windland\\ical-url.txt)".into()),
         n => Ok(format!("{n} iCal address(es) configured (not fetched here)")),
     }
+}
+
+fn settings() -> Outcome {
+    let path = crate::settings::path();
+    crate::settings::read()?;
+    Ok(if path.is_file() { format!("{} read", path.display()) } else { "no settings.json, using defaults (optional)".into() })
 }
 
 fn error_log() -> Outcome {
