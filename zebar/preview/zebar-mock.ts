@@ -254,6 +254,16 @@ export function currentWidget() {
 /** Preview: `windland notifications watch` prints the list now and again after `__mockNotify()`. */
 export async function shellSpawn(_program: string, args: string[]) {
   const listeners: ((line: string) => void)[] = [];
+  if (args[0] === 'media') {
+    // `windland media watch`: one timeline line and one cover line, like a fresh start.
+    setTimeout(async () => {
+      const timeline = JSON.parse((await shellExec('windland', ['media', 'timeline'])).stdout);
+      const art = JSON.parse((await shellExec('windland', ['media', 'art'])).stdout);
+      listeners.forEach(l => l(JSON.stringify({ type: 'timeline', ...timeline })));
+      listeners.forEach(l => l(JSON.stringify({ type: 'art', artist: '', ...art })));
+    }, 300);
+    return { processId: 2, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
   const emit = async () => {
     const { stdout } = await shellExec('windland', ['notifications', 'list']);
     listeners.forEach(l => l(stdout));

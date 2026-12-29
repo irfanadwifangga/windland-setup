@@ -6,13 +6,15 @@ import { Pressable } from './Pressable';
 import { bouncy, emphasisScale } from './motion';
 import { runScript } from './scripts';
 import { useAlbumArt } from './media';
+import { useMediaWatch } from './mediaWatch';
 import { Card } from './Card';
 import { Marquee } from './Marquee';
 import { useLang } from './i18n';
 
 /*
  * Media player pieces: now-playing card with cover, live seek bar and volume.
- * Live position and seeking go through `windland media` (see useTimeline).
+ * Live position comes from `windland media watch` (polling `windland media timeline` if the
+ * watch is unavailable); seeking goes through `windland media seek` (see useTimeline).
  */
 
 function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
@@ -209,7 +211,7 @@ interface HelperTimeline {
   canSeek?: boolean;
 }
 
-/** How often to re-read the real position while the sidebar is open. */
+/** How often to re-read the real position when the media watch is not running. */
 const TIMELINE_REFRESH_MS = 5000;
 
 /**
@@ -229,6 +231,16 @@ function useTimeline(session: Session | null): Timeline {
 
   const sessionKey = session ? `${session.sessionId}|${session.title}` : '';
   const playing = session?.isPlaying ?? false;
+
+  // Pushed by `windland media watch` on every change; polling below only runs without it.
+  const watch = useMediaWatch();
+  const watchLive = !watch.failed && watch.timeline !== null;
+  useEffect(() => {
+    const line = watch.timeline;
+    if (!line?.ok || line.duration === undefined) return;
+    setAnchor({ position: line.position ?? 0, at: line.at, duration: line.duration, rate: line.rate ?? 1, canSeek: line.canSeek ?? false });
+    setNow(Date.now());
+  }, [watch.timeline]);
 
   const refresh = useCallback(async () => {
     const session = sessionRef.current;
@@ -264,16 +276,16 @@ function useTimeline(session: Session | null): Timeline {
     });
   }, []);
 
-  // Re-read on song change, play/pause, and periodically.
+  // Without the watch: re-read on song change, play/pause, and periodically.
   useEffect(() => {
-    void refresh();
-  }, [refresh, sessionKey, playing]);
+    if (!watchLive) void refresh();
+  }, [refresh, sessionKey, playing, watchLive]);
 
   useEffect(() => {
-    if (!sessionKey) return;
+    if (!sessionKey || watchLive) return;
     const id = window.setInterval(() => void refresh(), TIMELINE_REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [refresh, sessionKey]);
+  }, [refresh, sessionKey, watchLive]);
 
   // Smooth local ticking between reads.
   useEffect(() => {

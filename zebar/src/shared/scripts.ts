@@ -20,10 +20,11 @@ export function playNotificationSound() {
 
 /**
  * Starts a long-running helper and hands each JSON line it prints to `onResult`.
- * Used by the toast widget: `windland notifications watch` prints the list whenever it changes.
+ * `windland notifications watch` prints the list whenever it changes, `windland media watch`
+ * prints the timeline or the cover whenever Windows reports a change.
  * Returns a stop function. The helper also exits by itself when Zebar goes away.
  */
-export async function watchScript<T>(script: 'notifications', onResult: (result: T) => void) {
+export async function watchScript<T>(script: 'notifications' | 'media', onResult: (result: T) => void) {
   const child = await zebar.shellSpawn('windland', [script, 'watch']);
   child.onStdout(line => {
     const text = String(line).trim();

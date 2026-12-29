@@ -2,6 +2,7 @@ mod calendar;
 mod glazewm;
 mod idle;
 mod keys;
+mod lifetime;
 mod media;
 mod notifications;
 mod output;

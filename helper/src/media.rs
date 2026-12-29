@@ -4,13 +4,18 @@
 //!
 //!   windland media timeline     { ok, position, duration, playing, rate, canSeek }   (seconds)
 //!   windland media seek 93.5    { ok }
-//!   windland media art          { ok, title, dataUrl }   cover / thumbnail as a data: URL
+//!   windland media art          { ok, title, artist, dataUrl }   cover / thumbnail as a data: URL
+//!   windland media watch        one line per change: {"type":"timeline",...} / {"type":"art",...}
 //!
 //! Why the `windows` crate here and `windows-sys` elsewhere: this API is WinRT (COM objects,
-//! async operations, strings with reference counts). `windows` wraps all that in safe types;
-//! `windows-sys` only has raw C functions, which is all `idle` and `sound` need.
+//! async operations, events, strings with reference counts). `windows` wraps all that in safe
+//! types; `windows-sys` only has raw C functions, which is all `idle` and `sound` need.
+//!
+//! Layout: `timeline` = pure maths for the live position, `watch` = the long-running command.
+//! This file reads one session (shared by the one-shot commands and `watch`).
 
 mod timeline;
+mod watch;
 
 use base64::Engine;
 use serde::Serialize;
@@ -28,46 +33,53 @@ use crate::output;
 const MAX_ART_BYTES: usize = 5 * 1024 * 1024;
 
 pub fn run(args: &[&str]) {
-    let result = match args {
-        ["timeline"] => current().map(|session| session.map(|s| timeline_json(&s))),
-        ["seek", seconds] => match seconds.parse::<f64>() {
-            Ok(seconds) => current().map(|session| session.map(|s| seek_json(&s, seconds))),
-            Err(_) => Ok(Some(output::error_json("bad seconds"))),
-        },
-        ["art"] => current().map(|session| session.map(|s| art_json(&s))),
-        _ => Ok(Some(output::error_json("unknown action"))),
+    if args == ["watch"] {
+        return watch::run();
+    }
+    let session = match current() {
+        Ok(Some(session)) => session,
+        Ok(None) => return output::print_error("no-session"),
+        Err(error) => return output::print_error(&error.message()),
     };
-    let line = match result {
-        Ok(Some(line)) => line,
-        Ok(None) => output::error_json("no-session"),
-        Err(error) => output::error_json(&error.message()),
+    let line = match args {
+        ["timeline"] => timeline_json(&session),
+        ["seek", seconds] => match seconds.parse::<f64>() {
+            Ok(seconds) => seek_json(&session, seconds),
+            Err(_) => output::error_json("bad seconds"),
+        },
+        ["art"] => art_json(&session),
+        _ => output::error_json("unknown action"),
     };
     println!("{line}");
 }
 
+fn manager() -> Result<SessionManager> {
+    // `.join()` blocks until the WinRT async operation finishes; fine for a one-shot command.
+    SessionManager::RequestAsync()?.join()
+}
+
 /// The session Windows shows in its own media flyout, if any.
 fn current() -> Result<Option<Session>> {
-    // `.join()` blocks until the WinRT async operation finishes; fine for a one-shot command.
-    let manager = SessionManager::RequestAsync()?.join()?;
-    Ok(manager.GetCurrentSession().ok())
+    Ok(manager()?.GetCurrentSession().ok())
+}
+
+fn read_timeline(session: &Session) -> Result<timeline::Timeline> {
+    let props = session.GetTimelineProperties()?;
+    let info = session.GetPlaybackInfo()?;
+    let rate = info.PlaybackRate().and_then(|rate| rate.Value()).unwrap_or(1.0);
+    Ok(timeline::Timeline {
+        start: props.StartTime()?.duration,
+        end: props.EndTime()?.duration,
+        position: props.Position()?.duration,
+        last_updated: props.LastUpdatedTime()?.universal_time,
+        playing: info.PlaybackStatus()? == PlaybackStatus::Playing,
+        rate: if rate == 0.0 { 1.0 } else { rate },
+        can_seek: info.Controls()?.IsPlaybackPositionEnabled()?,
+    })
 }
 
 fn timeline_json(session: &Session) -> String {
-    let read = || -> Result<timeline::Timeline> {
-        let props = session.GetTimelineProperties()?;
-        let info = session.GetPlaybackInfo()?;
-        let rate = info.PlaybackRate().and_then(|rate| rate.Value()).unwrap_or(1.0);
-        Ok(timeline::Timeline {
-            start: props.StartTime()?.duration,
-            end: props.EndTime()?.duration,
-            position: props.Position()?.duration,
-            last_updated: props.LastUpdatedTime()?.universal_time,
-            playing: info.PlaybackStatus()? == PlaybackStatus::Playing,
-            rate: if rate == 0.0 { 1.0 } else { rate },
-            can_seek: info.Controls()?.IsPlaybackPositionEnabled()?,
-        })
-    };
-    match read() {
+    match read_timeline(session) {
         Ok(timeline) => output::json(&timeline.live(timeline::now_ticks())),
         Err(error) => output::error_json(&error.message()),
     }
@@ -79,49 +91,61 @@ fn seek_json(session: &Session, seconds: f64) -> String {
     serde_json::json!({ "ok": ok }).to_string()
 }
 
-fn art_json(session: &Session) -> String {
-    #[derive(Serialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Art {
-        ok: bool,
-        title: String,
-        data_url: String,
+/// Title + artist of the current track: says which track a cover belongs to.
+fn track(session: &Session) -> Result<(String, String)> {
+    let props = session.TryGetMediaPropertiesAsync()?.join()?;
+    Ok((props.Title()?.to_string_lossy(), props.Artist()?.to_string_lossy()))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Art {
+    pub ok: bool,
+    pub title: String,
+    pub artist: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_url: Option<String>,
+    /// "no-art" / "empty-art" when there is no picture (yet).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<&'static str>,
+}
+
+fn read_art(session: &Session) -> Result<Art> {
+    let props = session.TryGetMediaPropertiesAsync()?.join()?;
+    let title = props.Title()?.to_string_lossy();
+    let artist = props.Artist()?.to_string_lossy();
+    let missing = |error| Art { ok: false, title: title.clone(), artist: artist.clone(), data_url: None, error: Some(error) };
+
+    let Ok(thumbnail) = props.Thumbnail() else { return Ok(missing("no-art")) };
+    let stream = thumbnail.OpenReadAsync()?.join()?;
+    let content_type = stream.ContentType()?.to_string_lossy();
+    let content_type = if content_type.starts_with("image/") { content_type } else { "image/jpeg".into() };
+
+    // Browsers report Size = 0 for thumbnails, so read in chunks until the stream ends
+    // instead of trusting the size. Partial = return whatever is available per call.
+    let reader = DataReader::CreateDataReader(&stream)?;
+    reader.SetInputStreamOptions(InputStreamOptions::Partial)?;
+    let mut bytes = Vec::new();
+    while bytes.len() < MAX_ART_BYTES {
+        let loaded = reader.LoadAsync(65_536)?.join()? as usize;
+        if loaded == 0 {
+            break;
+        }
+        let mut chunk = vec![0u8; loaded];
+        reader.ReadBytes(&mut chunk)?;
+        bytes.extend_from_slice(&chunk);
     }
+    if bytes.is_empty() {
+        return Ok(missing("empty-art"));
+    }
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    let data_url = Some(format!("data:{content_type};base64,{encoded}"));
+    Ok(Art { ok: true, title, artist, data_url, error: None })
+}
 
-    let read = || -> Result<std::result::Result<Art, (&'static str, String)>> {
-        let props = session.TryGetMediaPropertiesAsync()?.join()?;
-        let title = props.Title()?.to_string_lossy();
-        let Ok(thumbnail) = props.Thumbnail() else {
-            return Ok(Err(("no-art", title)));
-        };
-        let stream = thumbnail.OpenReadAsync()?.join()?;
-        let content_type = stream.ContentType()?.to_string_lossy();
-        let content_type = if content_type.starts_with("image/") { content_type } else { "image/jpeg".into() };
-
-        // Browsers report Size = 0 for thumbnails, so read in chunks until the stream ends
-        // instead of trusting the size. Partial = return whatever is available per call.
-        let reader = DataReader::CreateDataReader(&stream)?;
-        reader.SetInputStreamOptions(InputStreamOptions::Partial)?;
-        let mut bytes = Vec::new();
-        while bytes.len() < MAX_ART_BYTES {
-            let loaded = reader.LoadAsync(65_536)?.join()? as usize;
-            if loaded == 0 {
-                break;
-            }
-            let mut chunk = vec![0u8; loaded];
-            reader.ReadBytes(&mut chunk)?;
-            bytes.extend_from_slice(&chunk);
-        }
-        if bytes.is_empty() {
-            return Ok(Err(("empty-art", title)));
-        }
-        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        Ok(Ok(Art { ok: true, title, data_url: format!("data:{content_type};base64,{encoded}") }))
-    };
-
-    match read() {
-        Ok(Ok(art)) => output::json(&art),
-        Ok(Err((error, title))) => serde_json::json!({ "ok": false, "error": error, "title": title }).to_string(),
+fn art_json(session: &Session) -> String {
+    match read_art(session) {
+        Ok(art) => output::json(&art),
         Err(error) => output::error_json(&error.message()),
     }
 }
