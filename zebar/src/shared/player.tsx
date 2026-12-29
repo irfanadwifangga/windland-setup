@@ -12,7 +12,7 @@ import { useLang } from './i18n';
 
 /*
  * Media player pieces: now-playing card with cover, live seek bar and volume.
- * Live position and seeking go through scripts/media.ps1 (see useTimeline).
+ * Live position and seeking go through `windland media` (see useTimeline).
  */
 
 function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
@@ -214,7 +214,7 @@ const TIMELINE_REFRESH_MS = 5000;
 
 /**
  * Real playback position. Windows only reports "position at last update", and browsers
- * rarely update it, so the provider value can be minutes old. media.ps1 reads the
+ * rarely update it, so the provider value can be minutes old. `windland media timeline` reads the
  * update timestamp and returns the live position; between reads we tick locally.
  * Falls back to the provider's numbers if the helper is unavailable.
  */
@@ -249,7 +249,7 @@ function useTimeline(session: Session | null): Timeline {
         }
       } catch (error) {
         helperWorks.current = false;
-        console.warn('[windland] media.ps1 unavailable, using provider timeline', error);
+        console.warn('[windland] media helper unavailable, using provider timeline', error);
       } finally {
         busy.current = false;
       }

@@ -1,53 +1,30 @@
 import * as zebar from 'zebar';
 
 /**
- * Runs one of the pack's helper scripts and parses its JSON output.
- *  - media:    scripts/media.ps1 via Windows PowerShell 5.1 (needs WinRT)
- *  - calendar, notifications: scripts/<name>.js via bun (bundled, no node_modules needed)
- *  - keys, idle: the `windland` Rust helper (installed with `cargo install --path helper`)
- * Allowed scripts and arguments are locked down in zpack.json (privileges.shellCommands).
+ * Every helper the bar needs is one program: `windland`, the Rust helper in helper/
+ * (installed into ~/.cargo/bin by scripts/install.ps1, or `cargo install --path helper`).
+ * It prints one JSON result per call. Allowed subcommands and arguments are locked down in
+ * zpack.json (privileges.shellCommands), so keep the two in step.
  */
-export async function runScript<T>(script: 'media' | 'calendar' | 'notifications' | 'keys' | 'idle', args: string[]): Promise<T> {
-  const dir = scriptsDir();
-  if (!dir) throw new Error('Not running inside Zebar');
+type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle';
 
-  const result =
-    script === 'media'
-      ? await zebar.shellExec('powershell', [
-          '-NoProfile',
-          '-NonInteractive',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          `${dir}\\media.ps1`,
-          ...args,
-        ])
-      : script === 'keys' || script === 'idle'
-        ? await zebar.shellExec('windland', [script, ...args])
-        : await zebar.shellExec('bun', [`${dir}\\${script}.js`, ...args]);
-
-
+export async function runScript<T>(script: Script, args: string[]): Promise<T> {
+  const result = await zebar.shellExec('windland', [script, ...args]);
   return JSON.parse(result.stdout.trim()) as T;
 }
 
-/** Plays the Windows notification sound (scripts/sound.ps1); errors are ignored. */
+/** Plays the Windows notification sound (`windland sound notification`); errors are ignored. */
 export function playNotificationSound() {
-  const dir = scriptsDir();
-  if (!dir) return;
-  void zebar
-    .shellExec('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${dir}\\sound.ps1`, 'notification'])
-    .catch(() => {});
+  void zebar.shellExec('windland', ['sound', 'notification']).catch(() => {});
 }
 
 /**
  * Starts a long-running helper and hands each JSON line it prints to `onResult`.
- * Used by the toast widget: `notifications.js watch` prints the list whenever it changes.
- * Returns a stop function. The script also exits by itself when Zebar goes away.
+ * Used by the toast widget: `windland notifications watch` prints the list whenever it changes.
+ * Returns a stop function. The helper also exits by itself when Zebar goes away.
  */
 export async function watchScript<T>(script: 'notifications', onResult: (result: T) => void) {
-  const dir = scriptsDir();
-  if (!dir) throw new Error('Not running inside Zebar');
-  const child = await zebar.shellSpawn('bun', [`${dir}\\${script}.js`, 'watch']);
+  const child = await zebar.shellSpawn('windland', [script, 'watch']);
   child.onStdout(line => {
     const text = String(line).trim();
     if (!text) return;
@@ -58,16 +35,6 @@ export async function watchScript<T>(script: 'notifications', onResult: (result:
     }
   });
   return () => child.kill();
-}
-
-/** The pack's scripts/ folder, derived from this widget's own HTML path (…\dist\bar.html). */
-function scriptsDir() {
-  try {
-    const htmlPath = zebar.currentWidget().htmlPath;
-    return htmlPath.replace(/[\\/]dist[\\/][^\\/]+$/, '') + '\\scripts';
-  } catch {
-    return null;
-  }
 }
 
 /** Starts (or brings up) an app by its AppUserModelID, the way Start menu tiles do. */

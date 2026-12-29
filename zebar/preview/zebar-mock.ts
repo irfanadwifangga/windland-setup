@@ -185,11 +185,11 @@ export async function shellExec(_program: string, args: string[] | string) {
   if (_program === 'windland' && args[0] === 'idle') {
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, idleSeconds: 5 }) };
   }
-  if (args.some(a => a.endsWith('sound.ps1'))) {
+  if (_program === 'windland' && args[0] === 'sound') {
     console.log('[mock] notification sound');
     return { code: 0, signal: null, stderr: '', stdout: '' };
   }
-  if (_program === 'bun' && args[0].endsWith('notifications.js')) {
+  if (_program === 'windland' && args[0] === 'notifications') {
     const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
     const notifications = [
       { id: '1', app: 'MSTeams', appId: 'MSTeams_8wekyb3d8bbwe!MSTeams', launch: null, title: 'Project team', body: 'Meeting at 10, bring your laptop', time: ago(5) },
@@ -199,7 +199,7 @@ export async function shellExec(_program: string, args: string[] | string) {
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, notifications: [...extraNotifications, ...notifications] }) };
   }
-  if (_program === 'bun') {
+  if (_program === 'windland' && args[0] === 'calendar') {
     const at = (dayOffset: number, h: number, m = 0) => {
       const d = new Date();
       d.setDate(d.getDate() + dayOffset);
@@ -251,11 +251,11 @@ export function currentWidget() {
   };
 }
 
-/** Preview: `notifications.js watch` prints the list now and again after `__mockNotify()`. */
+/** Preview: `windland notifications watch` prints the list now and again after `__mockNotify()`. */
 export async function shellSpawn(_program: string, args: string[]) {
   const listeners: ((line: string) => void)[] = [];
   const emit = async () => {
-    const { stdout } = await shellExec('bun', [args[0], 'list']);
+    const { stdout } = await shellExec('windland', ['notifications', 'list']);
     listeners.forEach(l => l(stdout));
   };
   (window as any).__mockWatchEmit = emit;

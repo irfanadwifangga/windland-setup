@@ -30,7 +30,7 @@ interface ScriptResult {
 const REFRESH_MS = 15 * 60 * 1000;
 
 /**
- * Upcoming events (today + 31 days) from the secret iCal address(es) via scripts/calendar.js.
+ * Upcoming events (today + 31 days) from the secret iCal address(es) via `windland calendar events`.
  * Lives in the always-running bar, so the dashboard opens with events already loaded.
  */
 export function useCalendarEvents() {

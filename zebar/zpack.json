@@ -23,16 +23,8 @@
       "privileges": {
         "shellCommands": [
           {
-            "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
-          },
-          {
             "program": "windland",
-            "argsRegex": "^(keys list|idle seconds)$"
-          },
-          {
-            "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
+            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|seek \\d+(\\.\\d+)?)|sound notification)$"
           },
           {
             "program": "explorer",
@@ -75,16 +67,8 @@
       "privileges": {
         "shellCommands": [
           {
-            "program": "powershell",
-            "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \\S+\\\\scripts\\\\(media\\.ps1 (timeline|art|seek \\d+(\\.\\d+)?)|sound\\.ps1 notification)$"
-          },
-          {
             "program": "windland",
-            "argsRegex": "^(keys list|idle seconds)$"
-          },
-          {
-            "program": "bun",
-            "argsRegex": "^\\S+\\\\scripts\\\\(calendar\\.js events|notifications\\.js (list|watch))$"
+            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|seek \\d+(\\.\\d+)?)|sound notification)$"
           },
           {
             "program": "explorer",
