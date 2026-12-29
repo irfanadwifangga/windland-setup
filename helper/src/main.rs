@@ -1,9 +1,11 @@
 mod glazewm;
 mod idle;
 mod keys;
+mod media;
 mod notifications;
 mod output;
 mod retile;
+mod sound;
 mod store;
 mod zoom;
 
@@ -17,6 +19,8 @@ fn main() {
         ["idle", "seconds"] => idle::seconds(),
         ["notifications", "list"] => notifications::list(),
         ["notifications", "watch"] => notifications::watch(),
+        ["media", rest @ ..] => media::run(rest),
+        ["sound", rest @ ..] => sound::run(rest),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => output::print_error("unknown action"),

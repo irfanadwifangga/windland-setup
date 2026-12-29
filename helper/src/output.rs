@@ -13,10 +13,6 @@ pub fn error_json(error: &str) -> String {
     serde_json::json!({ "ok": false, "error": error }).to_string()
 }
 
-pub fn print<T: Serialize>(value: &T) {
-    println!("{}", json(value));
-}
-
 pub fn print_error(error: &str) {
     println!("{}", error_json(error));
 }
