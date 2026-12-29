@@ -1,0 +1,32 @@
+# windland helper
+
+One Rust program for everything the bar and the shortcuts need from Windows. Zebar runs it
+through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), GlazeWM through
+`shell-exec` in `glazewm/config.yaml`. Every command the bar reads prints one JSON line:
+`{ "ok": true, ... }` or `{ "ok": false, "error": "..." }`.
+
+| Command | Used by | What |
+|---|---|---|
+| `keys list` | cheatsheet (`alt+/`) | keybindings from `config.yaml`, grouped by `# --- Title ---` comments |
+| `idle seconds` | eye-break reminder | seconds since the last keyboard or mouse input |
+| `notifications list` / `watch` | dashboard, toasts | Windows notifications from the local notification database; `watch` prints again on every change |
+| `calendar events` | island, dashboard | events from the iCal addresses in `%APPDATA%\windland\ical-url.txt`, today + 31 days, cached 10 min |
+| `media timeline` / `seek <s>` / `art` | media panel | live position, seeking, cover art of what plays now |
+| `sound notification` / `which` | toasts | play (or show) the notification sound picked in Windows |
+| `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
+| `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
+
+`--dry-run` prints what would be sent to GlazeWM without sending it.
+
+## Develop
+
+```powershell
+cargo test                      # unit tests (no GlazeWM or network needed)
+cargo run -- retile --dry-run   # try a command
+cargo install --path . --locked # install, so the bar and GlazeWM use the new version
+```
+
+Code layout: one module per feature (`zoom.rs`, `calendar.rs` + `calendar/`, ...), shared
+modules only for what 2+ features use (`glazewm`, `store`, `output`). Each feature keeps its
+decisions in a pure function with tests (`plan`, `events_in`, `live`) and does its I/O in
+`run`. Each file starts with a `//!` comment saying what it is for.

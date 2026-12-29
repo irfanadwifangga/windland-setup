@@ -43,8 +43,8 @@ function describe(commands: string[], t: Translate): string {
   if (first.startsWith('move --workspace')) return t('keys.moveWorkspace', { n });
   if (first.startsWith('focus --direction')) return t('keys.focusDir', { dir });
   if (first.startsWith('move --direction')) return t('keys.moveDir', { dir });
-  if (first.includes('zoom.ts')) return t('keys.zoom');
-  if (first.includes('retile.ts')) return t('keys.retile');
+  if (/windland zoom$/.test(first)) return t('keys.zoom');
+  if (/windland retile$/.test(first)) return t('keys.retile');
   if (first.startsWith('shell-exec')) {
     const program = first.replace(/^shell-exec\s+(--hide-window\s+)?/, '').split(/\s+/)[0];
     return program.startsWith('wezterm') ? t('keys.terminal') : t('keys.run', { program });

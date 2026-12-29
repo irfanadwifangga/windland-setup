@@ -2,10 +2,10 @@
 <#
   Windland installer.
   - Installs GlazeWM, Zebar, Bun, WezTerm and Rustup via winget (skips ones already installed).
-    Bun runs the bar's helper scripts (calendar, notifications) and the glazewm/*.ts scripts;
-    WezTerm is the terminal on alt+enter.
-  - Builds and installs the `windland` Rust helper (helper/) into ~/.cargo/bin; the bar uses
-    it for the shortcut cheatsheet and the eye-break reminder. Building needs the MSVC linker
+    Bun is only needed to rebuild the bar UI (zebar/dist is committed); WezTerm is the
+    terminal on alt+enter.
+  - Builds and installs the `windland` Rust helper (helper/) into ~/.cargo/bin; the bar and
+    the alt+f / alt+shift+v shortcuts run everything through it. Building needs the MSVC linker
     (Visual Studio Build Tools), which this script does not install.
   - Links the windland Zebar pack (zebar/ in this repo) into ~/.glzr/zebar with a
     directory junction (no admin needed) and makes its bar Zebar's only startup widget

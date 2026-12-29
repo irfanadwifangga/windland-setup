@@ -9,8 +9,7 @@ system settings and its floating bottom bar).
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
 | Launcher | WinRust search (`alt+space`, not managed here) |
-| Scripts | [Bun](https://bun.sh) (calendar, notifications, `alt+f` zoom, `alt+shift+v` retile) |
-| Helper | `windland`, a small [Rust](https://rustup.rs) program in `helper/` (shortcut cheatsheet, eye-break idle time) |
+| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar and the shortcuts need from Windows: notifications, calendar, media, sounds, `alt+f` zoom, `alt+shift+v` retile, shortcut cheatsheet, idle time |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
 ## Screenshots
@@ -63,7 +62,7 @@ Checkpoint-Computer -Description 'Before Windland' -RestorePointType MODIFY_SETT
 pwsh -File .\scripts\install.ps1
 ```
 
-The script installs GlazeWM, Zebar, Bun, WezTerm and Rustup with winget, builds `helper/` into
+The script installs GlazeWM, Zebar, Bun (only to rebuild the bar UI), WezTerm and Rustup with winget, builds `helper/` into
 `~\.cargo\bin\windland.exe`, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
@@ -76,11 +75,9 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 | Path | What |
 |---|---|
 | `glazewm/config.yaml` | GlazeWM config (read via `GLAZEWM_CONFIG_PATH`) |
-| `glazewm/zoom.ts` | `alt+f` zoom below the bar (GlazeWM IPC via `ipc.ts`, run with bun) |
-| `glazewm/retile.ts`, `rules.ts`, `state.ts` | `alt+shift+v` tile/untile all floating windows; reads the `set-floating` window rules from `config.yaml` to leave those apps alone. State in `%LOCALAPPDATA%\windland\` |
 | `docs/screenshots/` | README screenshots (browser preview, sample data) |
-| `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS), helper scripts in `zebar/scripts/` |
-| `helper/` | Rust source of `windland`: `keys list` and `idle seconds` |
+| `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS) |
+| `helper/` | Rust source of `windland` (see `helper/README.md`). State files in `%LOCALAPPDATA%\windland\` |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
 After changing anything in `zebar/src`, run `bun run build` in `zebar/` and commit `zebar/dist/` too.
@@ -102,8 +99,8 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+s` / `alt+a` | Next / previous active workspace |
 | `alt+d` | Last used workspace |
 | `alt+v` | Toggle floating |
-| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open. Again to undo (back to tiling, or a floating app back to its old size and place). Runs `glazewm/zoom.ts` with bun |
-| `alt+shift+v` | Tile every floating window on the current workspace (zoomed, floated, or opened floating). Apps that float by a window rule (WezTerm, Steam, ...) stay floating. Press again to put them back as they were. Runs `glazewm/retile.ts` |
+| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open. Again to undo (back to tiling, or a floating app back to its old size and place). Runs `windland zoom` |
+| `alt+shift+v` | Tile every floating window on the current workspace (zoomed, floated, or opened floating). Apps that float by a window rule (WezTerm, Steam, ...) stay floating. Press again to put them back as they were. Runs `windland retile` |
 | `alt+shift+f` | Real fullscreen (covers the bar) |
 | `alt+t` | Flip tiling direction |
 | `alt+m` | Minimize |
@@ -141,5 +138,5 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 
 ### Small things (later)
 
-- [x] Test seek bar + live position (`zebar/scripts/media.ps1`) on Windows
+- [x] Test seek bar + live position (`windland media`) on Windows
 - [x] Per-app window rules: games (Unity/Unreal) ignored; PC Manager, Steam, HoYoPlay, FL Studio, CapCut, Calculator, Task Manager open floating
