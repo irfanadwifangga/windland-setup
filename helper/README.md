@@ -35,6 +35,20 @@ Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't ch
 `windland settings` shows what is in effect. A typo is not silently ignored: the defaults are
 used, and `windland settings`, `windland doctor` and `windland log` say what is wrong.
 
+## Release
+
+`scripts\install.ps1` downloads `windland.exe` from the latest GitHub release on PCs without
+Rust. To publish one: bump `version` in `Cargo.toml`, commit, then tag and push the tag:
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` checks the tag matches `Cargo.toml`, runs the tests, builds
+`windland.exe` and attaches it with its `.sha256` checksum to a new release.
+`windland --version` shows which version is installed.
+
 ## Develop
 
 ```powershell

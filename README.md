@@ -51,9 +51,9 @@ While a focus timer runs, a chip shows the time left:
 
 ## Install
 
-Requirements: Windows with `winget`, PowerShell 7, and the MSVC C++ build tools (Visual Studio
-Build Tools, "Desktop development with C++" workload), which Rust needs to build the helper.
-The install script does not install the build tools.
+Requirements: Windows with `winget` and PowerShell 7. Only to build the helper yourself:
+[Rust](https://rustup.rs) and the MSVC C++ build tools (Visual Studio Build Tools, "Desktop
+development with C++" workload); without them the script downloads a released `windland.exe`.
 
 ```powershell
 # Optional but recommended: create a restore point first (admin PowerShell)
@@ -62,10 +62,15 @@ Checkpoint-Computer -Description 'Before Windland' -RestorePointType MODIFY_SETT
 pwsh -File .\scripts\install.ps1
 ```
 
-The script installs GlazeWM, Zebar, Bun (only to rebuild the bar UI), WezTerm and Rustup with winget, builds `helper/` into
-`~\.cargo\bin\windland.exe`, sets `GLAZEWM_CONFIG_PATH` to
+The script installs GlazeWM, Zebar, Bun (only to rebuild the bar UI) and WezTerm with winget,
+installs the `windland` helper, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
+
+The helper: if [Rust](https://rustup.rs) is installed, it is built from `helper/` into
+`~\.cargo\bin` (use this when you change its code). Otherwise the script downloads the latest
+released `windland.exe` from this repo's GitHub releases, checks its checksum and puts it in
+`%LOCALAPPDATA%\Programs\windland`. `-Download` forces the download even with Rust installed.
 
 Something not working? `windland doctor` checks each part (GlazeWM, the bar link,
 notifications, media, calendar) and says what to fix.

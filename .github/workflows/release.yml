@@ -1,0 +1,45 @@
+# Builds windland.exe and publishes it as a GitHub release, so scripts\install.ps1 can download
+# it on a PC without Rust. Start it by pushing a tag that matches helper/Cargo.toml's version:
+#   git tag v0.2.0 && git push origin v0.2.0
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the release and upload the files
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: helper
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: helper
+      - name: Tag matches Cargo.toml
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} but Cargo.toml says $version. Bump the version first."
+          }
+      - name: Tests
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Checksum
+        run: |
+          Copy-Item target\release\windland.exe windland.exe
+          $hash = (Get-FileHash windland.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  windland.exe" | Set-Content windland.exe.sha256 -NoNewline -Encoding ascii
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" windland.exe windland.exe.sha256 --title "windland ${{ github.ref_name }}" --generate-notes
