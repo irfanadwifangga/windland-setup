@@ -1,6 +1,8 @@
 mod glazewm;
 mod idle;
 mod keys;
+mod notifications;
+mod output;
 mod retile;
 mod store;
 mod zoom;
@@ -13,12 +15,11 @@ fn main() {
     match args.as_slice() {
         ["keys", "list"] => keys::list(),
         ["idle", "seconds"] => idle::seconds(),
+        ["notifications", "list"] => notifications::list(),
+        ["notifications", "watch"] => notifications::watch(),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
-        _ => println!(
-            "{}",
-            serde_json::json!({ "ok": false, "error": "unknown action" })
-        ),
+        _ => output::print_error("unknown action"),
     }
 }
 
