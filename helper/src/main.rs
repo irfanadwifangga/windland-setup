@@ -1,3 +1,4 @@
+mod calendar;
 mod glazewm;
 mod idle;
 mod keys;
@@ -21,6 +22,7 @@ fn main() {
         ["notifications", "watch"] => notifications::watch(),
         ["media", rest @ ..] => media::run(rest),
         ["sound", rest @ ..] => sound::run(rest),
+        ["calendar", rest @ ..] => calendar::run(rest),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => output::print_error("unknown action"),
