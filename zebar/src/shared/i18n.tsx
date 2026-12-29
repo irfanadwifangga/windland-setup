@@ -192,6 +192,7 @@ const en = {
   'toast.eyeHint': '20 minutes on screen. Look ~6 m away and blink a few times.',
   'toast.ok': 'OK',
   'toast.snooze': 'Pause 1 hour',
+  'toast.meeting': 'Starting soon',
 };
 
 export type Key = keyof typeof en;
@@ -361,6 +362,7 @@ const id: Record<Key, string> = {
   'toast.eyeHint': '20 menit di layar. Lihat benda sejauh ±6 meter, kedip-kedip.',
   'toast.ok': 'Oke',
   'toast.snooze': 'Jeda 1 jam',
+  'toast.meeting': 'Sebentar lagi mulai',
 };
 
 const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, id };

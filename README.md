@@ -39,7 +39,7 @@ While a focus timer runs, a chip shows the time left:
 |---|---|
 | ![Media panel](docs/screenshots/media.png) | ![System panel](docs/screenshots/system.png) |
 
-**Toasts** (bottom-right): new notifications and track changes, plus the eye-break reminder:
+**Toasts** (bottom-right): new notifications, track changes, a reminder 5 minutes before each calendar event, and the eye-break reminder:
 
 | Notifications and track change | Eye break (20-20-20) |
 |---|---|
@@ -138,7 +138,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Windows notifications (experiment: read the local notification database)
 - [x] Floating bar (8px from the screen edges)
 - [x] Center "island": clock + next event; briefly shows "timer done"
-- [x] Bottom-right toasts: new notifications (live) and track changes
+- [x] Bottom-right toasts: new notifications (live), track changes, calendar events 5 minutes ahead
 - [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast

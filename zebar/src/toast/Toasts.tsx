@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Eye, Music2, X } from 'lucide-react';
+import { Bell, CalendarClock, Eye, Music2, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
+import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
 import { useAlbumArt } from '../shared/media';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
 import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
 import type { WinNotification } from '../shared/notifications';
 import { snappy } from '../shared/motion';
+import { eventsToRemind, reminderKey } from './meetingReminder';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
 
 type Toast =
   | { id: string; kind: 'notification'; notification: WinNotification }
   | { id: string; kind: 'media'; session: MediaSession }
-  | { id: string; kind: 'break' };
+  | { id: string; kind: 'break' }
+  | { id: string; kind: 'meeting'; event: CalendarEvent };
 
 interface WatchResult {
   ok: boolean;
@@ -31,7 +34,9 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000 } as const;
+const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000 } as const;
+/** How often to look whether a calendar event starts within the next 5 minutes. */
+const MEETING_CHECK_MS = 30 * 1000;
 /** Older than this = Windows catching up after a restart, not a new message. */
 const MAX_AGE_MS = 2 * 60 * 1000;
 const PADDING = 12;
@@ -40,7 +45,8 @@ const providers = zebar.createProviderGroup({ media: { type: 'media' } });
 
 /**
  * Bottom-right toasts, in place of Windows' own banners: new notifications (read live from
- * the notification database by `notifications.js watch`) and track changes.
+ * the notification database by `windland notifications watch`), track changes, eye breaks and
+ * calendar events about to start.
  */
 export function Toasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -60,6 +66,7 @@ export function Toasts() {
   useNotificationToasts(push);
   useTrackToasts(push, toasts, dismiss);
   const snoozeBreaks = useEyeBreak(push);
+  useMeetingReminders(push);
 
   // Keep the window exactly as tall as the stack.
   useEffect(() => {
@@ -120,7 +127,13 @@ function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused:
         />
       ) : (
         <button className="toast-body" onClick={onOpen}>
-          {toast.kind === 'notification' ? <NotificationContent notification={toast.notification} /> : <TrackContent session={toast.session} />}
+          {toast.kind === 'notification' ? (
+            <NotificationContent notification={toast.notification} />
+          ) : toast.kind === 'meeting' ? (
+            <MeetingContent event={toast.event} />
+          ) : (
+            <TrackContent session={toast.session} />
+          )}
         </button>
       )}
       <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
@@ -160,6 +173,28 @@ function TrackContent({ session }: { session: MediaSession }) {
   );
 }
 
+function MeetingContent({ event }: { event: CalendarEvent }) {
+  const { t, locale } = useLang();
+  const minutes = Math.max(1, Math.round((new Date(event.start).getTime() - Date.now()) / 60_000));
+  return (
+    <>
+      <span className="toast-icon">
+        <CalendarClock size={16} />
+      </span>
+      <span className="toast-text">
+        <span className="toast-app">
+          {t('toast.meeting')} Â· {t('calendar.inMinutes', { minutes })}
+        </span>
+        <Marquee className="toast-title">{event.title}</Marquee>
+        <span className="toast-message">
+          {timeLabel(event, t, locale)}
+          {event.location ? ` Â· ${event.location}` : ''}
+        </span>
+      </span>
+    </>
+  );
+}
+
 function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () => void }) {
   const { t } = useLang();
   const [left, setLeft] = useState(BREAK_SECONDS);
@@ -189,7 +224,7 @@ function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () =
 }
 
 /**
- * Eye-break reminder. Counts screen time once a minute from the idle time (scripts/idle.js):
+ * Eye-break reminder. Counts screen time once a minute from the idle time (`windland idle seconds`):
  * being away for 5 minutes resets it. Returns a function that snoozes reminders for an hour.
  */
 function useEyeBreak(push: (toast: Toast) => void) {
@@ -220,8 +255,33 @@ function useEyeBreak(push: (toast: Toast) => void) {
   }, []);
 }
 
-/** New Windows notifications, live from `notifications.js watch`. */
-function useNotificationToasts(push: (toast: Toast) => void) {
+/**
+ * A toast (with the notification sound) 5 minutes before each timed calendar event, once per
+ * occurrence. Uses the same `windland calendar events` as the bar; its 10-minute cache means
+ * this window adds no extra downloads.
+ */
+function useMeetingReminders(push: (toast: Toast) => void) {
+  const { state } = useCalendarEvents();
+  const events = state.status === 'ready' ? state.events : null;
+  const reminded = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!events) return;
+    const check = () => {
+      const due = eventsToRemind(events, reminded.current, Date.now());
+      for (const event of due) {
+        reminded.current.add(reminderKey(event));
+        push({ id: `c-${reminderKey(event)}`, kind: 'meeting', event });
+      }
+      if (due.length > 0) playNotificationSound();
+    };
+    check();
+    const id = window.setInterval(check, MEETING_CHECK_MS);
+    return () => window.clearInterval(id);
+  }, [events, push]);
+}
+
+/** New Windows notifications, live from `windland notifications watch`. */function useNotificationToasts(push: (toast: Toast) => void) {
   useEffect(() => {
     let seen: Set<string> | null = null;
     let stop: (() => void) | undefined;
