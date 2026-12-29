@@ -16,6 +16,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
 | `doctor` | you, in a terminal | checks every part Windland needs; exit code 1 if something is wrong |
+| `log` | you, in a terminal | last 20 errors from `%LOCALAPPDATA%\windland\windland.log` (every command writes its errors there) |
 
 `--dry-run` prints what would be sent to GlazeWM without sending it.
 

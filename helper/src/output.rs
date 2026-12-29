@@ -9,7 +9,9 @@ pub fn json<T: Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|error| error_json(&format!("serialize: {error}")))
 }
 
+/// Also notes real errors in windland.log (see log.rs).
 pub fn error_json(error: &str) -> String {
+    crate::log::error(error);
     serde_json::json!({ "ok": false, "error": error }).to_string()
 }
 

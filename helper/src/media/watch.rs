@@ -84,6 +84,7 @@ fn line<T: Serialize>(kind: &'static str, body: T) -> String {
 }
 
 fn error_line(kind: &'static str, error: &str) -> String {
+    crate::log::error(error);
     line(kind, serde_json::json!({ "ok": false, "error": error }))
 }
 

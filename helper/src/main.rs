@@ -4,6 +4,7 @@ mod glazewm;
 mod idle;
 mod keys;
 mod lifetime;
+mod log;
 mod media;
 mod notifications;
 mod output;
@@ -16,6 +17,7 @@ fn main() {
     // skip(1): the first argument is the program path
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(|arg| arg.as_str()).collect();
+    log::set_command(&args);
 
     match args.as_slice() {
         ["keys", "list"] => keys::list(),
@@ -26,6 +28,7 @@ fn main() {
         ["sound", rest @ ..] => sound::run(rest),
         ["calendar", rest @ ..] => calendar::run(rest),
         ["doctor"] => doctor::run(),
+        ["log"] => log::show(),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => output::print_error("unknown action"),
@@ -40,6 +43,7 @@ fn dry_run(rest: &[&str]) -> bool {
 fn exit_on_error(name: &str, result: Result<(), glazewm::Error>) {
     if let Err(error) = result {
         eprintln!("{name}: {error}");
+        log::error(&error.to_string());
         std::process::exit(1);
     }
 }

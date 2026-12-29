@@ -22,6 +22,7 @@ pub fn run() {
         ("Notifications", notifications_db()),
         ("Media sessions", media()),
         ("Calendar", calendar()),
+        ("Error log", error_log()),
     ];
     let (text, all_ok) = report(&checks);
     print!("{text}");
@@ -117,6 +118,14 @@ fn calendar() -> Outcome {
         0 => Ok("not set up (optional: one iCal address per line in %APPDATA%\\windland\\ical-url.txt)".into()),
         n => Ok(format!("{n} iCal address(es) configured (not fetched here)")),
     }
+}
+
+fn error_log() -> Outcome {
+    // Informational: old errors may be fixed already, so this check never fails.
+    Ok(match crate::log::summary() {
+        None => "empty".into(),
+        Some((count, last)) => format!("{count} line(s), newest: {last} (`windland log` shows more)"),
+    })
 }
 
 #[cfg(test)]

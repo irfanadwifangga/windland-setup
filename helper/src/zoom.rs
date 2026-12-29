@@ -141,6 +141,7 @@ pub fn run(dry_run: bool) -> Result<(), Error> {
     // A failed write only loses the undo info; the zoom itself already happened.
     if let Err(error) = store::write(FILE, &state) {
         eprintln!("zoom: could not save {FILE}: {error}");
+        crate::log::error(&format!("could not save {FILE}: {error}"));
     }
     Ok(())
 }
