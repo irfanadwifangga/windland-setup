@@ -3,6 +3,7 @@ mod doctor;
 mod glazewm;
 mod idle;
 mod keys;
+mod layout;
 mod lifetime;
 mod log;
 mod media;
@@ -34,6 +35,7 @@ fn main() {
         ["--version"] => println!("windland {}", env!("CARGO_PKG_VERSION")),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
+        ["layout", rest @ ..] => exit_on_error("layout", layout::run(rest)),
         _ => output::print_error("unknown action"),
     }
 }

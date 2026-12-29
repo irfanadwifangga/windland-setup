@@ -18,6 +18,8 @@ pub struct Node {
     /// "monitor", "workspace", "split", "window", ... (`type` is a keyword in Rust)
     #[serde(rename = "type")]
     pub kind: String,
+    /// Workspaces only: "1", "2", ... as in config.yaml.
+    pub name: Option<String>,
     pub x: i32,
     pub y: i32,
     pub width: i32,

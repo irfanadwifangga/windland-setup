@@ -110,7 +110,7 @@ pub fn run(dry_run: bool) -> Result<(), Error> {
     for (file, result) in [(FILE, store::write(FILE, &retiled)), (zoom::FILE, store::write(zoom::FILE, &zoomed))] {
         if let Err(error) = result {
             eprintln!("retile: could not save {file}: {error}");
-        crate::log::error(&format!("could not save {file}: {error}"));
+            crate::log::error(&format!("could not save {file}: {error}"));
         }
     }
     Ok(())

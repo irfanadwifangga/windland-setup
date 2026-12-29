@@ -142,6 +142,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast
+- [x] `windland layout save` / `restore`: put every app back on its workspace
 - [x] UI language setting: English / Indonesian (system panel), shared by the bar and the toasts
 
 ### Small things (later)

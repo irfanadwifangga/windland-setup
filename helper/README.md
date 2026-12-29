@@ -15,6 +15,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `sound notification` / `which` | toasts | play (or show) the notification sound picked in Windows |
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
+| `layout save` / `restore` / `list` / `delete` `[name] [--dry-run]` | you, in a terminal | remember which workspace each app is on (and where floating ones sit) and put them back; tiled order inside a workspace is left to GlazeWM |
 | `doctor` | you, in a terminal | checks every part Windland needs; exit code 1 if something is wrong |
 | `settings` | you, in a terminal | the settings in effect (see below) |
 | `log` | you, in a terminal | last 20 errors from `%LOCALAPPDATA%\windland\windland.log` (every command writes its errors there) |
