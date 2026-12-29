@@ -10,15 +10,7 @@ struct Output {
 }
 
 pub fn list() {
-    // same lookup order as the Bun version
-    let path = std::env::var("WINDLAND_GLAZEWM_CONFIG")
-        .or_else(|_| std::env::var("GLAZEWM_CONFIG_PATH"))
-        .unwrap_or_else(|_| {
-            let home = std::env::var("USERPROFILE").unwrap_or_default();
-            format!(r"{home}\.glzr\glazewm\config.yaml")
-        });
-
-    match std::fs::read_to_string(path) {
+    match std::fs::read_to_string(crate::glazewm::config_path()) {
         Ok(text) => {
             let output = Output {
                 ok: true,

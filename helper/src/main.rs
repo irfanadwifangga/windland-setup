@@ -1,8 +1,9 @@
+mod glazewm;
 mod idle;
 mod keys;
-
-use idle::seconds;
-use keys::list;
+mod retile;
+mod store;
+mod zoom;
 
 fn main() {
     // skip(1): the first argument is the program path
@@ -10,11 +11,25 @@ fn main() {
     let args: Vec<&str> = args.iter().map(|arg| arg.as_str()).collect();
 
     match args.as_slice() {
-        ["keys", "list"] => list(),
-        ["idle", "seconds"] => seconds(),
+        ["keys", "list"] => keys::list(),
+        ["idle", "seconds"] => idle::seconds(),
+        ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
+        ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         _ => println!(
             "{}",
             serde_json::json!({ "ok": false, "error": "unknown action" })
         ),
+    }
+}
+
+fn dry_run(rest: &[&str]) -> bool {
+    rest.contains(&"--dry-run")
+}
+
+/// Shortcut commands print nothing on success; on failure: a message and exit code 1.
+fn exit_on_error(name: &str, result: Result<(), glazewm::Error>) {
+    if let Err(error) = result {
+        eprintln!("{name}: {error}");
+        std::process::exit(1);
     }
 }
