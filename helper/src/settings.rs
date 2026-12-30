@@ -4,7 +4,8 @@
 //!
 //! ```json
 //! { "zoom": { "gap": 8, "top": 56 },
-//!   "game": { "apps": ["Minecraft.exe"], "ignore": [], "background": ["OneDrive.exe"], "powerPlan": true } }
+//!   "game": { "apps": ["Minecraft.exe"], "ignore": [], "background": ["OneDrive.exe"], "powerPlan": true },
+//!   "launcher": { "projectRoots": ["D:\\Project"], "editor": "zed" } }
 //! ```
 
 use std::path::PathBuf;
@@ -16,6 +17,18 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub zoom: Zoom,
     pub game: Game,
+    pub launcher: Launcher,
+}
+
+/// Recent projects in the launcher (recent.rs).
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Launcher {
+    /// Folders to look for git repos in; empty = the usual places (~\Projects, D:\Project, ...).
+    pub project_roots: Vec<String>,
+    /// Editor for repos without a .zed or .vscode folder: "zed" or "code". None = Zed if it
+    /// is installed, else VS Code.
+    pub editor: Option<String>,
 }
 
 /// Game mode (game.rs).

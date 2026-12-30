@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AudioLines,
   CornerDownLeft,
+  FolderGit2,
   History,
   Keyboard,
   LayoutGrid,
@@ -27,6 +29,7 @@ const MODE = 'launcher';
 const MAX_RESULTS = 9;
 const MAX_RECENT = 6;
 const MAX_WINDOWS = 5;
+const MAX_PROJECTS = 4;
 
 const providers = zebar.createProviderGroup({ glazewm: { type: 'glazewm' } });
 
@@ -42,8 +45,25 @@ interface AppsResult {
   usage?: Record<string, number>;
 }
 
+interface ProjectEntry {
+  id: string;
+  kind: 'flp' | 'repo';
+  name: string;
+  where: string;
+  modified: number;
+  editor: string;
+}
+
+interface RecentResult {
+  ok: boolean;
+  projects?: ProjectEntry[];
+}
+
+const EDITORS: Record<string, string> = { zed: 'Zed', code: 'VS Code' };
+
 type Item =
   | { kind: 'app'; key: string; title: string; keywords?: string; app: AppEntry }
+  | { kind: 'project'; key: string; title: string; keywords: string; project: ProjectEntry }
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
   | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
 
@@ -81,6 +101,7 @@ export function Launcher() {
   const [selected, setSelected] = useState(0);
   const [apps, setApps] = useState<AppEntry[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
+  const [projects, setProjects] = useState<ProjectEntry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // The window that had the focus before Alt+Space: it gets it back on Esc.
@@ -99,10 +120,20 @@ export function Launcher() {
     }
   }, []);
 
+  const loadProjects = useCallback(async () => {
+    try {
+      const result = await runScript<RecentResult>('launcher', ['recent']);
+      if (result.ok) setProjects(result.projects ?? []);
+    } catch {
+      // keep the last list
+    }
+  }, []);
+
   useEffect(() => {
     void placeLauncher(false);
     void loadApps();
-  }, [loadApps]);
+    void loadProjects();
+  }, [loadApps, loadProjects]);
 
   const runGlaze = useCallback(
     (command: string) => {
@@ -136,7 +167,8 @@ export function Launcher() {
     await takeFocus();
     inputRef.current?.focus();
     void loadApps(); // new apps, fresh usage
-  }, [glazewm, loadApps]);
+    void loadProjects(); // a project saved since the last time
+  }, [glazewm, loadApps, loadProjects]);
 
   // Alt+Space turns on the "launcher" binding mode: toggle, then turn the mode off again.
   const modeOn = !!glazewm?.bindingModes.some(mode => mode.name === MODE);
@@ -171,17 +203,30 @@ export function Launcher() {
         workspace,
         icon: iconFor(window.processName ?? ''),
       })),
+      ...projects.map<Item>(project => ({
+        kind: 'project',
+        key: `proj:${project.id}`,
+        title: project.name,
+        keywords: `${project.where} ${project.kind === 'flp' ? 'fl studio flp project lagu song mix' : `repo git code project ${project.editor}`}`,
+        project,
+      })),
       ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
     ];
-  }, [apps, windows, t]);
+  }, [apps, projects, windows, t]);
 
-  // Empty query: what was used most lately, then the open windows. Otherwise: best matches.
+  // Empty query: what was used most lately, the newest projects, then the open windows.
+  // Otherwise: best matches.
   const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
     if (query.trim()) return [{ title: null, rows: rank(items, query, usage, MAX_RESULTS) }];
     const recent = items
-      .filter(item => item.kind !== 'window' && (usage[item.key] ?? 0) > 0)
+      .filter(item => item.kind !== 'window' && item.kind !== 'project' && (usage[item.key] ?? 0) > 0)
       .sort((a, b) => (usage[b.key] ?? 0) - (usage[a.key] ?? 0))
       .slice(0, MAX_RECENT)
+      .map(item => ({ item, score: 0, hits: [] }));
+    // The helper sends them newest first: last save or last commit.
+    const latest = items
+      .filter(item => item.kind === 'project')
+      .slice(0, MAX_PROJECTS)
       .map(item => ({ item, score: 0, hits: [] }));
     const open = items
       .filter(item => item.kind === 'window')
@@ -189,6 +234,7 @@ export function Launcher() {
       .map(item => ({ item, score: 0, hits: [] }));
     return [
       { title: t('launcher.recent'), rows: recent },
+      { title: t('launcher.projects'), rows: latest },
       { title: t('launcher.windows'), rows: open },
     ].filter(section => section.rows.length > 0);
   }, [items, query, usage, t]);
@@ -205,6 +251,10 @@ export function Launcher() {
       case 'app':
         close(false);
         void runScript('launcher', ['run', item.app.id]).catch(() => {});
+        break;
+      case 'project':
+        close(false);
+        void runScript('launcher', ['open', item.project.id]).catch(() => {});
         break;
       case 'window':
         close(false);
@@ -326,6 +376,14 @@ function Row({
   if (item.kind === 'app') {
     icon = item.app.icon ? <img src={item.app.icon} alt="" /> : <FallbackIcon process={item.title} />;
     subtitle = t('launcher.kindApp');
+    action = t('launcher.open');
+  } else if (item.kind === 'project') {
+    const Icon = item.project.kind === 'flp' ? AudioLines : FolderGit2;
+    icon = <Icon size={18} />;
+    subtitle =
+      item.project.kind === 'flp'
+        ? t('launcher.kindFlp', { where: item.project.where })
+        : t('launcher.kindRepo', { where: item.project.where, editor: EDITORS[item.project.editor] ?? item.project.editor });
     action = t('launcher.open');
   } else if (item.kind === 'window') {
     icon = item.icon ? <img src={item.icon} alt="" /> : <FallbackIcon process={item.window.processName ?? ''} />;

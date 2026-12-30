@@ -47,6 +47,12 @@ pub fn run(args: &[&str]) {
     match args {
         ["apps"] => apps(),
         ["run", id] => launch(id),
+        ["recent"] => crate::recent::print(),
+        ["open", id] => {
+            if crate::recent::open(id) {
+                record(&format!("proj:{id}"));
+            }
+        }
         ["used", key] => {
             record(key);
             println!("{}", serde_json::json!({ "ok": true }));

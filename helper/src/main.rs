@@ -13,6 +13,7 @@ mod notifications;
 mod output;
 mod launcher;
 mod quiet;
+mod recent;
 mod retile;
 mod settings;
 mod sound;

@@ -77,7 +77,7 @@
         "shellCommands": [
           {
             "program": "windland",
-            "argsRegex": "^(launcher (apps|focus|run [0-9a-f]{16}|used [a-z]+:[A-Za-z0-9._-]{1,80})|quiet toggle|zoom|retile|layout (save|restore))$"
+            "argsRegex": "^(launcher (apps|recent|focus|(run|open) [0-9a-f]{16}|used [a-z]+:[A-Za-z0-9._-]{1,80})|quiet toggle|zoom|retile|layout (save|restore))$"
           }
         ]
       },

@@ -1,14 +1,14 @@
 # Windland
 
 Hyprland-ish setup for Windows: tiling, keyboard-driven, with a floating top bar, dropdown panels and
-bottom-right toasts. Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (search, debloat,
+bottom-right toasts. Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (debloat,
 system settings and its floating bottom bar).
 
 | Part | Tool |
 |---|---|
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
-| Launcher | WinRust search (`alt+space`, not managed here) |
+| Launcher | Zebar widget `launcher` (`alt+space`): apps, recent projects, windows, Windland commands |
 | Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar and the shortcuts need from Windows: notifications, calendar, media, sounds, `alt+f` zoom, `alt+shift+v` retile, shortcut cheatsheet, idle time |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
@@ -126,7 +126,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+e` | Quit GlazeWM |
 | `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
 | `alt+shift+q` | Quiet mode on/off by hand: toasts wait until it is off (a moon shows in the bar) |
-| `alt+space` | Launcher: apps, open windows and Windland commands (again or `esc` closes it) |
+| `alt+space` | Launcher: apps, recent projects, open windows and Windland commands (again or `esc` closes it) |
 
 In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
 
@@ -163,6 +163,7 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] `windland layout save` / `restore`: put every app back on its workspace
 - [x] UI language setting: English / Indonesian (system panel), shared by the bar and the toasts
 - [x] Launcher (`alt+space`): Start menu apps with their icons, open windows, Windland commands; typos and initials match, often used comes first
+- [x] Recent projects in the launcher: FL Studio projects from its recent list, git repos under the project folders (`launcher.projectRoots` in settings.json), opened in Zed or VS Code by the repo's `.zed` / `.vscode` folder
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

@@ -116,6 +116,11 @@
   color: var(--on-primary-container);
 }
 
+.launcher-icon-project {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
 .launcher-text {
   display: flex;
   flex-direction: column;
