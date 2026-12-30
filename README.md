@@ -8,8 +8,8 @@ system settings and its floating bottom bar).
 |---|---|
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
-| Launcher | Zebar widget `launcher` (`alt+space`): apps, recent projects, windows, Windland commands |
-| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar and the shortcuts need from Windows: notifications, calendar, media, sounds, `alt+f` zoom, `alt+shift+v` retile, shortcut cheatsheet, idle time |
+| Launcher | Zebar widget `launcher` (`alt+space`): apps, recent projects, windows, Windland commands, and small tools you type (see [Launcher](#launcher)) |
+| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker (see [`helper/README.md`](helper/README.md)) |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
 ## Screenshots
@@ -130,6 +130,31 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+space` | Launcher: apps, recent projects, open windows and Windland commands (again or `esc` closes it) |
 
 In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
+
+## Launcher
+
+`alt+space` opens it. Type to find an app, a recent project (FL Studio projects and git repos), an
+open window or a Windland command; typos and initials match, and what you open often comes first.
+These words open a list of their own instead:
+
+| Type | What you get | Enter |
+|---|---|---|
+| `g ...`, `yt ...`, `gh ...`, `npm ...` | Search Google, YouTube, GitHub or npm | Opens the search in your browser |
+| `note ...` | Quick notes (plain text in `%LOCALAPPDATA%\windland\notes.json`) | Saves it; on a saved note, copies it. `shift+del` deletes |
+| `timer 10m check render`, `timer 1h30m` | A timer with a toast and a sound when time is up | Starts it. `shift+del` cancels one |
+| `clip`, then pick "Clipboard history" | What you copied lately, encrypted; passwords and keys show hidden and go after 30 minutes | Copies it back |
+| `dl` | Recent downloads | Opens the file; `shift+enter` shows it in its folder |
+| `kill discord` | Running apps | Force-closes the app (press Enter twice) |
+| `port 3000` or `:3000` | Which process listens on a port | Stops it |
+| `dev` | Dev servers that are running (anything listening on a port that was started from a project folder) | Opens `localhost:<port>` in your browser |
+| `git` | Repos with changes, new files, commits not pushed, or a branch not on the remote (no fetch, nothing changes) | Opens WezTerm there; `shift+enter` the editor |
+| `ci` | Latest GitHub Actions run of each recent repo | Opens it on GitHub |
+| `update` | What winget can update | Updates it (or all) in a terminal you can see |
+| `output` | Sound output devices | Makes it the Windows default |
+
+Links from Windland (search, CI, meeting Join buttons, notifications) open in your default
+browser. If Windows still points `https` at a browser that was removed (a debloat can leave Edge's
+entry behind), `windland browser` uses the first installed of Brave, Chrome, Firefox and Edge.
 
 ## Known caveats
 

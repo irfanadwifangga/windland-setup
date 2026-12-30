@@ -1,12 +1,13 @@
 # windland Zebar pack
 
-Top bar + slide-in sidebar for GlazeWM. Material 3 dark theme with osu!-style motion
-(springy hover/tap, click rings, bouncing workspace pill, drifting triangles).
+Top bar, dropdown panels, toasts and launcher for GlazeWM. Every Windows call goes through the
+`windland` helper (`helper/`); the commands each widget may run are listed in `zpack.json`.
 
 | Widget | What |
 |---|---|
-| `bar` | Workspaces, media chip, CPU/RAM/battery, clock, sidebar button |
-| `sidebar` | Volume, now playing, system meters. Closes on Esc, X, or clicking elsewhere |
+| `bar` | Workspaces, active window, media chip with visualizer, CPU/RAM/network/battery, clock with the pinned event. Opens the panels: dashboard (overview with Today card, calendar, focus), media, system |
+| `toast` | Bottom-right toasts: notifications, track changes, calendar reminders, timers, eye breaks, colors picked |
+| `launcher` | `alt+space`: apps, recent projects, windows, commands, and the lists you type (`note`, `timer`, `git`, `dev`, ...) |
 
 ## Develop
 
