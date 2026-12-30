@@ -139,6 +139,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Floating bar (8px from the screen edges)
 - [x] Center "island": clock + next event; briefly shows "timer done"
 - [x] Bottom-right toasts: new notifications (live), track changes, calendar events 5 minutes ahead
+- [x] Quiet mode: while a fullscreen app has focus or a Pomodoro focus period runs, toasts wait (calendar reminders still show) and one summary toast follows
 - [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast

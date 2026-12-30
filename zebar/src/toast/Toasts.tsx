@@ -10,6 +10,7 @@ import { Marquee } from '../shared/Marquee';
 import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
 import type { WinNotification } from '../shared/notifications';
 import { snappy } from '../shared/motion';
+import { useQuietMode } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
 
@@ -17,7 +18,9 @@ type Toast =
   | { id: string; kind: 'notification'; notification: WinNotification }
   | { id: string; kind: 'media'; session: MediaSession }
   | { id: string; kind: 'break' }
-  | { id: string; kind: 'meeting'; event: CalendarEvent };
+  | { id: string; kind: 'meeting'; event: CalendarEvent }
+  /** Quiet mode ended: what came in meanwhile. */
+  | { id: string; kind: 'held'; notifications: WinNotification[] };
 
 interface WatchResult {
   ok: boolean;
@@ -34,7 +37,7 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000 } as const;
+const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000 } as const;
 /** How often to look whether a calendar event starts within the next 5 minutes. */
 const MEETING_CHECK_MS = 30 * 1000;
 /** Older than this = Windows catching up after a restart, not a new message. */
@@ -46,7 +49,9 @@ const providers = zebar.createProviderGroup({ media: { type: 'media' } });
 /**
  * Bottom-right toasts, in place of Windows' own banners: new notifications (read live from
  * the notification database by `windland notifications watch`), track changes, eye breaks and
- * calendar events about to start.
+ * calendar events about to start. In quiet mode (fullscreen app or Pomodoro focus, see
+ * shared/quiet.ts) only calendar reminders show; the notifications that came in meanwhile
+ * show as one summary toast when it ends.
  */
 export function Toasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -63,9 +68,29 @@ export function Toasts() {
   }, []);
   const dismiss = useCallback((id: string) => setToasts(current => current.filter(t => t.id !== id)), []);
 
-  useNotificationToasts(push);
-  useTrackToasts(push, toasts, dismiss);
-  const snoozeBreaks = useEyeBreak(push);
+  // Quiet mode: hold everything but calendar reminders; notifications are kept for the summary.
+  const quiet = useQuietMode();
+  const quietNow = useRef(quiet);
+  quietNow.current = quiet;
+  const held = useRef<WinNotification[]>([]);
+  const pushOrHold = useCallback(
+    (toast: Toast) => {
+      if (!quietNow.current || toast.kind === 'meeting') return push(toast);
+      if (toast.kind === 'notification') held.current.push(toast.notification);
+    },
+    [push],
+  );
+  useEffect(() => {
+    if (quiet || held.current.length === 0) return;
+    const notifications = held.current;
+    held.current = [];
+    push({ id: `held-${Date.now()}`, kind: 'held', notifications });
+    playNotificationSound();
+  }, [quiet, push]);
+
+  useNotificationToasts(pushOrHold, quietNow);
+  useTrackToasts(pushOrHold, toasts, dismiss);
+  const snoozeBreaks = useEyeBreak(pushOrHold);
   useMeetingReminders(push);
 
   // Keep the window exactly as tall as the stack.
@@ -131,6 +156,8 @@ function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused:
             <NotificationContent notification={toast.notification} />
           ) : toast.kind === 'meeting' ? (
             <MeetingContent event={toast.event} />
+          ) : toast.kind === 'held' ? (
+            <HeldContent notifications={toast.notifications} />
           ) : (
             <TrackContent session={toast.session} />
           )}
@@ -153,6 +180,24 @@ function NotificationContent({ notification }: { notification: WinNotification }
         <span className="toast-app">{notification.app}</span>
         {notification.title && <Marquee className="toast-title">{notification.title}</Marquee>}
         {notification.body && <span className="toast-message">{notification.body}</span>}
+      </span>
+    </>
+  );
+}
+
+function HeldContent({ notifications }: { notifications: WinNotification[] }) {
+  const { t } = useLang();
+  const apps = [...new Set(notifications.map(n => n.app).filter(Boolean))];
+  const newest = notifications[notifications.length - 1];
+  return (
+    <>
+      <span className="toast-icon">
+        <Bell size={16} />
+      </span>
+      <span className="toast-text">
+        <span className="toast-app">{t('toast.heldTitle')}</span>
+        <Marquee className="toast-title">{t('toast.heldCount', { count: notifications.length, apps: apps.join(', ') })}</Marquee>
+        {newest?.title && <span className="toast-message">{t('toast.heldNewest', { title: newest.title })}</span>}
       </span>
     </>
   );
@@ -281,7 +326,7 @@ function useMeetingReminders(push: (toast: Toast) => void) {
   }, [events, push]);
 }
 
-/** New Windows notifications, live from `windland notifications watch`. */function useNotificationToasts(push: (toast: Toast) => void) {
+/** New Windows notifications, live from `windland notifications watch`. */function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: unknown }) {
   useEffect(() => {
     let seen: Set<string> | null = null;
     let stop: (() => void) | undefined;
@@ -298,7 +343,8 @@ function useMeetingReminders(push: (toast: Toast) => void) {
         .reverse(); // oldest first, so the newest ends up at the bottom
       for (const notification of fresh) push({ id: `n-${notification.id}`, kind: 'notification', notification });
       // One sound per batch, like Windows does for its own banners.
-      if (fresh.length > 0) playNotificationSound();
+      // (no sound in quiet mode: the summary afterwards plays it once)
+      if (fresh.length > 0 && !quiet.current) playNotificationSound();
     })
       .then(stopWatching => {
         if (cancelled) stopWatching();
@@ -310,7 +356,7 @@ function useMeetingReminders(push: (toast: Toast) => void) {
       cancelled = true;
       stop?.();
     };
-  }, [push]);
+  }, [push, quiet]);
 }
 
 /** A toast when the playing track changes (not on start-up, not for pause/resume). */

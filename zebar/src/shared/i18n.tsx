@@ -196,6 +196,9 @@ const en = {
   'toast.ok': 'OK',
   'toast.snooze': 'Pause 1 hour',
   'toast.meeting': 'Starting soon',
+  'toast.heldTitle': 'While you were busy',
+  'toast.heldCount': '{count} notification(s): {apps}',
+  'toast.heldNewest': 'Newest: {title}',
 };
 
 export type Key = keyof typeof en;
@@ -369,6 +372,9 @@ const id: Record<Key, string> = {
   'toast.ok': 'Oke',
   'toast.snooze': 'Jeda 1 jam',
   'toast.meeting': 'Sebentar lagi mulai',
+  'toast.heldTitle': 'Selama lu sibuk',
+  'toast.heldCount': '{count} notifikasi: {apps}',
+  'toast.heldNewest': 'Terbaru: {title}',
 };
 
 const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, id };

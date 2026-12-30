@@ -23,6 +23,7 @@ import { ProgressRing } from '../shared/ProgressRing';
 import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
+import { quietReason, useQuietBroadcast } from '../shared/quiet';
 import { useLang } from '../shared/i18n';
 
 const providers = zebar.createProviderGroup({
@@ -59,6 +60,8 @@ export function Bar() {
   const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
   const timers = useTimers();
   const busyTimer = activeTool(timers);
+  // Quiet mode for the toast widget: fullscreen app focused, or a Pomodoro focus period running.
+  useQuietBroadcast(quietReason(output.glazewm, timers));
   // Recomputed whenever the clock output changes (each minute).
   // An event picked in the dashboard wins; when it has ended, the automatic one is back.
   const pinnedEvent = usePinnedEvent();
