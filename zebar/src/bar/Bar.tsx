@@ -24,7 +24,7 @@ import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
-import { Spectrum, useSpectrum } from '../shared/spectrum';
+import { hasSound, Spectrum, useSpectrum } from '../shared/spectrum';
 import { useLang } from '../shared/i18n';
 
 const providers = zebar.createProviderGroup({
@@ -349,7 +349,7 @@ function MediaChip({
             title={t('bar.nowPlaying')}
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
-            {session.isPlaying && (bands ? <Spectrum bands={bands} count={4} className="chip-spectrum" /> : <Equalizer />)}
+            {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={4} className="chip-spectrum" />}
             <Marquee className="media-text">
               {session.title ?? t('bar.unknownTrack')}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
@@ -361,21 +361,6 @@ function MediaChip({
   );
 }
 
-/** Three bars bouncing at a steady tempo while media plays (until the real visualizer has sound). */
-function Equalizer() {
-  return (
-    <span className="equalizer" aria-hidden>
-      {[0, 1, 2].map(i => (
-        <motion.span
-          key={i}
-          className="equalizer-bar"
-          animate={{ scaleY: [0.35, 1, 0.5, 0.85, 0.35] }}
-          transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15, ease: 'easeInOut' }}
-        />
-      ))}
-    </span>
-  );
-}
 
 /** Download/upload speed per second, compact ("1.2M", "340K"). */
 function NetSpeed({ traffic }: { traffic: NonNullable<NonNullable<Output['network']>['traffic']> }) {

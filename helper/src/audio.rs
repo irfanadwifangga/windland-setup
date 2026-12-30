@@ -11,12 +11,24 @@
 //!   { "ok": true, "bands": [0.42, 0.9, ...] }       (BANDS numbers, two decimals)
 //!
 //! When the PC is silent, one line of zeros is printed and then nothing until sound comes back.
+//!
+//! Only one runs at a time: a new one writes its process id to audio-watch.json and the older
+//! ones stop when they see it (Zebar's kill of a spawned process does not always end it, and
+//! the bar starts a new one whenever the shown app changes).
 //! The FFT is written here (radix-2, ~30 lines) rather than taken from a crate: small enough
 //! to read, and a good exercise.
 
 use std::time::{Duration, Instant};
 
-use crate::lifetime;
+use crate::{lifetime, store};
+
+const OWNER_FILE: &str = "audio-watch.json";
+
+/// Is this process still the newest `audio watch`?
+fn still_newest() -> bool {
+    let owner: u32 = store::read(OWNER_FILE);
+    owner == std::process::id() || owner == 0
+}
 
 pub const BANDS: usize = 24;
 const FFT_SIZE: usize = 2048;
@@ -150,10 +162,14 @@ fn line(bands: &[f32]) -> String {
 // The loop
 
 fn watch(app: Option<String>) {
+    let _ = store::write(OWNER_FILE, &std::process::id());
     let mut last = String::new();
     lifetime::print_if_changed(&mut last, line(&[0.0; BANDS]));
     lifetime::exit_with_parent();
     loop {
+        if !still_newest() {
+            return;
+        }
         // Ends on an error (the speakers changed) or after a long silence (the app may play from
         // another process now): look up the app's process and open again.
         if let Err(error) = capture(app.as_deref(), &mut last) {
@@ -186,8 +202,14 @@ fn capture(app: Option<&str>, last: &mut String) -> windows::core::Result<()> {
     let mut shown = vec![0.0f32; BANDS];
     let mut leveler = Leveler::default();
     let mut quiet_since: Option<Instant> = None;
+    let mut frame = 0u32;
     loop {
         let started = Instant::now();
+        // About once a second: a newer `audio watch` took over, stop.
+        frame = frame.wrapping_add(1);
+        if frame % 30 == 0 && !still_newest() {
+            std::process::exit(0);
+        }
         let got = loopback.read(&mut ring)?;
         if got {
             quiet_since = None;

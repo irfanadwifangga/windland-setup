@@ -11,7 +11,7 @@ import { appLabel, useAppVolume } from './appVolume';
 import { Card } from './Card';
 import { Marquee } from './Marquee';
 import { Mixer } from './mixer';
-import { Spectrum } from './spectrum';
+import { hasSound, Spectrum } from './spectrum';
 import { useLang } from './i18n';
 
 /*
@@ -197,7 +197,7 @@ export function MediaCard({
         <div className="media-meta">
           <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
           <Marquee className="card-sub">{session.artist ?? '\u00a0'}</Marquee>
-          {session.isPlaying && bands && <Spectrum bands={bands} count={24} className="media-spectrum" />}
+          {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={24} className="media-spectrum" />}
         </div>
       </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}

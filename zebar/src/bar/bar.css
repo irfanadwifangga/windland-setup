@@ -183,22 +183,6 @@
   color: var(--on-surface-variant);
 }
 
-.equalizer {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  width: 14px;
-  height: 12px;
-}
-
-.equalizer-bar {
-  flex: 1;
-  height: 100%;
-  border-radius: 1px;
-  background: var(--primary);
-  transform-origin: bottom;
-}
-
 /* Active window */
 .active-window {
   display: flex;

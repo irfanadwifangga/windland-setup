@@ -16,7 +16,10 @@ export function useSpectrum(app: string | null): number[] | null {
     let stop: (() => void) | undefined;
     let cancelled = false;
     watchScript<{ ok: boolean; bands?: number[] }>('audio', result => {
-      if (result.ok && result.bands) setBands(result.bands);
+      if (!result.ok || !result.bands) return;
+      const fresh = result.bands;
+      // Keep the silent state (null) stable, so the card does not flicker empty bars.
+      setBands(current => (fresh.some(value => value > 0) ? fresh : current && current.some(value => value > 0) ? fresh : null));
     }, [app])
       .then(kill => (cancelled ? kill() : (stop = kill)))
       .catch(() => {});
@@ -33,6 +36,11 @@ export function groupBands(bands: number[], count: number): number[] {
   if (bands.length <= count) return bands;
   const size = bands.length / count;
   return Array.from({ length: count }, (_, i) => Math.max(...bands.slice(Math.floor(i * size), Math.floor((i + 1) * size))));
+}
+
+/** True when there is something to draw (the app is heard). ASIO output, for one, is not. */
+export function hasSound(bands: number[] | null): bands is number[] {
+  return !!bands && bands.some(value => value > 0);
 }
 
 /** A row of bars, one per band, growing from the bottom. */
