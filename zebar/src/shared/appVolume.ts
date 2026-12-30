@@ -18,8 +18,8 @@ export interface AppVolume {
 
 /** Re-read now and then, in case the volume was changed in the app or in Windows' mixer. */
 const REFRESH_MS = 4000;
-/** Drag updates closer together than this are merged into one. */
-const SEND_EVERY_MS = 80;
+/** Pause between two drag updates: values that come in meanwhile are merged into one. */
+const SEND_EVERY_MS = 40;
 
 const args = (...rest: string[]) => ['app', 'current', ...rest];
 
@@ -31,8 +31,9 @@ const args = (...rest: string[]) => ['app', 'current', ...rest];
  */
 export function useAppVolume(key: string | null) {
   const [state, setState] = useState<AppVolume | null>(null);
+  // Newest dragged value not sent yet, and whether a request is on its way.
   const pending = useRef<number | null>(null);
-  const timer = useRef<number | null>(null);
+  const sending = useRef(false);
 
   const apply = (result: AppVolumeResult) => {
     if (result.ok && result.app && typeof result.volume === 'number') {
@@ -43,7 +44,7 @@ export function useAppVolume(key: string | null) {
   };
 
   const refresh = useCallback(async () => {
-    if (pending.current !== null) return; // a drag is in progress: its value wins
+    if (pending.current !== null || sending.current) return; // a drag is in progress: its value wins
     try {
       apply(await runScript<AppVolumeResult>('volume', args()));
     } catch {
@@ -58,24 +59,31 @@ export function useAppVolume(key: string | null) {
     return () => window.clearInterval(id);
   }, [key, refresh]);
 
+  /**
+   * While dragging: one request at a time, always with the newest value, so answers cannot
+   * arrive out of order and pull the slider back. Only the answer to the last value is shown.
+   * (`set` above 0 also unmutes, in the helper.)
+   */
   const send = useCallback((volume: number) => {
     pending.current = volume;
-    setState(current => (current ? { ...current, volume, muted: current.muted && volume > 0 ? false : current.muted } : current));
-    if (timer.current !== null) return;
-    timer.current = window.setTimeout(async () => {
-      timer.current = null;
-      const value = pending.current;
-      if (value === null) return;
+    setState(current => (current ? { ...current, volume, muted: volume > 0 ? false : current.muted } : current));
+    if (sending.current) return;
+    sending.current = true;
+    void (async () => {
       try {
-        // Moving up from 0 unmutes, like Windows' own slider.
-        await runScript('volume', args('mute', value === 0 ? 'on' : 'off'));
-        apply(await runScript<AppVolumeResult>('volume', args('set', String(value))));
+        while (pending.current !== null) {
+          const value = pending.current;
+          pending.current = null;
+          const result = await runScript<AppVolumeResult>('volume', args('set', String(value)));
+          if (pending.current === null) apply(result);
+          await new Promise(resolve => window.setTimeout(resolve, SEND_EVERY_MS));
+        }
       } catch {
-        // keep the last known state
+        pending.current = null; // keep the last known state; the next refresh corrects it
       } finally {
-        if (pending.current === value) pending.current = null;
+        sending.current = false;
       }
-    }, SEND_EVERY_MS);
+    })();
   }, []);
 
   const toggleMute = useCallback(async () => {
@@ -92,6 +100,7 @@ export function useAppVolume(key: string | null) {
 
 /** "AIMP.exe" -> "AIMP", "C:\...\Spotify.exe" -> "Spotify", "SpotifyAB...!Spotify" -> "Spotify". */
 export function appLabel(app: string) {
-  const name = app.split(/[\\/!]/).pop() ?? app;
-  return name.replace(/\.exe$/i, '');
+  const name = (app.split(/[\\/!]/).pop() ?? app).replace(/\.exe$/i, '');
+  // Lower-case exe names ("brave", "steam") read better capitalised.
+  return name === name.toLowerCase() ? name.charAt(0).toUpperCase() + name.slice(1) : name;
 }

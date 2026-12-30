@@ -4,7 +4,8 @@
 //! matched to the app's audio sessions by process name. An app can have several sessions
 //! (browsers do): all of them are changed, the loudest one is reported.
 //!
-//! `current` as `<app>` means the app the media card shows.
+//! `current` as `<app>` means the app the media card shows. `set` above 0 also unmutes, like
+//! Windows' own slider, so a drag needs one call per step.
 //!
 //!   { ok, app, volume, muted }   or   { ok: false, error: "no-audio" } when the app plays nothing
 //!
@@ -61,7 +62,13 @@ pub fn run(args: &[&str]) {
         ["list"] => list(),
         ["app", app] => report(app),
         ["app", app, "set", level] => match level.parse::<u8>() {
-            Ok(level) if level <= 100 => change(app, |v| unsafe { v.SetMasterVolume(f32::from(level) / 100.0, std::ptr::null()) }),
+            Ok(level) if level <= 100 => change(app, |v| unsafe {
+                v.SetMasterVolume(f32::from(level) / 100.0, std::ptr::null())?;
+                if level > 0 {
+                    v.SetMute(false, std::ptr::null())?;
+                }
+                Ok(())
+            }),
             _ => output::error_json("bad level"),
         },
         ["app", app, "mute", state @ ("on" | "off")] => {
@@ -77,7 +84,12 @@ fn aimp_volume(player: &Aimp, app: &str, rest: &[&str]) -> String {
     match rest {
         [] => {}
         ["set", level] => match level.parse::<u8>() {
-            Ok(level) if level <= 100 => player.set_volume(level),
+            Ok(level) if level <= 100 => {
+                player.set_volume(level);
+                if level > 0 {
+                    player.set_mute(false);
+                }
+            }
             _ => return output::error_json("bad level"),
         },
         ["mute", state @ ("on" | "off")] => player.set_mute(*state == "on"),

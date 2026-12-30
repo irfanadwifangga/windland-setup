@@ -118,8 +118,8 @@ const en = {
   'media.play': 'Play',
   'media.pause': 'Pause',
   'media.nothing': 'Nothing is playing.',
-  'media.mixer': 'Apps',
-  'media.switchApp': 'Show {app} instead',
+  'media.mixer': 'Other apps',
+  'media.switchApp': 'Switch to {app}',
 
   // Focus page
   'focus.title': 'Focus',
@@ -306,7 +306,7 @@ const id: Record<Key, string> = {
   'media.play': 'Putar',
   'media.pause': 'Jeda',
   'media.nothing': 'Tidak ada yang diputar.',
-  'media.mixer': 'Volume per app',
+  'media.mixer': 'App lain',
   'media.switchApp': 'Ganti ke {app}',
 
   'focus.title': 'Fokus',

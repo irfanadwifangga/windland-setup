@@ -11,7 +11,6 @@ import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp } from '../s
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
 import { MediaCard, VolumeCard } from '../shared/player';
-import { MixerCard } from '../shared/mixer';
 import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer } from './PanelLayer';
 import { setWindowHeight } from './panelWindow';
@@ -192,12 +191,8 @@ export function Bar() {
             memoryHistory={memoryHistory}
           />
         )}
-        {isOpen('media') && (
-          <>
-            {shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />}
-            <MixerCard />
-          </>
-        )}
+        {isOpen('media') &&
+          (shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}

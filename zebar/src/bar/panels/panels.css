@@ -1331,22 +1331,81 @@ button.event-pinned:hover {
   cursor: pointer;
 }
 
-/* Mixer: one row per app with sound */
+/* Mixer: the other apps with sound, folded under the card's own volume */
 .mixer {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.mixer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+}
+
+.mixer-toggle:hover {
+  color: var(--on-surface);
+}
+
+.mixer-title {
+  font-size: 12px;
+}
+
+.mixer-peek {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.mixer-peek-muted {
+  opacity: 0.4;
+}
+
+.mixer-chevron {
+  margin-left: auto;
+  transition: transform 0.18s;
+}
+
+.mixer-peek + .mixer-chevron {
+  margin-left: 0;
+}
+
+.mixer-chevron-open {
+  transform: rotate(180deg);
+}
+
+.mixer-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  overflow: hidden;
 }
 
 .mixer-row {
   display: grid;
-  grid-template-columns: 16px 76px 28px 1fr 28px;
+  grid-template-columns: 26px 64px 1fr 24px;
   align-items: center;
   gap: 8px;
+  padding: 2px 0;
 }
 
-.mixer-app-icon {
+.mixer-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
   color: var(--on-surface-variant);
+}
+
+.mixer-icon:hover {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
 }
 
 .mixer-name {
@@ -1356,19 +1415,14 @@ button.event-pinned:hover {
   text-overflow: ellipsis;
 }
 
-.mixer-mute {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+.mixer-value {
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
 }
 
-.mixer-mute:hover {
-  background: var(--surface-container-highest);
-}
-
-.mixer-mute-off {
-  color: var(--error);
+.mixer-row-muted .mixer-name,
+.mixer-row-muted .mixer-icon {
+  opacity: 0.45;
 }

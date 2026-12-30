@@ -10,6 +10,7 @@ import { useMediaWatch } from './mediaWatch';
 import { appLabel, useAppVolume } from './appVolume';
 import { Card } from './Card';
 import { Marquee } from './Marquee';
+import { Mixer } from './mixer';
 import { useLang } from './i18n';
 
 /*
@@ -128,6 +129,7 @@ export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined })
   return (
     <Card title={t('media.volume')}>
       <VolumeControl audio={audio} />
+      <Mixer />
     </Card>
   );
 }
@@ -158,7 +160,7 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
             onClick={() => followApp(next.sessionId)}
             title={t('media.switchApp', { app: appLabel(next.sessionId) })}
           >
-            <ArrowLeftRight size={12} /> {appLabel(session.sessionId)}
+            <ArrowLeftRight size={12} /> {appLabel(next.sessionId)}
           </Pressable>
         )
       }
@@ -200,6 +202,7 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
         </Pressable>
       </div>
       <div className="media-volume">{appVolume.state ? <AppVolumeControl app={appVolume} /> : <VolumeControl audio={audio} />}</div>
+      <Mixer exclude={appVolume.state?.app ?? null} />
     </Card>
   );
 }

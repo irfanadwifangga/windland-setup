@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { Volume1, Volume2, VolumeX } from 'lucide-react';
-import { Card } from './Card';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronDown } from 'lucide-react';
 import { Pressable } from './Pressable';
 import { runScript } from './scripts';
 import { appIcon } from './apps';
@@ -21,17 +21,23 @@ interface ListResult {
 
 /** Re-read while the panel is open: apps start and stop playing sound. */
 const REFRESH_MS = 3000;
-/** Drag updates closer together than this are merged into one. */
-const SEND_EVERY_MS = 80;
+/** Pause between two drag updates: values that come in meanwhile are merged into one. */
+const SEND_EVERY_MS = 40;
+/** Open or folded, remembered between panel openings. */
+const OPEN_KEY = 'windland:mixer:open';
+
+/** "AIMP.exe", "AIMP" and "C:\...\aimp.exe" all become "aimp" (same rule as the helper's app_key). */
+const appKey = (app: string) => (app.split(/[\\/!]/).pop() ?? app).toLowerCase().replace(/\.exe$/, '');
 
 /**
- * Every app that has sound right now (`windland volume list`), each with its own slider, like
- * Windows' volume mixer. AIMP is in the list with its own volume (Windows' mixer cannot see it).
- * Hidden when no app has sound.
+ * The other apps with sound (`windland volume list`), as a folded section at the bottom of the
+ * media card: one line with their icons, which opens into a slider per app. `exclude` is the app
+ * the card already has a slider for. Hidden when no other app has sound.
  */
-export function MixerCard() {
+export function Mixer({ exclude = null }: { exclude?: string | null }) {
   const { t } = useLang();
   const [apps, setApps] = useState<MixerApp[] | null>(null);
+  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === '1');
   // The app whose slider is being dragged: its row keeps the dragged value over a refresh.
   const dragging = useRef<string | null>(null);
 
@@ -55,15 +61,47 @@ export function MixerCard() {
     setApps(current => current?.map(row => (row.app === app ? { ...row, ...update } : row)) ?? null);
   }, []);
 
-  if (!apps || apps.length === 0) return null;
+  function toggle() {
+    setOpen(value => {
+      localStorage.setItem(OPEN_KEY, value ? '0' : '1');
+      return !value;
+    });
+  }
+
+  const shown = (apps ?? []).filter(row => !exclude || appKey(row.app) !== appKey(exclude));
+  if (shown.length === 0) return null;
+
   return (
-    <Card title={t('media.mixer')} className="mixer-card">
-      <div className="mixer">
-        {apps.map(row => (
-          <MixerRow key={row.app} row={row} onChange={change} dragging={dragging} />
-        ))}
-      </div>
-    </Card>
+    <div className="mixer">
+      <Pressable className="mixer-toggle" onClick={toggle} aria-expanded={open}>
+        <span className="mixer-title">{t('media.mixer')}</span>
+        {!open && (
+          <span className="mixer-peek" aria-hidden>
+            {shown.slice(0, 5).map(row => {
+              const Icon = appIcon(row.app);
+              return <Icon key={row.app} size={13} className={row.muted ? 'mixer-peek-muted' : ''} />;
+            })}
+          </span>
+        )}
+        <ChevronDown size={14} className={`mixer-chevron ${open ? 'mixer-chevron-open' : ''}`} aria-hidden />
+      </Pressable>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="rows"
+            className="mixer-rows"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            {shown.map(row => (
+              <MixerRow key={row.app} row={row} onChange={change} dragging={dragging} />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -78,31 +116,34 @@ function MixerRow({
 }) {
   const { t } = useLang();
   const pending = useRef<number | null>(null);
-  const timer = useRef<number | null>(null);
+  const sending = useRef(false);
   const label = appLabel(row.app);
   const AppIcon = appIcon(row.app);
-  const VolumeIcon = row.muted || row.volume === 0 ? VolumeX : row.volume < 50 ? Volume1 : Volume2;
+  const shownVolume = row.muted ? 0 : row.volume;
 
   function setVolume(volume: number) {
     dragging.current = row.app;
     // Moving up from 0 unmutes, like Windows' own slider.
     onChange(row.app, volume > 0 ? { volume, muted: false } : { volume });
     pending.current = volume;
-    if (timer.current !== null) return;
-    timer.current = window.setTimeout(async () => {
-      timer.current = null;
-      const value = pending.current;
-      pending.current = null;
-      if (value === null) return;
+    // One request at a time with the newest value (see useAppVolume); `set` also unmutes.
+    if (sending.current) return;
+    sending.current = true;
+    void (async () => {
       try {
-        await runScript('volume', ['app', row.app, 'mute', value === 0 ? 'on' : 'off']);
-        await runScript('volume', ['app', row.app, 'set', String(value)]);
+        while (pending.current !== null) {
+          const value = pending.current;
+          pending.current = null;
+          await runScript('volume', ['app', row.app, 'set', String(value)]);
+          await new Promise(resolve => window.setTimeout(resolve, SEND_EVERY_MS));
+        }
       } catch {
-        // the next refresh shows what Windows has
+        pending.current = null; // the next refresh shows what Windows has
       } finally {
-        if (pending.current === null) dragging.current = null;
+        sending.current = false;
+        dragging.current = null;
       }
-    }, SEND_EVERY_MS);
+    })();
   }
 
   async function toggleMute() {
@@ -114,29 +155,30 @@ function MixerRow({
     }
   }
 
+  // The app's icon is its mute button, like the speaker button on the media card.
   return (
-    <div className="mixer-row" title={label}>
-      <AppIcon size={16} className="mixer-app-icon" aria-hidden />
-      <span className="mixer-name">{label}</span>
+    <div className={`mixer-row ${row.muted ? 'mixer-row-muted' : ''}`}>
       <Pressable
         scale
-        className={`mixer-mute ${row.muted ? 'mixer-mute-off' : ''}`}
+        className="mixer-icon"
         onClick={() => void toggleMute()}
-        aria-label={row.muted ? t('media.unmute') : t('media.mute')}
+        title={row.muted ? t('media.unmute') : t('media.mute')}
+        aria-label={`${label}: ${row.muted ? t('media.unmute') : t('media.mute')}`}
       >
-        <VolumeIcon size={15} />
+        <AppIcon size={14} />
       </Pressable>
+      <span className="mixer-name">{label}</span>
       <input
         className="slider slider-thin"
         type="range"
         min={0}
         max={100}
-        value={row.volume}
-        style={{ '--fill': `${row.volume}%` } as React.CSSProperties}
+        value={shownVolume}
+        style={{ '--fill': `${shownVolume}%` } as React.CSSProperties}
         onChange={event => setVolume(Number(event.target.value))}
         aria-label={t('media.appVolume', { app: label })}
       />
-      <span className="volume-value">{row.volume}</span>
+      <span className="mixer-value">{shownVolume}</span>
     </div>
   );
 }
