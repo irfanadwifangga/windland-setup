@@ -116,6 +116,23 @@
   color: var(--on-primary-container);
 }
 
+.launcher-icon-port {
+  background: var(--surface-container-high, rgb(255 255 255 / 0.08));
+}
+
+.launcher-notice {
+  margin: 4px 8px 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--on-surface);
+}
+
+.launcher-notice-error {
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+}
+
 .launcher-icon-clip {
   background: var(--surface-container-high, rgb(255 255 255 / 0.08));
   color: var(--on-surface-variant);

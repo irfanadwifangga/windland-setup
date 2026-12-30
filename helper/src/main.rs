@@ -14,6 +14,7 @@ mod log;
 mod media;
 mod notifications;
 mod output;
+mod ports;
 mod launcher;
 mod quiet;
 mod recent;

@@ -49,6 +49,8 @@ pub fn run(args: &[&str]) {
         ["run", id] => launch(id),
         ["recent"] => crate::recent::print(),
         ["clips"] => crate::clipboard::print_list(),
+        ["ports"] => crate::ports::print(),
+        ["kill", pid, port] => crate::ports::kill(pid, port),
         ["clips", "clear"] => crate::clipboard::clear(),
         ["copy", id] => crate::clipboard::copy(id),
         ["open", id] => {

@@ -166,6 +166,7 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] Recent projects in the launcher: FL Studio projects from its recent list, git repos under the project folders (`launcher.projectRoots` in settings.json), opened in Zed or VS Code by the repo's `.zed` / `.vscode` folder
 - [x] Clipboard history in the launcher ("Clipboard history" command): encrypted with Windows DPAPI, text that a password manager marks private is never kept, anything that looks like a password, key or code shows hidden and is gone after 30 minutes (other text after a week, 50 at most)
 - [x] Time per app: the "Today" card on the dashboard's overview page; counts only while the keyboard or mouse is used, stays in `%LOCALAPPDATA%\windland\apptime.json` for two weeks
+- [x] Ports in use in the launcher (type `port 3000` or `:3000`): which process listens, Enter stops it (checked again right before, Windows' own processes and Windland's are never stopped)
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

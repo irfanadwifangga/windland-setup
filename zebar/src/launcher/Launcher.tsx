@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   Maximize2,
   Moon,
+  Plug,
   RefreshCw,
   Save,
   Search,
@@ -26,6 +27,7 @@ import { runScript } from '../shared/scripts';
 import { useLang, type Key } from '../shared/i18n';
 import { snappy } from '../shared/motion';
 import { highlight, rank, type Ranked } from './search';
+import { AppIcon } from '../shared/exeIcons';
 import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
 
 /** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
@@ -80,10 +82,33 @@ interface ClipsResult {
 
 const MAX_CLIPS = 30;
 
+/** A process listening on a TCP port (`windland launcher ports`). */
+interface PortEntry {
+  port: number;
+  pid: number;
+  process: string;
+  address: string;
+}
+
+interface PortsResult {
+  ok: boolean;
+  ports?: PortEntry[];
+}
+
+interface KillResult {
+  ok: boolean;
+  process?: string;
+  error?: string;
+}
+
+/** "port", "port 30", ":3000": the launcher lists ports, filtered by the digits typed. */
+const PORT_QUERY = /^\s*(?:port|:)\s*(\d{0,5})\s*$/i;
+
 type Item =
   | { kind: 'app'; key: string; title: string; keywords?: string; app: AppEntry }
   | { kind: 'project'; key: string; title: string; keywords: string; project: ProjectEntry }
   | { kind: 'clip'; key: string; title: string; keywords: string; clip: ClipEntry }
+  | { kind: 'port'; key: string; title: string; keywords: string; entry: PortEntry }
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
   | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
 
@@ -104,6 +129,8 @@ const COMMANDS: Command[] = [
   { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
   { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
   { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
+  // Lists ports in use inside the launcher (handled in pick).
+  { id: 'ports', label: 'launcher.cmd.ports', words: 'port ports kill matiin listen server dev localhost', icon: Plug, run: () => {} },
   // Opens the clipboard list inside the launcher (handled in pick), so it has no run of its own.
   { id: 'clipboard', label: 'launcher.cmd.clipboard', words: 'clipboard clip paste tempel copy riwayat history', icon: ClipboardList, run: () => {} },
   { id: 'clipboard-clear', label: 'launcher.cmd.clipboardClear', words: 'clipboard clear hapus bersihkan riwayat', icon: ClipboardX, run: () => windland('launcher', 'clips', 'clear') },
@@ -128,6 +155,11 @@ export function Launcher() {
   const [clips, setClips] = useState<ClipEntry[]>([]);
   // 'clips': the list shows the clipboard history only.
   const [mode, setMode] = useState<'all' | 'clips'>('all');
+  const [ports, setPorts] = useState<PortEntry[]>([]);
+  // One line about the last kill (done, or why not).
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const portQuery = query.match(PORT_QUERY);
+  const portMode = mode === 'all' && portQuery !== null;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // The window that had the focus before Alt+Space: it gets it back on Esc.
@@ -154,6 +186,22 @@ export function Launcher() {
       // keep the last list
     }
   }, []);
+
+  const loadPorts = useCallback(async () => {
+    try {
+      const result = await runScript<PortsResult>('launcher', ['ports']);
+      if (result.ok) setPorts(result.ports ?? []);
+    } catch {
+      // keep the last list
+    }
+  }, []);
+
+  // Fresh list each time the launcher switches to ports.
+  useEffect(() => {
+    if (portMode) void loadPorts();
+  }, [portMode, loadPorts]);
+
+  useEffect(() => setNotice(null), [query]);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -227,6 +275,18 @@ export function Launcher() {
   }, [glazewm?.allWorkspaces]);
 
   const items = useMemo<Item[]>(() => {
+    if (portMode) {
+      const digits = portQuery?.[1] ?? '';
+      return ports
+        .filter(entry => String(entry.port).startsWith(digits))
+        .map<Item>(entry => ({
+          kind: 'port',
+          key: `port:${entry.port}:${entry.pid}`,
+          title: `:${entry.port}  ${entry.process}`,
+          keywords: '',
+          entry,
+        }));
+    }
     if (mode === 'clips') {
       return clips.map<Item>(clip => ({
         kind: 'clip',
@@ -257,11 +317,14 @@ export function Launcher() {
       })),
       ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
     ];
-  }, [apps, projects, windows, clips, mode, t]);
+  }, [apps, projects, windows, clips, mode, portMode, portQuery?.[1], ports, t]);
 
   // Empty query: what was used most lately, the newest projects, then the open windows.
   // Otherwise: best matches.
   const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
+    if (portMode) {
+      return [{ title: t('launcher.ports'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
+    }
     if (mode === 'clips') {
       const rows = query.trim()
         ? rank(items, query, {}, MAX_CLIPS)
@@ -288,7 +351,7 @@ export function Launcher() {
       { title: t('launcher.projects'), rows: latest },
       { title: t('launcher.windows'), rows: open },
     ].filter(section => section.rows.length > 0);
-  }, [items, query, usage, mode, t]);
+  }, [items, query, usage, mode, portMode, t]);
 
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
 
@@ -303,6 +366,20 @@ export function Launcher() {
         close(false);
         void runScript('launcher', ['run', item.app.id]).catch(() => {});
         break;
+      case 'port': {
+        const { pid, port, process } = item.entry;
+        void runScript<KillResult>('launcher', ['kill', String(pid), String(port)])
+          .then(result => {
+            setNotice(
+              result.ok
+                ? { text: t('launcher.killed', { process: result.process ?? process, port }), ok: true }
+                : { text: t('launcher.killFailed', { process, reason: result.error ?? '' }), ok: false },
+            );
+            void loadPorts();
+          })
+          .catch(() => setNotice({ text: t('launcher.killFailed', { process, reason: '' }), ok: false }));
+        break;
+      }
       case 'clip': {
         const id = item.clip.id;
         close(true);
@@ -320,6 +397,12 @@ export function Launcher() {
         void runScript('launcher', ['used', item.key]).catch(() => {});
         break;
       case 'command':
+        if (item.command.id === 'ports') {
+          setQuery('port ');
+          setSelected(0);
+          void runScript('launcher', ['used', item.key]).catch(() => {});
+          break;
+        }
         if (item.command.id === 'clipboard') {
           setMode('clips');
           setQuery('');
@@ -384,7 +467,10 @@ export function Launcher() {
               <kbd className="launcher-kbd">esc</kbd>
             </div>
             <div className="launcher-list" ref={listRef} role="listbox">
-              {rows.length === 0 && <div className="launcher-empty">{query ? t('launcher.empty') : t('launcher.start')}</div>}
+              {notice && <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`}>{notice.text}</div>}
+              {rows.length === 0 && (
+                <div className="launcher-empty">{portMode ? t('launcher.noPorts') : query ? t('launcher.empty') : t('launcher.start')}</div>
+              )}
               {sections.map(section => (
                 <div key={section.title ?? 'results'} className="launcher-section">
                   {section.title && <div className="launcher-section-title">{section.title}</div>}
@@ -444,6 +530,10 @@ function Row({
     icon = item.app.icon ? <img src={item.app.icon} alt="" /> : <FallbackIcon process={item.title} />;
     subtitle = t('launcher.kindApp');
     action = t('launcher.open');
+  } else if (item.kind === 'port') {
+    icon = <AppIcon process={item.entry.process} size={22} />;
+    subtitle = t('launcher.kindPort', { pid: item.entry.pid, address: item.entry.address });
+    action = t('launcher.kill');
   } else if (item.kind === 'clip') {
     const Icon = item.clip.secret ? KeyRound : Type;
     icon = <Icon size={18} />;
