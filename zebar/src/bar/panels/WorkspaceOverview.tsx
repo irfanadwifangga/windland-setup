@@ -3,7 +3,8 @@ import type { GlazeWmOutput } from 'zebar';
 import type { Window } from 'glazewm';
 import { Card } from '../../shared/Card';
 import { Pressable } from '../../shared/Pressable';
-import { appIcon, windowsIn } from '../../shared/apps';
+import { windowsIn } from '../../shared/apps';
+import { AppIcon } from '../../shared/exeIcons';
 import { useLang } from '../../shared/i18n';
 
 /**
@@ -50,7 +51,6 @@ export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput
               <div className="overview-windows">
                 {windows.length === 0 && <span className="overview-empty">{t('workspaces.empty')}</span>}
                 {windows.map(win => {
-                  const Icon = appIcon(win.processName);
                   const minimized = win.state.type === 'minimized';
                   return (
                     <Pressable
@@ -59,7 +59,7 @@ export function WorkspaceOverview({ glazewm, onFocus }: { glazewm: GlazeWmOutput
                       onClick={() => void focusWindow(win)}
                       title={minimized ? t('workspaces.minimized', { title: win.title }) : win.title}
                     >
-                      <Icon size={14} className="overview-window-icon" aria-hidden />
+                      <AppIcon process={win.processName} size={14} className="overview-window-icon" />
                       <span className="overview-window-title">{win.title || win.processName}</span>
                     </Pressable>
                   );

@@ -2,9 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AudioLines,
+  ClipboardList,
+  ClipboardX,
   CornerDownLeft,
   FolderGit2,
   History,
+  KeyRound,
   Keyboard,
   LayoutGrid,
   Maximize2,
@@ -12,6 +15,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Type,
   type LucideIcon,
 } from 'lucide-react';
 import * as zebar from 'zebar';
@@ -61,9 +65,25 @@ interface RecentResult {
 
 const EDITORS: Record<string, string> = { zed: 'Zed', code: 'VS Code' };
 
+/** A clipboard history item: only a preview; a secret's text stays in the helper. */
+interface ClipEntry {
+  id: string;
+  preview: string;
+  secret: boolean;
+  at: number;
+}
+
+interface ClipsResult {
+  ok: boolean;
+  clips?: ClipEntry[];
+}
+
+const MAX_CLIPS = 30;
+
 type Item =
   | { kind: 'app'; key: string; title: string; keywords?: string; app: AppEntry }
   | { kind: 'project'; key: string; title: string; keywords: string; project: ProjectEntry }
+  | { kind: 'clip'; key: string; title: string; keywords: string; clip: ClipEntry }
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
   | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
 
@@ -84,6 +104,9 @@ const COMMANDS: Command[] = [
   { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
   { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
   { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
+  // Opens the clipboard list inside the launcher (handled in pick), so it has no run of its own.
+  { id: 'clipboard', label: 'launcher.cmd.clipboard', words: 'clipboard clip paste tempel copy riwayat history', icon: ClipboardList, run: () => {} },
+  { id: 'clipboard-clear', label: 'launcher.cmd.clipboardClear', words: 'clipboard clear hapus bersihkan riwayat', icon: ClipboardX, run: () => windland('launcher', 'clips', 'clear') },
   { id: 'cheatsheet', label: 'launcher.cmd.cheatsheet', words: 'shortcut keys keybindings cheatsheet', icon: Keyboard, run: glazewm => glazewm('wm-enable-binding-mode --name cheatsheet') },
   { id: 'reload', label: 'launcher.cmd.reload', words: 'reload restart muat ulang glazewm zebar bar', icon: RefreshCw, run: glazewm => glazewm('wm-reload-config') },
 ];
@@ -102,6 +125,9 @@ export function Launcher() {
   const [apps, setApps] = useState<AppEntry[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [projects, setProjects] = useState<ProjectEntry[]>([]);
+  const [clips, setClips] = useState<ClipEntry[]>([]);
+  // 'clips': the list shows the clipboard history only.
+  const [mode, setMode] = useState<'all' | 'clips'>('all');
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // The window that had the focus before Alt+Space: it gets it back on Esc.
@@ -115,6 +141,15 @@ export function Launcher() {
         setApps(result.apps ?? []);
         setUsage(result.usage ?? {});
       }
+    } catch {
+      // keep the last list
+    }
+  }, []);
+
+  const loadClips = useCallback(async () => {
+    try {
+      const result = await runScript<ClipsResult>('launcher', ['clips']);
+      if (result.ok) setClips(result.clips ?? []);
     } catch {
       // keep the last list
     }
@@ -149,6 +184,7 @@ export function Launcher() {
       setOpen(false);
       setQuery('');
       setSelected(0);
+      setMode('all');
       if (refocus && previous.current) runGlaze(`focus --container-id ${previous.current}`);
       // Let the card fade out before the window leaves the screen.
       window.setTimeout(() => {
@@ -191,6 +227,15 @@ export function Launcher() {
   }, [glazewm?.allWorkspaces]);
 
   const items = useMemo<Item[]>(() => {
+    if (mode === 'clips') {
+      return clips.map<Item>(clip => ({
+        kind: 'clip',
+        key: `clip:${clip.id}`,
+        title: clip.preview,
+        keywords: clip.secret ? 'secret password key token rahasia' : '',
+        clip,
+      }));
+    }
     const iconFor = (process: string) => apps.find(app => loose(app.name).startsWith(loose(process)) && loose(process).length > 2)?.icon ?? null;
     return [
       ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, command })),
@@ -212,11 +257,17 @@ export function Launcher() {
       })),
       ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
     ];
-  }, [apps, projects, windows, t]);
+  }, [apps, projects, windows, clips, mode, t]);
 
   // Empty query: what was used most lately, the newest projects, then the open windows.
   // Otherwise: best matches.
   const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
+    if (mode === 'clips') {
+      const rows = query.trim()
+        ? rank(items, query, {}, MAX_CLIPS)
+        : items.slice(0, MAX_CLIPS).map(item => ({ item, score: 0, hits: [] }));
+      return [{ title: t('launcher.clips'), rows }];
+    }
     if (query.trim()) return [{ title: null, rows: rank(items, query, usage, MAX_RESULTS) }];
     const recent = items
       .filter(item => item.kind !== 'window' && item.kind !== 'project' && (usage[item.key] ?? 0) > 0)
@@ -237,7 +288,7 @@ export function Launcher() {
       { title: t('launcher.projects'), rows: latest },
       { title: t('launcher.windows'), rows: open },
     ].filter(section => section.rows.length > 0);
-  }, [items, query, usage, t]);
+  }, [items, query, usage, mode, t]);
 
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
 
@@ -252,6 +303,13 @@ export function Launcher() {
         close(false);
         void runScript('launcher', ['run', item.app.id]).catch(() => {});
         break;
+      case 'clip': {
+        const id = item.clip.id;
+        close(true);
+        // Only back on the clipboard: paste it yourself where you want it.
+        void runScript('launcher', ['copy', id]).catch(() => {});
+        break;
+      }
       case 'project':
         close(false);
         void runScript('launcher', ['open', item.project.id]).catch(() => {});
@@ -262,6 +320,14 @@ export function Launcher() {
         void runScript('launcher', ['used', item.key]).catch(() => {});
         break;
       case 'command':
+        if (item.command.id === 'clipboard') {
+          setMode('clips');
+          setQuery('');
+          setSelected(0);
+          void loadClips();
+          void runScript('launcher', ['used', item.key]).catch(() => {});
+          break;
+        }
         close(true);
         void runScript('launcher', ['used', item.key]).catch(() => {});
         // After GlazeWM has given the focus back: zoom and retile act on the focused window.
@@ -285,6 +351,7 @@ export function Launcher() {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       if (query) setQuery('');
+      else if (mode === 'clips') setMode('all');
       else close(true);
     }
   }
@@ -309,7 +376,7 @@ export function Launcher() {
                 className="launcher-input"
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder={t('launcher.placeholder')}
+                placeholder={mode === 'clips' ? t('launcher.clipsPlaceholder') : t('launcher.placeholder')}
                 spellCheck={false}
                 autoFocus
                 aria-label={t('launcher.placeholder')}
@@ -377,6 +444,11 @@ function Row({
     icon = item.app.icon ? <img src={item.app.icon} alt="" /> : <FallbackIcon process={item.title} />;
     subtitle = t('launcher.kindApp');
     action = t('launcher.open');
+  } else if (item.kind === 'clip') {
+    const Icon = item.clip.secret ? KeyRound : Type;
+    icon = <Icon size={18} />;
+    subtitle = item.clip.secret ? t('launcher.kindSecret', { ago: ago(item.clip.at, t) }) : t('launcher.kindClip', { ago: ago(item.clip.at, t) });
+    action = t('launcher.copy');
   } else if (item.kind === 'project') {
     const Icon = item.project.kind === 'flp' ? AudioLines : FolderGit2;
     icon = <Icon size={18} />;
@@ -418,6 +490,15 @@ function Row({
       )}
     </div>
   );
+}
+
+/** "2 min ago" from unix seconds. */
+function ago(at: number, t: ReturnType<typeof useLang>['t']) {
+  const seconds = Math.max(0, Date.now() / 1000 - at);
+  if (seconds < 60) return t('launcher.agoNow');
+  if (seconds < 3600) return t('launcher.agoMin', { n: Math.floor(seconds / 60) });
+  if (seconds < 86_400) return t('launcher.agoHour', { n: Math.floor(seconds / 3600) });
+  return t('launcher.agoDay', { n: Math.floor(seconds / 86_400) });
 }
 
 function FallbackIcon({ process }: { process: string }) {

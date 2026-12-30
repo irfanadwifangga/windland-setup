@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { Marquee } from '../shared/Marquee';
 import { bouncy } from '../shared/motion';
-import { appIcon, windowsIn } from '../shared/apps';
+import { windowsIn } from '../shared/apps';
+import { AppIcon } from '../shared/exeIcons';
 import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp } from '../shared/media';
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
@@ -23,6 +24,8 @@ import { ProgressRing } from '../shared/ProgressRing';
 import { pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
+import { useAppTime } from '../shared/appTime';
+import { useClipboardWatch } from '../shared/clipboard';
 import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
 import { hasSound, Spectrum, useSpectrum } from '../shared/spectrum';
 import { useLang } from '../shared/i18n';
@@ -65,6 +68,8 @@ export function Bar() {
   // or switched on by hand (alt+shift+q / the moon chip).
   const manualQuiet = useManualQuiet();
   const game = useGame();
+  const appTime = useAppTime();
+  useClipboardWatch();
   const quiet = quietReason(output.glazewm, timers, manualQuiet.manual, game);
   useQuietBroadcast(quiet);
   // The music app picked on the media card (when several play).
@@ -211,6 +216,7 @@ export function Bar() {
             time={output.clock?.formatted}
             date={dateLong}
             timers={timers}
+            appTime={appTime}
             page={dashboardPage}
             onPageChange={setDashboardPage}
             onDone={panels.close}
@@ -230,7 +236,7 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
     <div className="workspaces">
       {glazewm.currentWorkspaces.map(workspace => {
         const active = workspace.hasFocus || workspace.isDisplayed;
-        const icons = uniqueIcons(windowsIn(workspace).map(w => w.processName)).slice(0, 3);
+        const apps = uniqueApps(windowsIn(workspace).map(w => w.processName)).slice(0, 3);
         return (
           <Pressable
             key={workspace.name}
@@ -241,8 +247,8 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
           >
             {active && <motion.span layoutId="workspace-pill" className="workspace-pill" transition={bouncy} />}
             <span className="workspace-label">{workspace.displayName ?? workspace.name}</span>
-            {icons.map(({ key, Icon }) => (
-              <Icon key={key} size={12} className="workspace-app" aria-hidden />
+            {apps.map(process => (
+              <AppIcon key={process} process={process} size={12} className="workspace-app" />
             ))}
           </Pressable>
         );
@@ -252,13 +258,8 @@ function Workspaces({ glazewm }: { glazewm: GlazeWm }) {
 }
 
 /** One icon per distinct app, keeping first-seen order. */
-function uniqueIcons(processNames: string[]) {
-  const seen = new Map<LucideIcon, string>();
-  for (const name of processNames) {
-    const Icon = appIcon(name);
-    if (!seen.has(Icon)) seen.set(Icon, name);
-  }
-  return [...seen].map(([Icon, key]) => ({ Icon, key }));
+function uniqueApps(processNames: string[]) {
+  return [...new Set(processNames.map(name => name.toLowerCase()))];
 }
 
 /** Icon + title of the focused window; empty when the desktop/workspace itself has focus. */
@@ -287,8 +288,7 @@ function ActiveWindow({ glazewm }: { glazewm: GlazeWm }) {
 }
 
 function ActiveWindowIcon({ processName }: { processName: string }) {
-  const Icon = appIcon(processName);
-  return <Icon size={14} className="active-window-icon" aria-hidden />;
+  return <AppIcon process={processName} size={14} className="active-window-icon" />;
 }
 
 type Media = Output['media'];

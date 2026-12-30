@@ -116,6 +116,11 @@
   color: var(--on-primary-container);
 }
 
+.launcher-icon-clip {
+  background: var(--surface-container-high, rgb(255 255 255 / 0.08));
+  color: var(--on-surface-variant);
+}
+
 .launcher-icon-project {
   background: var(--secondary-container);
   color: var(--on-secondary-container);

@@ -22,9 +22,9 @@ use crate::{output, store};
 
 const APPS_FILE: &str = "launcher-apps.json";
 const USAGE_FILE: &str = "launcher-usage.json";
-const ICON_DIR: &str = "launcher-icons";
+pub const ICON_DIR: &str = "launcher-icons";
 /// Icons are drawn at this size: sharp at 24 CSS px on a 200 % screen.
-const ICON_SIZE: i32 = 48;
+pub const ICON_SIZE: i32 = 48;
 /// Title Zebar gives the launcher widget's window ("Zebar - <pack> / <widget>").
 const WINDOW_TITLE: &str = "Zebar - windland / launcher";
 
@@ -48,6 +48,9 @@ pub fn run(args: &[&str]) {
         ["apps"] => apps(),
         ["run", id] => launch(id),
         ["recent"] => crate::recent::print(),
+        ["clips"] => crate::clipboard::print_list(),
+        ["clips", "clear"] => crate::clipboard::clear(),
+        ["copy", id] => crate::clipboard::copy(id),
         ["open", id] => {
             if crate::recent::open(id) {
                 record(&format!("proj:{id}"));
@@ -198,7 +201,7 @@ fn focus(title: &str) {
 }
 
 /// shell:AppsFolder and icons, through the shell's COM interfaces.
-mod shell {
+pub mod shell {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits,
@@ -249,9 +252,14 @@ mod shell {
 
     /// The app's icon as a PNG, `size` px square.
     pub fn icon(aumid: &str, size: i32) -> Option<Vec<u8>> {
+        icon_of(&format!(r"shell:AppsFolder\{aumid}"), size)
+    }
+
+    /// The icon of anything the shell can parse (an exe path, a shell: path) as a PNG.
+    pub fn icon_of(parsing_name: &str, size: i32) -> Option<Vec<u8>> {
         init();
         unsafe {
-            let path = HSTRING::from(format!(r"shell:AppsFolder\{aumid}"));
+            let path = HSTRING::from(parsing_name);
             let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&path, None).ok()?;
             let bitmap = factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).ok()?;
 

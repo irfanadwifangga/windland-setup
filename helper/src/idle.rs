@@ -20,6 +20,11 @@ fn read_ticks() -> Option<(u32, u32)> {
     Some((now, info.dwTime))
 }
 
+/// Seconds since the last keyboard or mouse input, or None if Windows does not say.
+pub fn idle_now() -> Option<u32> {
+    read_ticks().map(|(now, last)| idle_seconds(now, last))
+}
+
 pub fn seconds() {
     match read_ticks() {
         Some((now, last)) => {

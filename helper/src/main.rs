@@ -1,8 +1,11 @@
+mod apptime;
 mod audio;
 mod calendar;
+mod clipboard;
 mod doctor;
 mod game;
 mod glazewm;
+mod icons;
 mod idle;
 mod keys;
 mod layout;
@@ -40,6 +43,9 @@ fn main() {
         ["quiet", rest @ ..] => quiet::run(rest),
         ["launcher", rest @ ..] => launcher::run(rest),
         ["game", rest @ ..] => game::run(rest),
+        ["apptime", rest @ ..] => apptime::run(rest),
+        ["icons", rest @ ..] => icons::run(rest),
+        ["clipboard", rest @ ..] => clipboard::run(rest),
         ["audio", rest @ ..] => audio::run(rest),
         ["notify", rest @ ..] => terminal::notify(rest),
         ["terminal", rest @ ..] => terminal::run(rest),

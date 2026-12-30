@@ -1106,6 +1106,184 @@ button.event-pinned:hover {
   color: var(--on-surface);
 }
 
+/* Real app icons (windland icons) where a generic icon used to be. */
+.app-icon-img {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+/* Overview page: two columns below the clock. */
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.overview-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Today's time per app: donut, summary, list. */
+.apptime-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.apptime-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.apptime-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.apptime-donut {
+  position: relative;
+  flex: none;
+}
+
+.apptime-donut svg {
+  display: block;
+}
+
+.apptime-donut-track {
+  stroke: rgb(255 255 255 / 0.06);
+}
+
+.apptime-stroke {
+  transition: stroke-dasharray 0.6s ease, stroke-dashoffset 0.6s ease;
+}
+
+.apptime-donut-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.apptime-donut-total {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.apptime-donut-caption {
+  font-size: 10px;
+  color: var(--on-surface-variant);
+}
+
+.apptime-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.apptime-summary dt {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+.apptime-summary dd {
+  margin: 1px 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--on-surface);
+}
+
+.apptime-share {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.apptime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.apptime-list li {
+  display: grid;
+  grid-template-columns: 8px 14px minmax(0, 6fr) minmax(0, 5fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.apptime-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.apptime-icon {
+  color: var(--on-surface-variant);
+}
+
+.apptime-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--on-surface);
+}
+
+.apptime-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.06);
+  overflow: hidden;
+}
+
+.apptime-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+
+.apptime-time {
+  text-align: right;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One colour per slice, shared by the donut, the dots and the bars. */
+.apptime-color-0 { --slice: var(--primary); }
+.apptime-color-1 { --slice: var(--tertiary); }
+.apptime-color-2 { --slice: #9fd4c6; }
+.apptime-color-3 { --slice: #f3d58b; }
+.apptime-color-4 { --slice: rgb(255 255 255 / 0.28); }
+.apptime-dot.apptime-color-0, .apptime-dot.apptime-color-1, .apptime-dot.apptime-color-2,
+.apptime-dot.apptime-color-3, .apptime-dot.apptime-color-4,
+.apptime-bar span { background: var(--slice); }
+.apptime-stroke { stroke: var(--slice); }
+
 /* Cheatsheet (alt+/): keybindings from the GlazeWM config, three balanced columns. */
 .cheatsheet-head {
   display: flex;

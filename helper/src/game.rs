@@ -219,7 +219,7 @@ fn powercfg(args: &[&str]) -> Option<String> {
 }
 
 /// Windows calls: the window in front, running processes, efficiency mode.
-mod system {
+pub mod system {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -246,7 +246,7 @@ mod system {
     }
 
     /// (pid, exe name) of every process.
-    fn processes() -> Vec<(u32, String)> {
+    pub fn processes() -> Vec<(u32, String)> {
         let mut list = Vec::new();
         unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
