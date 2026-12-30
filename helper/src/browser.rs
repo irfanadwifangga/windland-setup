@@ -36,8 +36,8 @@ pub fn open(url: &str) -> Result<String, String> {
         return Err("not a web address".into());
     }
     match find() {
-        Some(exe) => shell::execute(&exe, Some(&format!("\"{url}\""))).map(|()| exe),
-        None => shell::execute(url, None).map(|()| "default".into()),
+        Some(exe) => crate::shell::execute(&exe, Some(&format!("\"{url}\""))).map(|()| exe),
+        None => crate::shell::execute(url, None).map(|()| "default".into()),
     }
 }
 
@@ -111,35 +111,6 @@ mod registry {
         }
         let chars = (size as usize / 2).saturating_sub(1);
         Some(String::from_utf16_lossy(&buffer[..chars]).trim_matches('"').to_string())
-    }
-}
-
-mod shell {
-    use windows::Win32::UI::Shell::ShellExecuteW;
-    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-    use windows::core::PCWSTR;
-
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(Some(0)).collect()
-    }
-
-    pub fn execute(file: &str, parameters: Option<&str>) -> Result<(), String> {
-        let verb = wide("open");
-        let file = wide(file);
-        let parameters = parameters.map(wide);
-        // SAFETY: every string ends in 0 and lives until the call returns.
-        let result = unsafe {
-            ShellExecuteW(
-                None,
-                PCWSTR(verb.as_ptr()),
-                PCWSTR(file.as_ptr()),
-                parameters.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr())),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        // Above 32 means it started (Windows' old convention for this call).
-        if result.0 as isize > 32 { Ok(()) } else { Err(format!("Windows could not open it (code {})", result.0 as isize)) }
     }
 }
 

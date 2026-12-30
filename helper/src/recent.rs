@@ -156,7 +156,7 @@ fn flp_projects() -> Vec<Project> {
 }
 
 /// Project folders from settings, or the usual places when there are none.
-fn roots() -> Vec<PathBuf> {
+pub fn roots() -> Vec<PathBuf> {
     let configured = settings::load().launcher.project_roots;
     if !configured.is_empty() {
         return configured.iter().map(|root| PathBuf::from(expand(root))).collect();
@@ -184,17 +184,37 @@ fn expand(text: &str) -> String {
     out
 }
 
-fn repos() -> Vec<Project> {
-    let default_editor = settings::load().launcher.editor.unwrap_or_else(|| if on_path("zed.exe") { "zed".into() } else { "code".into() });
+/// Every git repo under the project folders.
+pub fn repo_dirs() -> Vec<PathBuf> {
     let mut found = Vec::new();
     for root in roots() {
         walk(&root, 0, &mut found);
     }
-    let mut projects: Vec<Project> = found
+    found
+}
+
+/// Unix seconds of the last git activity in a repo (commit, checkout, staging, fetch).
+pub fn repo_activity(path: &Path) -> Option<i64> {
+    let git = path.join(".git");
+    ["logs\\HEAD", "index", "FETCH_HEAD"].iter().filter_map(|file| modified(&git.join(file))).max()
+}
+
+fn default_editor() -> String {
+    settings::load().launcher.editor.unwrap_or_else(|| if on_path("zed.exe") { "zed".into() } else { "code".into() })
+}
+
+/// Opens a repo in the editor it uses (see editor_for).
+pub fn open_in_editor(path: &Path) -> std::io::Result<()> {
+    let editor = editor_for(path.join(".zed").is_dir(), path.join(".vscode").is_dir(), &default_editor());
+    run_editor(&editor, path)
+}
+
+fn repos() -> Vec<Project> {
+    let default_editor = default_editor();
+    let mut projects: Vec<Project> = repo_dirs()
         .into_iter()
         .filter_map(|path| {
-            let git = path.join(".git");
-            let modified = ["logs\\HEAD", "index", "FETCH_HEAD"].iter().filter_map(|file| modified(&git.join(file))).max()?;
+            let modified = repo_activity(&path)?;
             Some(Project {
                 id: crate::launcher::app_id(&path.to_string_lossy()),
                 kind: Kind::Repo,

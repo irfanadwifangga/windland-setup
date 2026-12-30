@@ -178,6 +178,8 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] Web search from the launcher: `g ...` Google, `yt ...` YouTube, `gh ...` GitHub, `npm ...` npm
 - [x] App updates in the launcher (`update`): what winget can update; Enter updates one (or all) in a terminal you can see
 - [x] Time per app over the last 7 days on the dashboard (switch between Today and 7 days)
+- [x] Unpushed repos in the launcher (`git`): repos with changes, new files or commits not on the remote; Enter opens WezTerm there, shift+Enter the editor
+- [x] Running dev servers in the launcher (`dev`): anything listening on a port that was started from a project folder; Enter opens it in the browser
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

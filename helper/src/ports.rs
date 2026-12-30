@@ -55,13 +55,17 @@ pub fn tidy(mut list: Vec<Listener>) -> Vec<Listener> {
 // I/O
 
 pub fn print() {
-    // A process whose name cannot be read runs as another user or as a service: it could not be
-    // stopped from here anyway, so it is left out.
-    let list: Vec<Listener> = tidy(table::listeners())
+    println!("{}", serde_json::json!({ "ok": true, "ports": listeners() }));
+}
+
+/// Ports in use, one row per port and process, without Windows' own processes. A process whose
+/// name cannot be read runs as another user or as a service: it could not be stopped from here
+/// anyway, so it is left out.
+pub fn listeners() -> Vec<Listener> {
+    tidy(table::listeners())
         .into_iter()
         .filter(|l| !is_protected(&l.process, l.pid) && !l.process.starts_with("pid "))
-        .collect();
-    println!("{}", serde_json::json!({ "ok": true, "ports": list }));
+        .collect()
 }
 
 pub fn kill(pid: &str, port: &str) {

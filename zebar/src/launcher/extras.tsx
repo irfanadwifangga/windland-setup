@@ -10,6 +10,7 @@ import {
   FileText,
   Film,
   Folder,
+  GitBranch,
   Image,
   LoaderCircle,
   Package,
@@ -17,6 +18,7 @@ import {
   Search,
   PackageCheck,
   PackagePlus,
+  Server,
   Timer,
   Volume2,
 } from 'lucide-react';
@@ -71,6 +73,8 @@ const KILL = /^\s*(?:kill|tutup)\s([\s\S]*)$/i;
 const OUTPUT = /^\s*(?:output|speaker)(?:\s+([\s\S]*))?$/i;
 const CI = /^\s*(?:ci|actions)(?:\s+([\s\S]*))?$/i;
 const UPDATES = /^\s*(?:update|updates|upgrade|winget)(?:\s+([\s\S]*))?$/i;
+const REPOS = /^\s*(?:git|repos?|push)(?:\s+([\s\S]*))?$/i;
+const DEV = /^\s*(?:dev|servers?)(?:\s+([\s\S]*))?$/i;
 /** "g ...", "yt ...", "gh ...", "npm ...": a search on that site. */
 const WEB: [RegExp, string, string][] = [
   [/^\s*g\s+([\s\S]+)$/i, 'google', 'Google'],
@@ -81,7 +85,7 @@ const WEB: [RegExp, string, string][] = [
 /** Seconds a first Enter on "kill" waits for the second one. */
 const KILL_CONFIRM_MS = 4000;
 
-type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci' | 'updates' | 'web';
+type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci' | 'updates' | 'repos' | 'dev' | 'web';
 
 export function modeOf(query: string): { name: ModeName; text: string; engine?: [string, string] } | null {
   for (const [pattern, engine, label] of WEB) {
@@ -95,6 +99,8 @@ export function modeOf(query: string): { name: ModeName; text: string; engine?: 
     ['output', OUTPUT],
     ['ci', CI],
     ['updates', UPDATES],
+    ['repos', REPOS],
+    ['dev', DEV],
   ];
   for (const [name, pattern] of tests) {
     const match = query.match(pattern);
@@ -143,8 +149,30 @@ interface UpdateEntry {
   available: string;
 }
 
+interface RepoEntry {
+  id: string;
+  name: string;
+  where: string;
+  branch: string;
+  changed: number;
+  untracked: number;
+  ahead: number;
+  behind: number;
+  unpublished: boolean;
+}
+
+interface DevEntry {
+  pid: number;
+  port: number;
+  process: string;
+  name: string;
+  where: string;
+}
+
 interface Lists {
   updates: UpdateEntry[];
+  repos: RepoEntry[];
+  dev: DevEntry[];
   timers: TimerEntry[];
   downloads: DownloadEntry[];
   running: RunningEntry[];
@@ -152,7 +180,7 @@ interface Lists {
   ci: CiEntry[];
 }
 
-const EMPTY: Lists = { updates: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
+const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
 const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
 const plain = (text: string) => text.toLowerCase();
 
@@ -204,6 +232,8 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
     if (name === 'web') return;
     const calls: Record<Exclude<ModeName, 'web'>, [string[], keyof Lists, string]> = {
       updates: [['updates'], 'updates', 'updates'],
+      repos: [['repos'], 'repos', 'repos'],
+      dev: [['dev'], 'dev', 'servers'],
       timer: [['timers'], 'timers', 'timers'],
       downloads: [['downloads'], 'downloads', 'files'],
       kill: [['running'], 'running', 'apps'],
@@ -298,6 +328,62 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
           empty: loading ? t('launcher.updatesLoading') : t('launcher.noUpdates'),
           hints: [],
         };
+      }
+
+      case 'repos': {
+        const rows = lists.repos
+          .filter(repo => !find || plain(`${repo.name} ${repo.where} ${repo.branch}`).includes(find))
+          .map<ExtraRow>(repo => {
+            const parts = [repo.branch];
+            if (repo.changed) parts.push(t('launcher.repoChanged', { n: repo.changed }));
+            if (repo.untracked) parts.push(t('launcher.repoUntracked', { n: repo.untracked }));
+            if (repo.ahead) parts.push(t('launcher.repoAhead', { n: repo.ahead }));
+            if (repo.unpublished) parts.push(t('launcher.repoUnpublished'));
+            if (repo.behind) parts.push(t('launcher.repoBehind', { n: repo.behind }));
+            return {
+              kind: 'extra',
+              key: `repo:${repo.id}`,
+              title: repo.name,
+              keywords: '',
+              icon: <GitBranch size={18} />,
+              tone: repo.changed || repo.untracked ? 'launcher-repo-dirty' : 'launcher-repo-ahead',
+              subtitle: `${parts.join(' · ')} · ${repo.where}`,
+              action: t('launcher.openTerminal'),
+              run: () => {
+                close(false);
+                void runScript('launcher', ['repo', 'term', repo.id]).catch(() => {});
+              },
+              alt: () => {
+                close(false);
+                void runScript('launcher', ['repo', 'edit', repo.id]).catch(() => {});
+              },
+            };
+          });
+        return {
+          title: t('launcher.repos'),
+          rows,
+          empty: loading ? t('launcher.reposLoading') : t('launcher.noRepos'),
+          hints: [{ keys: ['⇧', '↵'], label: t('launcher.openEditor') }],
+        };
+      }
+
+      case 'dev': {
+        const rows = lists.dev
+          .filter(server => !find || plain(`${server.name} ${server.port} ${server.process}`).includes(find))
+          .map<ExtraRow>(server => ({
+            kind: 'extra',
+            key: `dev:${server.pid}:${server.port}`,
+            title: server.name,
+            keywords: '',
+            icon: <Server size={18} />,
+            subtitle: t('launcher.kindDev', { port: server.port, process: server.process.replace(/\.exe$/i, ''), where: server.where }),
+            action: t('launcher.open'),
+            run: () => {
+              close(false);
+              void runScript('launcher', ['dev', 'open', String(server.pid), String(server.port)]).catch(() => {});
+            },
+          }));
+        return { title: t('launcher.devServers'), rows, empty: loading ? t('launcher.loading') : t('launcher.noDev'), hints: [] };
       }
 
       case 'timer': {

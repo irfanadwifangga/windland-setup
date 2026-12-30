@@ -267,3 +267,11 @@
   margin-left: auto;
   color: var(--outline);
 }
+
+/* git: uncommitted changes vs commits waiting for a push */
+.launcher-repo-dirty {
+  color: #fab387;
+}
+.launcher-repo-ahead {
+  color: #89b4fa;
+}
