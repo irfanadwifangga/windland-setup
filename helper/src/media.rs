@@ -59,15 +59,38 @@ fn manager() -> Result<SessionManager> {
     SessionManager::RequestAsync()?.join()
 }
 
-/// The session Windows shows in its own media flyout, if any.
+/// The session the media commands work on (and the bar shows).
 fn current() -> Result<Option<Session>> {
-    Ok(manager()?.GetCurrentSession().ok())
+    pick(&manager()?)
+}
+
+/// Windows' "current" session when it is playing; otherwise the first session that is playing
+/// (Windows often keeps a paused browser tab current while AIMP or Spotify plays); otherwise
+/// Windows' current one. The bar uses the same rule (shownSession in zebar/src/shared/media.ts).
+fn pick(manager: &SessionManager) -> Result<Option<Session>> {
+    let playing = |session: &Session| {
+        session.GetPlaybackInfo().and_then(|info| info.PlaybackStatus()).is_ok_and(|status| status == PlaybackStatus::Playing)
+    };
+    let current = manager.GetCurrentSession().ok();
+    if current.as_ref().is_some_and(playing) {
+        return Ok(current);
+    }
+    for session in manager.GetSessions()? {
+        if playing(&session) {
+            return Ok(Some(session));
+        }
+    }
+    Ok(current)
+}
+
+fn app_id(session: &Session) -> Option<String> {
+    Some(session.SourceAppUserModelId().ok()?.to_string_lossy())
 }
 
 /// App id ("AIMP.exe", "Chrome", ...) of the session the media commands work on, so `volume app`
 /// can follow the same app the bar shows.
 pub fn current_app_id() -> Option<String> {
-    Some(current().ok()??.SourceAppUserModelId().ok()?.to_string_lossy())
+    app_id(&current().ok()??)
 }
 
 /// For `doctor`: whether the media API answers, and which app plays now.

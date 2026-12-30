@@ -4,7 +4,7 @@ import { Bell, CalendarClock, Eye, Music2, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
-import { useAlbumArt } from '../shared/media';
+import { shownSession, useAlbumArt } from '../shared/media';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
 import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
@@ -315,13 +315,13 @@ function useMeetingReminders(push: (toast: Toast) => void) {
 
 /** A toast when the playing track changes (not on start-up, not for pause/resume). */
 function useTrackToasts(push: (toast: Toast) => void, toasts: Toast[], dismiss: (id: string) => void) {
-  const [session, setSession] = useState<MediaSession | null>(providers.outputMap.media?.currentSession ?? null);
+  const [session, setSession] = useState<MediaSession | null>(shownSession(providers.outputMap.media));
   const lastTrack = useRef<string | null>(null);
   const toastsNow = useRef(toasts);
   toastsNow.current = toasts;
 
   useEffect(() => {
-    providers.onOutput(() => setSession(providers.outputMap.media?.currentSession ?? null));
+    providers.onOutput(() => setSession(shownSession(providers.outputMap.media)));
   }, []);
 
   useEffect(() => {

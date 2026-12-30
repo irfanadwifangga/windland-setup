@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { MediaSession } from 'zebar';
+import type { MediaOutput, MediaSession } from 'zebar';
 import { useMediaWatch } from './mediaWatch';
 import { runScript } from './scripts';
 
@@ -76,4 +76,17 @@ export function useAlbumArt(session: MediaSession | null) {
   }, [key]);
 
   return art;
+}
+
+/**
+ * The session to show: Windows' "current" one when it is playing, else the first one that is
+ * playing (Windows often keeps a paused browser tab current while AIMP or Spotify plays), else
+ * the current one. Same rule as `pick` in helper/src/media.rs, so the card, the seek bar and the
+ * volume all follow the same app.
+ */
+export function shownSession(media: MediaOutput | null | undefined): MediaSession | null {
+  if (!media) return null;
+  const current = media.currentSession ?? null;
+  if (current?.isPlaying) return current;
+  return media.allSessions.find(session => session.isPlaying) ?? current;
 }

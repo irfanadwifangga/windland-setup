@@ -7,7 +7,7 @@ import { Pressable } from '../shared/Pressable';
 import { Marquee } from '../shared/Marquee';
 import { bouncy } from '../shared/motion';
 import { appIcon, windowsIn } from '../shared/apps';
-import { useAlbumArt } from '../shared/media';
+import { shownSession, useAlbumArt } from '../shared/media';
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
 import { MediaCard, VolumeCard } from '../shared/player';
@@ -182,7 +182,7 @@ export function Bar() {
           />
         )}
         {isOpen('media') &&
-          (output.media?.currentSession ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
+          (shownSession(output.media) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}
@@ -278,7 +278,7 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
 type Media = Output['media'];
 
 function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
-  const session = media?.currentSession ?? null;
+  const session = shownSession(media);
   const art = useAlbumArt(session);
   const { t } = useLang();
 

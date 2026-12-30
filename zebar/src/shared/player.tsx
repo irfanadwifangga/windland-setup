@@ -5,7 +5,7 @@ import type { AudioOutput, MediaOutput, MediaSession } from 'zebar';
 import { Pressable } from './Pressable';
 import { bouncy, emphasisScale } from './motion';
 import { runScript } from './scripts';
-import { useAlbumArt } from './media';
+import { shownSession, useAlbumArt } from './media';
 import { useMediaWatch } from './mediaWatch';
 import { appLabel, useAppVolume } from './appVolume';
 import { Card } from './Card';
@@ -134,7 +134,7 @@ export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined })
 
 export function MediaCard({ media, audio }: { media: MediaOutput | null | undefined; audio: AudioOutput | null | undefined }) {
   const { t } = useLang();
-  const session = media?.currentSession ?? null;
+  const session = shownSession(media);
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
   // The slider follows the playing app; without one Windows can see, the speakers' volume.
@@ -172,13 +172,13 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
       </div>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
-        <Pressable className="round-button" scale onClick={() => media.previous()} aria-label={t('media.previous')}>
+        <Pressable className="round-button" scale onClick={() => media.previous({ sessionId: session.sessionId })} aria-label={t('media.previous')}>
           <SkipBack size={18} />
         </Pressable>
-        <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause()} aria-label={session.isPlaying ? t('media.pause') : t('media.play')}>
+        <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause({ sessionId: session.sessionId })} aria-label={session.isPlaying ? t('media.pause') : t('media.play')}>
           {session.isPlaying ? <Pause size={22} /> : <Play size={22} />}
         </Pressable>
-        <Pressable className="round-button" scale onClick={() => media.next()} aria-label={t('media.next')}>
+        <Pressable className="round-button" scale onClick={() => media.next({ sessionId: session.sessionId })} aria-label={t('media.next')}>
           <SkipForward size={18} />
         </Pressable>
       </div>

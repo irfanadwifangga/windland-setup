@@ -14,18 +14,20 @@ use serde::Serialize;
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::GlobalSystemMediaTransportControlsSession as Session;
 
-use super::{read_art, read_timeline, timeline, track};
+use super::{app_id, pick, read_art, read_timeline, timeline, track};
 use crate::lifetime;
 
 /// Re-send the position this often while playing: browsers update it rarely, and a fresh
 /// anchor keeps the bar's local ticking honest. Paused tracks produce the same line: not sent.
+/// Also how soon another app that starts playing is noticed (only the followed app's own
+/// events arrive).
 const HEARTBEAT: Duration = Duration::from_secs(15);
 /// Players fire several events per change (title, then artist, then thumbnail...).
 const SETTLE: Duration = Duration::from_millis(150);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Change {
-    /// another app became the current media session (or the last one closed)
+    /// another app became the current media session, or apps opened or closed one
     Session,
     /// play / pause / seek / rate
     Playback,
@@ -104,8 +106,15 @@ pub fn run() {
         let _ = on_session.send(Change::Session);
         Ok(())
     }));
+    let on_sessions = sender.clone();
+    let _sessions_token = manager.SessionsChanged(&TypedEventHandler::new(move |_, _| {
+        let _ = on_sessions.send(Change::Session);
+        Ok(())
+    }));
 
     let mut subscription: Option<Subscription> = None;
+    // App of the followed session: a different pick (another app started playing) resubscribes.
+    let mut followed: Option<String> = None;
     let mut last_timeline = String::new();
     // The track whose cover we already sent; None = send (or retry) on the next track event.
     let mut art_sent_for: Option<(String, String)> = None;
@@ -113,10 +122,14 @@ pub fn run() {
     let mut started = false;
 
     loop {
-        if pending.contains(&Change::Session) {
+        let picked = pick(&manager).ok().flatten();
+        let picked_app = picked.as_ref().and_then(app_id);
+        if pending.contains(&Change::Session) || picked_app != followed {
             // Dropping the old subscription unregisters its handlers.
-            subscription = manager.GetCurrentSession().ok().and_then(|s| Subscription::new(s, &sender).ok());
+            subscription = picked.and_then(|s| Subscription::new(s, &sender).ok());
+            followed = picked_app;
             art_sent_for = None;
+            pending.push(Change::Session); // so the new app's cover is sent below
         }
 
         let timeline_line = match &subscription {
