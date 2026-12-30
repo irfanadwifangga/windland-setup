@@ -92,6 +92,62 @@ pub fn summary(days: &Days, day: &str, shown: usize) -> (u64, Vec<(String, App)>
     (total, list)
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WeekDay {
+    /// "2026-12-31"
+    pub day: String,
+    pub total: u64,
+    /// Seconds of each of the week's top apps (same order as `Week::apps`), then the rest.
+    pub split: Vec<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WeekApp {
+    pub exe: String,
+    pub name: String,
+    pub seconds: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Week {
+    /// Oldest first, today last; a day without use is there with 0.
+    pub days: Vec<WeekDay>,
+    /// The apps with the most time over those days, most first.
+    pub apps: Vec<WeekApp>,
+    pub total: u64,
+}
+
+/// The `n` days up to `today`, and the `top` apps of those days together; each day is split
+/// into those apps and the rest, for stacked bars.
+pub fn week(days: &Days, today: chrono::NaiveDate, n: u64, top: usize) -> Week {
+    let dates: Vec<String> = (0..n)
+        .rev()
+        .filter_map(|back| today.checked_sub_days(chrono::Days::new(back)))
+        .map(|date| date.format("%Y-%m-%d").to_string())
+        .collect();
+    let mut totals: IndexMap<String, (String, u64)> = IndexMap::new();
+    for apps in dates.iter().filter_map(|date| days.get(date)) {
+        for (key, app) in apps {
+            totals.entry(key.clone()).or_insert_with(|| (app.name.clone(), 0)).1 += app.seconds;
+        }
+    }
+    let mut ranked: Vec<WeekApp> = totals.into_iter().map(|(exe, (name, seconds))| WeekApp { exe, name, seconds }).collect();
+    ranked.sort_by(|a, b| b.seconds.cmp(&a.seconds).then_with(|| a.exe.cmp(&b.exe)));
+    ranked.truncate(top);
+    let week_days: Vec<WeekDay> = dates
+        .into_iter()
+        .map(|day| {
+            let apps = days.get(&day);
+            let total: u64 = apps.map_or(0, |apps| apps.values().map(|app| app.seconds).sum());
+            let mut split: Vec<u64> = ranked.iter().map(|top| apps.and_then(|apps| apps.get(&top.exe)).map_or(0, |app| app.seconds)).collect();
+            split.push(total - split.iter().sum::<u64>());
+            WeekDay { day, total, split }
+        })
+        .collect();
+    let total = week_days.iter().map(|day| day.total).sum();
+    Week { days: week_days, apps: ranked, total }
+}
+
 /// Exe name -> path of every app counted in the kept days, for icons of closed apps.
 pub fn known_paths() -> Vec<(String, String)> {
     let days: Days = store::read(FILE);
@@ -133,7 +189,10 @@ fn print(days: &Days) -> bool {
         .into_iter()
         .map(|(exe, app)| serde_json::json!({ "exe": exe, "name": app.name, "seconds": app.seconds }))
         .collect();
-    lifetime::print_line(&serde_json::json!({ "ok": true, "day": day, "total": total, "apps": apps, "count": count, "started": started }).to_string())
+    let week = week(days, chrono::Local::now().date_naive(), 7, 4);
+    lifetime::print_line(
+        &serde_json::json!({ "ok": true, "day": day, "total": total, "apps": apps, "count": count, "started": started, "week": week }).to_string(),
+    )
 }
 
 /// Is this process still the newest `apptime watch`? A bar reload starts a new one.
@@ -227,6 +286,27 @@ mod version {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seven_days_with_top_apps_and_the_rest() {
+        let mut days = Days::new();
+        add(&mut days, "2026-12-30", "fl64.exe", || "FL Studio".into(), 3600, 0);
+        add(&mut days, "2026-12-30", "zed.exe", || "Zed".into(), 600, 0);
+        add(&mut days, "2026-12-31", "zed.exe", || "Zed".into(), 1200, 0);
+        add(&mut days, "2026-12-31", "discord.exe", || "Discord".into(), 300, 0);
+        add(&mut days, "2026-12-20", "fl64.exe", || "FL Studio".into(), 9999, 0); // older than a week
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+        let week = week(&days, today, 7, 2);
+        assert_eq!(week.days.len(), 7);
+        assert_eq!(week.days[0].day, "2026-12-25");
+        assert_eq!(week.days[0].total, 0);
+        assert_eq!(week.days[0].split, [0, 0, 0]);
+        let names: Vec<&str> = week.apps.iter().map(|app| app.exe.as_str()).collect();
+        assert_eq!(names, ["fl64.exe", "zed.exe"]);
+        assert_eq!(week.days[5].split, [3600, 600, 0]);
+        assert_eq!(week.days[6].split, [0, 1200, 300]); // Discord is not top 2: in the rest
+        assert_eq!(week.total, 3600 + 600 + 1200 + 300);
+    }
 
     #[test]
     fn keys_are_lower_case_file_names() {

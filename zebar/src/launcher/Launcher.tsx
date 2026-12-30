@@ -15,6 +15,8 @@ import {
   Download,
   Gauge,
   OctagonX,
+  PackageCheck,
+  Globe,
   Timer,
   Volume2,
   Pipette,
@@ -166,6 +168,8 @@ const COMMANDS: Command[] = [
   { id: 'downloads', label: 'launcher.cmd.downloads', words: 'download downloads unduhan dl file terbaru', icon: Download, query: 'dl ', run: () => {} },
   { id: 'kill', label: 'launcher.cmd.kill', words: 'kill tutup paksa force close hang macet not responding', icon: OctagonX, query: 'kill ', run: () => {} },
   { id: 'output', label: 'launcher.cmd.output', words: 'output audio speaker headphone sound suara device', icon: Volume2, query: 'output ', run: () => {} },
+  { id: 'updates', label: 'launcher.cmd.updates', words: 'update upgrade winget versi baru app install', icon: PackageCheck, query: 'update ', run: () => {} },
+  { id: 'web', label: 'launcher.cmd.web', words: 'google search cari web youtube yt github gh npm browser', icon: Globe, query: 'g ', run: () => {} },
   { id: 'ci', label: 'launcher.cmd.ci', words: 'ci github actions build workflow status', icon: Gauge, query: 'ci ', run: () => {} },
   // Both open a list inside the launcher (handled in pick).
   { id: 'notes', label: 'launcher.cmd.notes', words: 'note notes catatan catat memo quick', icon: StickyNote, run: () => {} },

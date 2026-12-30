@@ -10,6 +10,15 @@ export interface AppTimeEntry {
   seconds: number;
 }
 
+/** The last seven days, from the same watch. */
+export interface AppTimeWeek {
+  /** Oldest first, today last; days without use have total 0. */
+  days: { day: string; total: number; split: number[] }[];
+  /** The week's top apps; each day's split has one number per app, then the rest. */
+  apps: { exe: string; name: string; seconds: number }[];
+  total: number;
+}
+
 export interface AppTime {
   day: string;
   /** Seconds of use today, all apps together. */
@@ -20,6 +29,7 @@ export interface AppTime {
   count: number;
   /** Unix seconds when today's use began, 0 when unknown. */
   started: number;
+  week: AppTimeWeek | null;
 }
 
 /**
@@ -32,7 +42,7 @@ export function useAppTime(): AppTime | null {
     let stop: (() => void) | undefined;
     let cancelled = false;
     watchScript<{ ok: boolean } & Partial<AppTime>>('apptime', result => {
-      if (result.ok && result.day) setAppTime({ day: result.day, total: result.total ?? 0, apps: result.apps ?? [], count: result.count ?? 0, started: result.started ?? 0 });
+      if (result.ok && result.day) setAppTime({ day: result.day, total: result.total ?? 0, apps: result.apps ?? [], count: result.count ?? 0, started: result.started ?? 0, week: result.week ?? null });
     })
       .then(kill => (cancelled ? kill() : (stop = kill)))
       .catch(() => {});

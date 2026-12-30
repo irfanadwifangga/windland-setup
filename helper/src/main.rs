@@ -1,5 +1,6 @@
 mod apptime;
 mod audio;
+mod browser;
 mod calendar;
 mod ci;
 mod clipboard;
@@ -31,6 +32,8 @@ mod store;
 mod terminal;
 mod timers;
 mod volume;
+mod web;
+mod winget;
 mod zoom;
 
 fn main() {
@@ -58,6 +61,7 @@ fn main() {
         ["timer", rest @ ..] => timers::run(rest),
         ["audio", rest @ ..] => audio::run(rest),
         ["notify", rest @ ..] => terminal::notify(rest),
+        ["browser", rest @ ..] => browser::run(rest),
         ["terminal", rest @ ..] => terminal::run(rest),
         ["doctor"] => doctor::run(),
         ["log"] => log::show(),

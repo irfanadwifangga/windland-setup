@@ -63,6 +63,10 @@ pub fn run(args: &[&str]) {
         ["outputs"] => crate::outputs::print(),
         ["output", id] => crate::outputs::set(id),
         ["ci", rest @ ..] => crate::ci::run(rest),
+        ["web", rest @ ..] => crate::web::run(rest),
+        ["updates"] => crate::winget::print(),
+        ["update", id] => crate::winget::update(Some(id)),
+        ["update-all"] => crate::winget::update(None),
         ["copy", id] => crate::clipboard::copy(id),
         ["open", id] => {
             if crate::recent::open(id) {

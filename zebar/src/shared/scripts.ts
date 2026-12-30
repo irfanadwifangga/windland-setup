@@ -60,7 +60,11 @@ export function openNotificationTarget(item: { launch: string | null; appId: str
   return true;
 }
 
-/** Opens a web link in the default browser. Only http(s) is allowed (see zpack.json). */
+/**
+ * Opens a web link in your browser. `windland browser` finds it itself: after a debloat the
+ * Windows https association can point at a removed Edge (see helper/src/browser.rs).
+ * Only http(s) is allowed (see zpack.json).
+ */
 export function openUrl(url: string) {
-  return zebar.shellExec('explorer', url);
+  return zebar.shellExec('windland', ['browser', url]);
 }

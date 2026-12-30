@@ -1650,3 +1650,80 @@ button.event-pinned:hover {
   gap: 1.5px;
   flex: none;
 }
+
+/* Today / 7 days switch in the card title. */
+.apptime-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.apptime-toggle button {
+  border: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--on-surface-variant, rgb(255 255 255 / 0.6));
+  background: transparent;
+  cursor: pointer;
+}
+
+.apptime-toggle button.apptime-toggle-on {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* Seven stacked bars, today on the right. */
+.apptime-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  height: 120px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.apptime-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.apptime-week-bar {
+  width: 100%;
+  max-width: 28px;
+  min-height: 2px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.apptime-week-bar > span {
+  display: block;
+  width: 100%;
+  background: var(--slice);
+}
+
+.apptime-week-label {
+  font-size: 11px;
+  color: var(--on-surface-variant, rgb(255 255 255 / 0.6));
+}
+
+.apptime-week-today .apptime-week-label {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+.apptime-week-summary {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 10px;
+}

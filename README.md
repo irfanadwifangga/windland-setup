@@ -175,6 +175,9 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] Close a stuck app from the launcher (`kill discord`): Enter twice force-closes every process of that app (Windows' own and Windland's are never listed)
 - [x] Sound output in the launcher (`output`): switch the Windows default device (apps on ASIO, like AIMP on an interface, keep their own)
 - [x] GitHub Actions status in the launcher (`ci`): the latest run of each recent repo on GitHub (`gh` when signed in, so private repos too), Enter opens it
+- [x] Web search from the launcher: `g ...` Google, `yt ...` YouTube, `gh ...` GitHub, `npm ...` npm
+- [x] App updates in the launcher (`update`): what winget can update; Enter updates one (or all) in a terminal you can see
+- [x] Time per app over the last 7 days on the dashboard (switch between Today and 7 days)
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

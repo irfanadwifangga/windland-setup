@@ -75,9 +75,9 @@ fn open(id: &str) {
     if !run.url.starts_with("https://github.com/") {
         return output::print_error("not a GitHub link");
     }
-    match std::process::Command::new("explorer.exe").arg(&run.url).spawn() {
+    match crate::browser::open(&run.url) {
         Ok(_) => println!("{}", serde_json::json!({ "ok": true })),
-        Err(error) => output::print_error(&error.to_string()),
+        Err(error) => output::print_error(&error),
     }
 }
 

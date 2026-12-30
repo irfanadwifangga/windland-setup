@@ -14,6 +14,9 @@ import {
   LoaderCircle,
   Package,
   Speaker,
+  Search,
+  PackageCheck,
+  PackagePlus,
   Timer,
   Volume2,
 } from 'lucide-react';
@@ -67,18 +70,31 @@ const DOWNLOADS = /^\s*(?:dl|downloads?|unduhan)(?:\s+([\s\S]*))?$/i;
 const KILL = /^\s*(?:kill|tutup)\s([\s\S]*)$/i;
 const OUTPUT = /^\s*(?:output|speaker)(?:\s+([\s\S]*))?$/i;
 const CI = /^\s*(?:ci|actions)(?:\s+([\s\S]*))?$/i;
+const UPDATES = /^\s*(?:update|updates|upgrade|winget)(?:\s+([\s\S]*))?$/i;
+/** "g ...", "yt ...", "gh ...", "npm ...": a search on that site. */
+const WEB: [RegExp, string, string][] = [
+  [/^\s*g\s+([\s\S]+)$/i, 'google', 'Google'],
+  [/^\s*yt\s+([\s\S]+)$/i, 'youtube', 'YouTube'],
+  [/^\s*gh\s+([\s\S]+)$/i, 'github', 'GitHub'],
+  [/^\s*npm\s+([\s\S]+)$/i, 'npm', 'npm'],
+];
 /** Seconds a first Enter on "kill" waits for the second one. */
 const KILL_CONFIRM_MS = 4000;
 
-type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci';
+type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci' | 'updates' | 'web';
 
-export function modeOf(query: string): { name: ModeName; text: string } | null {
+export function modeOf(query: string): { name: ModeName; text: string; engine?: [string, string] } | null {
+  for (const [pattern, engine, label] of WEB) {
+    const match = query.match(pattern);
+    if (match) return { name: 'web', text: match[1].trim(), engine: [engine, label] };
+  }
   const tests: [ModeName, RegExp][] = [
     ['timer', TIMER],
     ['downloads', DOWNLOADS],
     ['kill', KILL],
     ['output', OUTPUT],
     ['ci', CI],
+    ['updates', UPDATES],
   ];
   for (const [name, pattern] of tests) {
     const match = query.match(pattern);
@@ -120,7 +136,15 @@ interface CiEntry {
   at: number;
 }
 
+interface UpdateEntry {
+  id: string;
+  name: string;
+  version: string;
+  available: string;
+}
+
 interface Lists {
+  updates: UpdateEntry[];
   timers: TimerEntry[];
   downloads: DownloadEntry[];
   running: RunningEntry[];
@@ -128,7 +152,7 @@ interface Lists {
   ci: CiEntry[];
 }
 
-const EMPTY: Lists = { timers: [], downloads: [], running: [], outputs: [], ci: [] };
+const EMPTY: Lists = { updates: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
 const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
 const plain = (text: string) => text.toLowerCase();
 
@@ -177,7 +201,9 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
   const armed = useRef<{ name: string; at: number } | null>(null);
 
   const load = useCallback(async (name: ModeName) => {
-    const calls: Record<ModeName, [string[], keyof Lists, string]> = {
+    if (name === 'web') return;
+    const calls: Record<Exclude<ModeName, 'web'>, [string[], keyof Lists, string]> = {
+      updates: [['updates'], 'updates', 'updates'],
       timer: [['timers'], 'timers', 'timers'],
       downloads: [['downloads'], 'downloads', 'files'],
       kill: [['running'], 'running', 'apps'],
@@ -215,6 +241,65 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
     const after = <T,>(task: Promise<T>, done: (value: T) => void) => void task.then(done).catch(() => {});
 
     switch (mode.name) {
+      case 'web': {
+        const [engine, label] = mode.engine ?? ['google', 'Google'];
+        const rows: ExtraRow[] = text
+          ? [
+              {
+                kind: 'extra',
+                key: `web:${engine}`,
+                title: text,
+                keywords: '',
+                icon: <Search size={18} />,
+                subtitle: t('launcher.searchOn', { site: label }),
+                action: t('launcher.open'),
+                run: () => {
+                  close(false);
+                  void runScript('launcher', ['web', engine, toHex(text)]).catch(() => {});
+                },
+              },
+            ]
+          : [];
+        return { title: t('launcher.web'), rows, empty: t('launcher.empty'), hints: [] };
+      }
+
+      case 'updates': {
+        const all: ExtraRow = {
+          kind: 'extra',
+          key: 'update-all',
+          title: t('launcher.updateAll', { n: lists.updates.length }),
+          keywords: '',
+          icon: <PackageCheck size={18} />,
+          subtitle: t('launcher.updateInTerminal'),
+          action: t('launcher.update'),
+          run: () => {
+            close(false);
+            void runScript('launcher', ['update-all']).catch(() => {});
+          },
+        };
+        const rows = lists.updates
+          .filter(update => !find || plain(`${update.name} ${update.id}`).includes(find))
+          .map<ExtraRow>(update => ({
+            kind: 'extra',
+            key: `update:${update.id}`,
+            title: update.name,
+            keywords: '',
+            icon: <PackagePlus size={18} />,
+            subtitle: t('launcher.kindUpdate', { from: update.version, to: update.available, id: update.id }),
+            action: t('launcher.update'),
+            run: () => {
+              close(false);
+              void runScript('launcher', ['update', update.id]).catch(() => {});
+            },
+          }));
+        return {
+          title: t('launcher.updates'),
+          rows: rows.length > 1 && !find ? [all, ...rows] : rows,
+          empty: loading ? t('launcher.updatesLoading') : t('launcher.noUpdates'),
+          hints: [],
+        };
+      }
+
       case 'timer': {
         const parsed = parseTimer(text);
         const rows: ExtraRow[] = [];
@@ -380,5 +465,5 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
         return { title: t('launcher.ci'), rows, empty: loading ? t('launcher.ciLoading') : t('launcher.noCi'), hints: [] };
       }
     }
-  }, [mode?.name, mode?.text, lists, loading, now, t, locale, close, setQuery, notify, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode?.name, mode?.text, mode?.engine?.[0], lists, loading, now, t, locale, close, setQuery, notify, load]); // eslint-disable-line react-hooks/exhaustive-deps
 }
