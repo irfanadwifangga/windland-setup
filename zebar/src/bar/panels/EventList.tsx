@@ -1,4 +1,4 @@
-import { CalendarClock, MapPin } from 'lucide-react';
+import { CalendarClock, MapPin, Pin } from 'lucide-react';
 import { calendarColor, eventsOn, isUpcoming, timeLabel, type CalendarState } from '../../shared/calendar';
 import { useLang } from '../../shared/i18n';
 
@@ -16,11 +16,23 @@ export function CalendarStatus({ state }: { state: CalendarState }) {
   return null;
 }
 
+interface EventListProps {
+  state: CalendarState;
+  day: Date;
+  upcomingOnly?: boolean;
+  limit?: number;
+  emptyText: string;
+  /** Id of the event shown next to the clock, if one was picked. */
+  pinned?: string | null;
+  /** Clicking an event pins it to the clock (again: unpins). Without it, events are not clickable. */
+  onPin?: (id: string) => void;
+}
+
 /**
  * Events of one day. With `upcomingOnly`, finished events are hidden.
  * `limit` caps the list and shows "+N more".
  */
-export function EventList({ state, day, upcomingOnly = false, limit, emptyText }: { state: CalendarState; day: Date; upcomingOnly?: boolean; limit?: number; emptyText: string }) {
+export function EventList({ state, day, upcomingOnly = false, limit, emptyText, pinned, onPin }: EventListProps) {
   const { t, locale } = useLang();
   if (state.status !== 'ready') return <CalendarStatus state={state} />;
 
@@ -36,8 +48,12 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText }
     <ul className="events">
       {shown.map(event => {
         const ongoing = !event.allDay && new Date(event.start) <= now && new Date(event.end) > now;
-        return (
-          <li key={event.id} className={`event ${ongoing ? 'event-now' : ''}`}>
+        const isPinned = pinned === event.id;
+        // A finished event cannot be shown next to the clock (the bar only shows what is still ahead).
+        const canPin = onPin && isUpcoming(event, now);
+        const classes = ['event', ongoing ? 'event-now' : '', canPin ? 'event-pinnable' : '', isPinned ? 'event-pinned' : ''].join(' ');
+        const body = (
+          <>
             <span className="event-bar" style={{ background: calendarColor(event.calendar) }} aria-hidden />
             <div className="event-body">
               <span className="event-title">{event.title}</span>
@@ -52,6 +68,23 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText }
                 )}
               </span>
             </div>
+            {isPinned && <Pin size={13} className="event-pin" aria-hidden />}
+          </>
+        );
+        return (
+          <li key={event.id}>
+            {canPin ? (
+              <button
+                className={classes}
+                onClick={() => onPin?.(event.id)}
+                aria-pressed={isPinned}
+                title={isPinned ? t('calendar.unpin') : t('calendar.pin')}
+              >
+                {body}
+              </button>
+            ) : (
+              <div className={classes}>{body}</div>
+            )}
           </li>
         );
       })}

@@ -20,6 +20,9 @@ interface DashboardPanelProps {
   time: string | undefined;
   date: string | undefined;
   calendar: CalendarState;
+  /** Event picked to show next to the clock (see usePinnedEvent). */
+  pinnedEvent: string | null;
+  onPinEvent: (id: string) => void;
   notifications: NotificationsState;
   timers: Timers;
   /** Current page; owned by the bar because the panel's width depends on it. */
@@ -53,7 +56,7 @@ export function dashboardWidth(page: number) {
  * The pages sit side by side on one strip that slides while the panel widens or narrows
  * (same spring, no fade). Switch with the dots, by dragging sideways, or with Left/Right.
  */
-export function DashboardPanel({ glazewm, weather, city, time, date, calendar, notifications, timers, page, onPageChange, onDone }: DashboardPanelProps) {
+export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
   const { t } = useLang();
   const [dragging, setDragging] = useState(false);
@@ -132,7 +135,7 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, n
             <NotificationsCard state={hidden.visible} limit={3} onHide={hidden.hide} onHideAll={hidden.hideAll} onOpened={onDone} />
           </div>
           <div className="dashboard-page" style={{ width: widths[1] }} inert={page !== 1}>
-            <Calendar state={calendar} />
+            <Calendar state={calendar} pinned={pinnedEvent} onPin={onPinEvent} />
           </div>
           <div className="dashboard-page" style={{ width: widths[2] }} inert={page !== 2}>
             <FocusPage timers={timers} />

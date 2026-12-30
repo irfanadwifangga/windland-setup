@@ -19,9 +19,10 @@ const MAX_DOTS = 4;
 /**
  * Wide layout: month grid on the left, the selected day's events on the right.
  * Every day gets one dot per event, in its calendar's colour; today is a filled rounded square.
- * Arrows browse months; the title jumps back to today.
+ * Arrows browse months; the title jumps back to today. Clicking an event shows it next to the
+ * clock (clicking it again goes back to the automatic one).
  */
-export function Calendar({ state }: { state: CalendarState }) {
+export function Calendar({ state, pinned, onPin }: { state: CalendarState; pinned: string | null; onPin: (id: string) => void }) {
   const { t, locale } = useLang();
   const today = new Date();
   const [offset, setOffset] = useState(0); // months away from the current one
@@ -113,7 +114,7 @@ export function Calendar({ state }: { state: CalendarState }) {
               <div className="calendar-agenda-count">{selectedCount === 1 ? t('calendar.oneEvent') : selectedCount ? t('calendar.eventCount', { count: selectedCount }) : t('calendar.free')}</div>
             )}
           </div>
-          <EventList state={state} day={selected} emptyText={t('calendar.noEvents')} />
+          <EventList state={state} day={selected} emptyText={t('calendar.noEvents')} pinned={pinned} onPin={onPin} />
         </div>
       </div>
     </Card>

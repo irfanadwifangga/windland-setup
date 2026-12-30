@@ -20,7 +20,7 @@ import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
 import { Island } from './Island';
 import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
 import { ProgressRing } from '../shared/ProgressRing';
-import { eventInBar } from '../shared/calendar';
+import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 import { useLang } from '../shared/i18n';
@@ -60,7 +60,15 @@ export function Bar() {
   const timers = useTimers();
   const busyTimer = activeTool(timers);
   // Recomputed whenever the clock output changes (each minute).
-  const upcoming = calendar.state.status === 'ready' ? eventInBar(calendar.state.events, t) : null;
+  // An event picked in the dashboard wins; when it has ended, the automatic one is back.
+  const pinnedEvent = usePinnedEvent();
+  const events = calendar.state.status === 'ready' ? calendar.state.events : null;
+  const pinned = events ? pinnedInBar(events, pinnedEvent.pinned, t, locale) : null;
+  const upcoming = pinned ?? (events ? eventInBar(events, t) : null);
+  // Forget a pin once its event is over (or gone), so a restart does not bring it back.
+  useEffect(() => {
+    if (events && pinnedEvent.pinned && !pinned) pinnedEvent.pin(null);
+  }, [events, pinnedEvent.pinned, pinned]);
 
   /** Opens the dashboard on `page` (always anchored on the clock), or closes it. */
   function toggleDashboard(anchor: HTMLElement, page: number) {
@@ -113,6 +121,7 @@ export function Bar() {
             open={isOpen('dashboard')}
             timerDone={timers.done}
             event={upcoming}
+            pinned={pinned !== null}
             onToggle={anchor => toggleDashboard(anchor, 0)}
           />
         </div>
@@ -180,6 +189,8 @@ export function Bar() {
             weather={output.weather}
             city={output.ip?.approxCity}
             calendar={calendar.state}
+            pinnedEvent={pinnedEvent.pinned}
+            onPinEvent={pinnedEvent.toggle}
             notifications={notifications.state}
             time={output.clock?.formatted}
             date={dateLong}

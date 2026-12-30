@@ -139,3 +139,57 @@ export function eventInBar(events: CalendarEvent[], t: Translate, now = new Date
   const minutes = Math.max(1, Math.round((next.start - at) / 60_000));
   return { event: next.event, label: t('calendar.inMinutes', { minutes }) };
 }
+
+const PINNED_KEY = 'windland:calendar:pinned';
+
+/**
+ * The event picked in the dashboard's agenda to show next to the clock instead of the
+ * automatic "on now / within the hour" one. Saved by occurrence id, so it survives a bar
+ * restart. Picking the same event again unpins it.
+ */
+export function usePinnedEvent() {
+  const [pinned, setPinned] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(PINNED_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const pin = useCallback((id: string | null) => {
+    setPinned(id);
+    try {
+      if (id) localStorage.setItem(PINNED_KEY, id);
+      else localStorage.removeItem(PINNED_KEY);
+    } catch {
+      // ignore: the pin then only lasts until the bar restarts
+    }
+  }, []);
+
+  const toggle = useCallback((id: string) => pin(pinned === id ? null : id), [pin, pinned]);
+  return { pinned, pin, toggle };
+}
+
+/**
+ * The pinned event with its label for the bar, or null when nothing is pinned or the event
+ * is gone (ended, or no longer in the calendar).
+ *   on now: "happening now", within the hour: "in 12 min", today: "14:30",
+ *   another day: "Fri 2 Jan, 14:30" (all-day: "Fri 2 Jan").
+ */
+export function pinnedInBar(events: CalendarEvent[], id: string | null, t: Translate, locale: string, now = new Date()) {
+  if (!id) return null;
+  const event = events.find(e => e.id === id);
+  if (!event || endOf(event) <= now) return null;
+  const start = startOf(event);
+  const at = now.getTime();
+  let label: string;
+  if (start.getTime() <= at) label = t('calendar.ongoing');
+  else if (!event.allDay && start.getTime() - at <= SOON_MS) label = t('calendar.inMinutes', { minutes: Math.max(1, Math.round((start.getTime() - at) / 60_000)) });
+  else {
+    const time = start.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    const day = start.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+    const today = dayKey(start) === dayKey(now);
+    label = event.allDay ? day : today ? time : `${day}, ${time}`;
+  }
+  return { event, label };
+}

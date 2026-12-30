@@ -288,6 +288,11 @@
   color: var(--on-surface-variant);
 }
 
+.island-pin {
+  flex: none;
+  color: var(--primary);
+}
+
 .island-event-title {
   max-width: 150px;
   overflow: hidden;

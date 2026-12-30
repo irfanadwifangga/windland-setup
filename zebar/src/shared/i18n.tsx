@@ -46,6 +46,8 @@ const en = {
   'calendar.failed': 'Calendar failed to load: {message}',
   'calendar.allDay': 'All day',
   'calendar.more': '+{count} more',
+  'calendar.pin': 'Show this event next to the clock',
+  'calendar.unpin': 'Stop showing it next to the clock',
   'calendar.ongoing': 'happening now',
   'calendar.inMinutes': 'in {minutes} min',
 
@@ -224,6 +226,8 @@ const id: Record<Key, string> = {
   'calendar.failed': 'Kalender gagal dimuat: {message}',
   'calendar.allDay': 'Seharian',
   'calendar.more': '+{count} lainnya',
+  'calendar.pin': 'Tampilkan acara ini di samping jam',
+  'calendar.unpin': 'Berhenti tampil di samping jam',
   'calendar.ongoing': 'sedang berlangsung',
   'calendar.inMinutes': '{minutes} mnt lagi',
 
