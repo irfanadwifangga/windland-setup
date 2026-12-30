@@ -103,6 +103,14 @@ binding_modes:
       - commands: ["wm-disable-binding-mode --name cheatsheet"]
         bindings: ["escape", "alt+oem_question"]
 
+  # alt+space: the Windland launcher (a Zebar widget) opens and turns this mode off again at
+  # once. Esc here is only a way out if the launcher is not running.
+  - name: "launcher"
+    display_name: "Launcher"
+    keybindings:
+      - commands: ["wm-disable-binding-mode --name launcher"]
+        bindings: ["escape", "alt+space"]
+
   - name: "resize"
     keybindings:
       - commands: ["resize --width -2%"]
@@ -175,6 +183,9 @@ keybindings:
     bindings: ["alt+shift+e"]
   - commands: ["wm-enable-binding-mode --name cheatsheet"]
     bindings: ["alt+oem_question"]
+  # Launcher: apps, open windows and Windland commands; again closes it.
+  - commands: ["wm-enable-binding-mode --name launcher"]
+    bindings: ["alt+space"]
   # Quiet mode by hand: toasts wait until it is off again (the bar shows a moon meanwhile).
   - commands: ['shell-exec --hide-window windland quiet toggle']
     bindings: ["alt+shift+q"]

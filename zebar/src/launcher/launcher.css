@@ -1,0 +1,186 @@
+/* Alt+Space launcher: one card, search on top, results below, keys at the bottom. */
+.launcher-root {
+  height: 100%;
+  padding: 12px 20px 28px;
+}
+
+.launcher {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  border-radius: var(--radius-panel);
+  background: rgb(29 27 32 / 0.94);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow:
+    0 18px 48px rgb(0 0 0 / 0.45),
+    0 2px 8px rgb(0 0 0 / 0.3);
+  overflow: hidden;
+  transform-origin: top center;
+}
+
+.launcher-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.launcher-search-icon {
+  color: var(--on-surface-variant);
+  flex: none;
+}
+
+.launcher-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: 18px;
+  user-select: text;
+}
+
+.launcher-input::placeholder {
+  color: var(--outline);
+}
+
+.launcher kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: 11px;
+}
+
+.launcher-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+}
+
+.launcher-section + .launcher-section {
+  margin-top: 4px;
+}
+
+.launcher-section-title {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.launcher-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 12px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.launcher-row-selected {
+  background: var(--secondary-container);
+}
+
+.launcher-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--on-surface-variant);
+}
+
+.launcher-icon img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.launcher-icon-command {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.launcher-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.launcher-title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.launcher-title mark {
+  background: none;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.launcher-row-selected .launcher-title mark {
+  color: var(--on-secondary-container);
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-underline-offset: 3px;
+}
+
+.launcher-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.launcher-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 12px;
+  color: var(--on-secondary-container);
+}
+
+.launcher-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.launcher-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.launcher-foot kbd {
+  margin-right: 2px;
+}
+
+.launcher-foot-brand {
+  margin-left: auto;
+  color: var(--outline);
+}

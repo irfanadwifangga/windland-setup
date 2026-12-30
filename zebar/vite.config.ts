@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Two widgets: dist/bar.html (panels live inside the bar's own window) and dist/toast.html.
+// Three widgets: dist/bar.html (panels live inside the bar's own window), dist/toast.html and
+// dist/launcher.html (Alt+Space).
 export default defineConfig({
   plugins: [react()],
   base: './',
@@ -15,6 +16,7 @@ export default defineConfig({
       input: {
         bar: resolve(import.meta.dirname, 'bar.html'),
         toast: resolve(import.meta.dirname, 'toast.html'),
+        launcher: resolve(import.meta.dirname, 'launcher.html'),
       },
     },
   },

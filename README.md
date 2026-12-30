@@ -126,6 +126,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+e` | Quit GlazeWM |
 | `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
 | `alt+shift+q` | Quiet mode on/off by hand: toasts wait until it is off (a moon shows in the bar) |
+| `alt+space` | Launcher: apps, open windows and Windland commands (again or `esc` closes it) |
 
 In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
 
@@ -134,7 +135,8 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - `alt+enter` is also "fullscreen" in some games and apps; GlazeWM grabs it first.
 - No animations or blur like Hyprland; Windows does not expose its compositor.
 - Elevated (admin) windows cannot be managed unless GlazeWM also runs elevated.
-- Pause the WM (`alt+shift+p`) before playing games with anti-cheat.
+- Game mode pauses GlazeWM while a game is in front; for a game outside Steam, Epic, Riot,
+  HoYoPlay, Xbox or GOG folders, add its exe to `game.apps` in `%APPDATA%\windland\settings.json`.
 - Window borders need Windows 11.
 - WinRust overlaps: do not press `ctrl+alt+t` (WinRust's own tiling) or use
   `win+ctrl+1/2/3` (Windows virtual desktops) while GlazeWM runs; use `alt+1..9` instead.
@@ -160,6 +162,9 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast
 - [x] `windland layout save` / `restore`: put every app back on its workspace
 - [x] UI language setting: English / Indonesian (system panel), shared by the bar and the toasts
+- [x] Launcher (`alt+space`): Start menu apps with their icons, open windows, Windland commands; typos and initials match, often used comes first
+- [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
+- [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 
 ### Small things (later)
 

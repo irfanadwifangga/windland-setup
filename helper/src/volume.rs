@@ -144,7 +144,20 @@ fn sessions_of(app: &str) -> windows::core::Result<Vec<ISimpleAudioVolume>> {
         .collect())
 }
 
+/// Processes that play this app's sound (an app can have several, a browser's audio runs in a
+/// helper process). For the visualizer, which listens to them alone.
+pub fn pids_of(app: &str) -> Vec<u32> {
+    let wanted = app_key(app);
+    all_sessions()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|session| session.pid != 0 && session.process.as_deref().is_some_and(|name| app_key(name) == wanted))
+        .map(|session| session.pid)
+        .collect()
+}
+
 struct Session {
+    pid: u32,
     /// exe path; None for system sounds (pid 0) or a process we may not look at
     process: Option<String>,
     volume: ISimpleAudioVolume,
@@ -167,7 +180,7 @@ fn all_sessions() -> windows::core::Result<Vec<Session>> {
                 let Ok(control) = session.cast::<IAudioSessionControl2>() else { continue };
                 let pid = control.GetProcessId().unwrap_or(0);
                 let process = if pid == 0 { None } else { process_name(pid) };
-                found.push(Session { process, volume: session.cast::<ISimpleAudioVolume>()? });
+                found.push(Session { pid, process, volume: session.cast::<ISimpleAudioVolume>()? });
             }
         }
     }
@@ -193,6 +206,10 @@ fn list() -> String {
     for session in &sessions {
         let Some(path) = session.process.as_deref() else { continue }; // system sounds
         let app = path.rsplit('\\').next().unwrap_or(path).to_string();
+        // The visualizer listening (`windland audio watch`) is a session too: not an app to mix.
+        if app_key(&app) == "windland" {
+            continue;
+        }
         // SAFETY: plain COM getters on a live interface.
         let Ok((level, muted)) = (unsafe { session.volume.GetMasterVolume().and_then(|l| Ok((l, session.volume.GetMute()?.as_bool()))) }) else {
             continue;

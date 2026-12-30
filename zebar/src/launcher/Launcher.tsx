@@ -1,0 +1,368 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  CornerDownLeft,
+  History,
+  Keyboard,
+  LayoutGrid,
+  Maximize2,
+  Moon,
+  RefreshCw,
+  Save,
+  Search,
+  type LucideIcon,
+} from 'lucide-react';
+import * as zebar from 'zebar';
+import type { Window } from 'glazewm';
+import { useProviders } from '../shared/useProviders';
+import { appIcon, windowsIn } from '../shared/apps';
+import { runScript } from '../shared/scripts';
+import { useLang, type Key } from '../shared/i18n';
+import { snappy } from '../shared/motion';
+import { highlight, rank, type Ranked } from './search';
+import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
+
+/** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
+const MODE = 'launcher';
+const MAX_RESULTS = 9;
+const MAX_RECENT = 6;
+const MAX_WINDOWS = 5;
+
+const providers = zebar.createProviderGroup({ glazewm: { type: 'glazewm' } });
+
+interface AppEntry {
+  id: string;
+  name: string;
+  icon: string | null;
+}
+
+interface AppsResult {
+  ok: boolean;
+  apps?: AppEntry[];
+  usage?: Record<string, number>;
+}
+
+type Item =
+  | { kind: 'app'; key: string; title: string; keywords?: string; app: AppEntry }
+  | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
+  | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
+
+interface Command {
+  id: string;
+  label: Key;
+  words: string;
+  icon: LucideIcon;
+  /** Runs after the launcher has closed and the previous window has the focus again. */
+  run: (glazewm: (command: string) => void) => void;
+}
+
+const windland = (...args: string[]) => void zebar.shellExec('windland', args).catch(() => {});
+
+const COMMANDS: Command[] = [
+  { id: 'quiet', label: 'launcher.cmd.quiet', words: 'quiet tenang dnd focus mute', icon: Moon, run: () => windland('quiet', 'toggle') },
+  { id: 'zoom', label: 'launcher.cmd.zoom', words: 'zoom maximize besar fullscreen', icon: Maximize2, run: () => windland('zoom') },
+  { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
+  { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
+  { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
+  { id: 'cheatsheet', label: 'launcher.cmd.cheatsheet', words: 'shortcut keys keybindings cheatsheet', icon: Keyboard, run: glazewm => glazewm('wm-enable-binding-mode --name cheatsheet') },
+  { id: 'reload', label: 'launcher.cmd.reload', words: 'reload restart muat ulang glazewm zebar bar', icon: RefreshCw, run: glazewm => glazewm('wm-reload-config') },
+];
+
+/** Usage keys only allow a few characters (see `windland launcher used`). */
+const usageName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 80) || 'x';
+const loose = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function Launcher() {
+  const { t } = useLang();
+  const output = useProviders(providers);
+  const glazewm = output.glazewm;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(0);
+  const [apps, setApps] = useState<AppEntry[]>([]);
+  const [usage, setUsage] = useState<Record<string, number>>({});
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  // The window that had the focus before Alt+Space: it gets it back on Esc.
+  const previous = useRef<string | null>(null);
+  const openRef = useRef(false);
+
+  const loadApps = useCallback(async () => {
+    try {
+      const result = await runScript<AppsResult>('launcher', ['apps']);
+      if (result.ok) {
+        setApps(result.apps ?? []);
+        setUsage(result.usage ?? {});
+      }
+    } catch {
+      // keep the last list
+    }
+  }, []);
+
+  useEffect(() => {
+    void placeLauncher(false);
+    void loadApps();
+  }, [loadApps]);
+
+  const runGlaze = useCallback(
+    (command: string) => {
+      void glazewm?.runCommand(command).catch(() => {});
+    },
+    [glazewm],
+  );
+
+  const close = useCallback(
+    (refocus: boolean) => {
+      if (!openRef.current) return;
+      openRef.current = false;
+      setOpen(false);
+      setQuery('');
+      setSelected(0);
+      if (refocus && previous.current) runGlaze(`focus --container-id ${previous.current}`);
+      // Let the card fade out before the window leaves the screen.
+      window.setTimeout(() => {
+        if (!openRef.current) void placeLauncher(false);
+      }, 140);
+    },
+    [runGlaze],
+  );
+
+  const show = useCallback(async () => {
+    const focused = glazewm?.focusedContainer;
+    previous.current = focused && focused.type === 'window' ? focused.id : null;
+    openRef.current = true;
+    setOpen(true);
+    await placeLauncher(true);
+    await takeFocus();
+    inputRef.current?.focus();
+    void loadApps(); // new apps, fresh usage
+  }, [glazewm, loadApps]);
+
+  // Alt+Space turns on the "launcher" binding mode: toggle, then turn the mode off again.
+  const modeOn = !!glazewm?.bindingModes.some(mode => mode.name === MODE);
+  useEffect(() => {
+    if (!modeOn) return;
+    runGlaze(`wm-disable-binding-mode --name ${MODE}`);
+    if (openRef.current) close(true);
+    else void show();
+  }, [modeOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => onBlur(() => close(false)), [close]);
+
+  // What can be searched: commands, open windows, apps.
+  const windows = useMemo(() => {
+    const list: { window: Window; workspace: string }[] = [];
+    for (const workspace of glazewm?.allWorkspaces ?? []) {
+      for (const window of windowsIn(workspace)) list.push({ window, workspace: workspace.displayName ?? workspace.name });
+    }
+    return list;
+  }, [glazewm?.allWorkspaces]);
+
+  const items = useMemo<Item[]>(() => {
+    const iconFor = (process: string) => apps.find(app => loose(app.name).startsWith(loose(process)) && loose(process).length > 2)?.icon ?? null;
+    return [
+      ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, command })),
+      ...windows.map<Item>(({ window, workspace }) => ({
+        kind: 'window',
+        key: `win:${usageName(window.processName ?? '')}`,
+        title: window.title || window.processName || '?',
+        keywords: `${window.processName ?? ''} ${workspace}`,
+        window,
+        workspace,
+        icon: iconFor(window.processName ?? ''),
+      })),
+      ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
+    ];
+  }, [apps, windows, t]);
+
+  // Empty query: what was used most lately, then the open windows. Otherwise: best matches.
+  const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
+    if (query.trim()) return [{ title: null, rows: rank(items, query, usage, MAX_RESULTS) }];
+    const recent = items
+      .filter(item => item.kind !== 'window' && (usage[item.key] ?? 0) > 0)
+      .sort((a, b) => (usage[b.key] ?? 0) - (usage[a.key] ?? 0))
+      .slice(0, MAX_RECENT)
+      .map(item => ({ item, score: 0, hits: [] }));
+    const open = items
+      .filter(item => item.kind === 'window')
+      .slice(0, MAX_WINDOWS)
+      .map(item => ({ item, score: 0, hits: [] }));
+    return [
+      { title: t('launcher.recent'), rows: recent },
+      { title: t('launcher.windows'), rows: open },
+    ].filter(section => section.rows.length > 0);
+  }, [items, query, usage, t]);
+
+  const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
+
+  useEffect(() => setSelected(0), [query]);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
+
+  function pick(item: Item) {
+    switch (item.kind) {
+      case 'app':
+        close(false);
+        void runScript('launcher', ['run', item.app.id]).catch(() => {});
+        break;
+      case 'window':
+        close(false);
+        runGlaze(`focus --container-id ${item.window.id}`);
+        void runScript('launcher', ['used', item.key]).catch(() => {});
+        break;
+      case 'command':
+        close(true);
+        void runScript('launcher', ['used', item.key]).catch(() => {});
+        // After GlazeWM has given the focus back: zoom and retile act on the focused window.
+        window.setTimeout(() => item.command.run(runGlaze), 120);
+        break;
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const move = (by: number) => {
+      event.preventDefault();
+      if (rows.length) setSelected(index => (index + by + rows.length) % rows.length);
+    };
+    if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) move(1);
+    else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) move(-1);
+    else if (event.key === 'Tab') move(event.shiftKey ? -1 : 1);
+    else if (event.key === 'Enter') {
+      event.preventDefault();
+      const row = rows[selected];
+      if (row) pick(row.item);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      if (query) setQuery('');
+      else close(true);
+    }
+  }
+
+  let index = -1;
+  return (
+    <div className="launcher-root" onMouseDown={event => event.target === event.currentTarget && close(true)}>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="launcher"
+            initial={{ opacity: 0, scale: 0.97, y: -10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, y: -6, transition: { duration: 0.12 } }}
+            transition={snappy}
+            onKeyDown={onKeyDown}
+          >
+            <div className="launcher-search">
+              <Search size={18} className="launcher-search-icon" aria-hidden />
+              <input
+                ref={inputRef}
+                className="launcher-input"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder={t('launcher.placeholder')}
+                spellCheck={false}
+                autoFocus
+                aria-label={t('launcher.placeholder')}
+              />
+              <kbd className="launcher-kbd">esc</kbd>
+            </div>
+            <div className="launcher-list" ref={listRef} role="listbox">
+              {rows.length === 0 && <div className="launcher-empty">{query ? t('launcher.empty') : t('launcher.start')}</div>}
+              {sections.map(section => (
+                <div key={section.title ?? 'results'} className="launcher-section">
+                  {section.title && <div className="launcher-section-title">{section.title}</div>}
+                  {section.rows.map(row => {
+                    index += 1;
+                    const i = index;
+                    return (
+                      <Row
+                        key={row.item.key + (row.item.kind === 'window' ? row.item.window.id : '')}
+                        row={row}
+                        index={i}
+                        selected={i === selected}
+                        onHover={() => setSelected(i)}
+                        onPick={() => pick(row.item)}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="launcher-foot">
+              <span>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd> {t('launcher.move')}
+              </span>
+              <span>
+                <kbd>↵</kbd> {t('launcher.pick')}
+              </span>
+              <span className="launcher-foot-brand">Windland</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Row({
+  row,
+  index,
+  selected,
+  onHover,
+  onPick,
+}: {
+  row: Ranked<Item>;
+  index: number;
+  selected: boolean;
+  onHover: () => void;
+  onPick: () => void;
+}) {
+  const { t } = useLang();
+  const { item } = row;
+  let icon: ReactNode;
+  let subtitle: string;
+  let action: string;
+  if (item.kind === 'app') {
+    icon = item.app.icon ? <img src={item.app.icon} alt="" /> : <FallbackIcon process={item.title} />;
+    subtitle = t('launcher.kindApp');
+    action = t('launcher.open');
+  } else if (item.kind === 'window') {
+    icon = item.icon ? <img src={item.icon} alt="" /> : <FallbackIcon process={item.window.processName ?? ''} />;
+    subtitle = t('launcher.kindWindow', { app: item.window.processName ?? '?', workspace: item.workspace });
+    action = t('launcher.switch');
+  } else {
+    const Icon = item.command.icon;
+    icon = <Icon size={18} />;
+    subtitle = 'Windland';
+    action = t('launcher.run');
+  }
+  return (
+    <div
+      className={`launcher-row ${selected ? 'launcher-row-selected' : ''}`}
+      data-index={index}
+      role="option"
+      aria-selected={selected}
+      onMouseMove={onHover}
+      onClick={onPick}
+    >
+      <span className={`launcher-icon launcher-icon-${item.kind}`}>{icon}</span>
+      <span className="launcher-text">
+        <span className="launcher-title">
+          {highlight(item.title, row.hits).map((run, i) => (run.hit ? <mark key={i}>{run.text}</mark> : <span key={i}>{run.text}</span>))}
+        </span>
+        <span className="launcher-sub">{subtitle}</span>
+      </span>
+      {selected && (
+        <span className="launcher-action">
+          {action} <CornerDownLeft size={12} aria-hidden />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function FallbackIcon({ process }: { process: string }) {
+  const Icon = appIcon(process);
+  return <Icon size={18} />;
+}

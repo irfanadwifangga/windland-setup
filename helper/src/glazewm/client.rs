@@ -108,6 +108,12 @@ impl Client {
         Ok(())
     }
 
+    /// Runs a GlazeWM command that is not about one window: `run("wm-toggle-pause")`.
+    pub fn run(&mut self, command: &str) -> Result<(), Error> {
+        self.send(&format!("command {command}"))?;
+        Ok(())
+    }
+
     fn send(&mut self, message: &str) -> Result<Value, Error> {
         self.socket.send(Message::text(message))?;
         loop {

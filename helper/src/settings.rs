@@ -3,7 +3,8 @@
 //! Every field is optional; a missing file or field means the default below.
 //!
 //! ```json
-//! { "zoom": { "gap": 8, "top": 56 } }
+//! { "zoom": { "gap": 8, "top": 56 },
+//!   "game": { "apps": ["Minecraft.exe"], "ignore": [], "background": ["OneDrive.exe"], "powerPlan": true } }
 //! ```
 
 use std::path::PathBuf;
@@ -14,6 +15,32 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub zoom: Zoom,
+    pub game: Game,
+}
+
+/// Game mode (game.rs).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Game {
+    /// Exe names that are games although they are not in a store's game folder.
+    pub apps: Vec<String>,
+    /// Exe names in a game folder that are not games (or that should not start game mode).
+    pub ignore: Vec<String>,
+    /// Apps put in efficiency mode while a game runs.
+    pub background: Vec<String>,
+    /// Switch to the fastest power plan while a game runs.
+    pub power_plan: bool,
+}
+
+impl Default for Game {
+    fn default() -> Self {
+        Game {
+            apps: Vec::new(),
+            ignore: Vec::new(),
+            background: ["OneDrive.exe", "GoogleDriveFS.exe", "Dropbox.exe"].map(String::from).to_vec(),
+            power_plan: true,
+        }
+    }
 }
 
 /// Margins around a zoomed window, in logical pixels (before Windows display scaling).
@@ -94,6 +121,9 @@ mod tests {
     #[test]
     fn missing_fields_keep_their_defaults() {
         assert_eq!(parse("{}").unwrap(), Settings::default());
+        let game = parse(r#"{"game":{"apps":["Minecraft.exe"]}}"#).unwrap().game;
+        assert_eq!(game.apps, ["Minecraft.exe"]);
+        assert!(game.power_plan);
         assert_eq!(parse(r#"{"zoom":{"top":72}}"#).unwrap().zoom, Zoom { gap: 8, top: 72 });
     }
 

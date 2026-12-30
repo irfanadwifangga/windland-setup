@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Moon, Music2, Pause, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
@@ -23,7 +23,8 @@ import { ProgressRing } from '../shared/ProgressRing';
 import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
-import { quietReason, useManualQuiet, useQuietBroadcast } from '../shared/quiet';
+import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
+import { Spectrum, useSpectrum } from '../shared/spectrum';
 import { useLang } from '../shared/i18n';
 
 const providers = zebar.createProviderGroup({
@@ -63,10 +64,14 @@ export function Bar() {
   // Quiet mode for the toast widget: fullscreen app focused, a Pomodoro focus period running,
   // or switched on by hand (alt+shift+q / the moon chip).
   const manualQuiet = useManualQuiet();
-  const quiet = quietReason(output.glazewm, timers, manualQuiet.manual);
+  const game = useGame();
+  const quiet = quietReason(output.glazewm, timers, manualQuiet.manual, game);
   useQuietBroadcast(quiet);
   // The music app picked on the media card (when several play).
   const followed = useFollowedApp();
+  // The visualizer: one `windland audio watch <app>` while the shown music plays.
+  const shownMedia = shownSession(output.media, followed);
+  const bands = useSpectrum(shownMedia?.isPlaying ? shownMedia.sessionId : null);
   useEffect(syncFollowedApp, []);
   // Recomputed whenever the clock output changes (each minute).
   // An event picked in the dashboard wins; when it has ended, the automatic one is back.
@@ -136,8 +141,8 @@ export function Bar() {
         </div>
 
         <div className="bar-side bar-right">
-          <MediaChip media={output.media} followed={followed} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
-          {quiet && <QuietChip reason={quiet} onTurnOff={manualQuiet.toggle} />}
+          <MediaChip media={output.media} followed={followed} bands={bands} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
+          {quiet && <QuietChip reason={quiet} game={game} onTurnOff={manualQuiet.toggle} />}
           {otherModes.length > 0 && (
             <Pressable
               className="chip chip-accent"
@@ -192,7 +197,7 @@ export function Bar() {
           />
         )}
         {isOpen('media') &&
-          (shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
+          (shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} bands={bands} /> : <VolumeCard audio={output.audio} />)}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}
@@ -288,24 +293,40 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
 type Media = Output['media'];
 
 /** Moon while quiet mode holds the toasts; only the by-hand kind can be turned off here. */
-function QuietChip({ reason, onTurnOff }: { reason: 'fullscreen' | 'focus' | 'manual'; onTurnOff: () => void }) {
+function QuietChip({ reason, game, onTurnOff }: { reason: QuietReason; game: string | null; onTurnOff: () => void }) {
   const { t } = useLang();
-  const title = t(reason === 'manual' ? 'bar.quietManual' : reason === 'focus' ? 'bar.quietFocus' : 'bar.quietFullscreen');
+  const title =
+    reason === 'game'
+      ? t('bar.quietGame', { game: game ?? '' })
+      : t(reason === 'manual' ? 'bar.quietManual' : reason === 'focus' ? 'bar.quietFocus' : 'bar.quietFullscreen');
+  const Icon = reason === 'game' ? Gamepad2 : Moon;
   if (reason !== 'manual') {
     return (
       <span className="chip quiet-chip" title={title}>
-        <Moon size={14} /> {t('bar.quiet')}
+        <Icon size={14} /> {reason === 'game' ? t('bar.game') : t('bar.quiet')}
       </span>
     );
   }
   return (
     <Pressable className="chip chip-button chip-accent quiet-chip" onClick={onTurnOff} title={title} aria-label={title}>
-      <Moon size={14} /> {t('bar.quiet')}
+      <Icon size={14} /> {t('bar.quiet')}
     </Pressable>
   );
 }
 
-function MediaChip({ media, followed, open, onOpen }: { media: Media; followed: string | null; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
+function MediaChip({
+  media,
+  followed,
+  bands,
+  open,
+  onOpen,
+}: {
+  media: Media;
+  followed: string | null;
+  bands: number[] | null;
+  open: boolean;
+  onOpen: (anchor: HTMLElement) => void;
+}) {
   const session = shownSession(media, followed);
   const art = useAlbumArt(session);
   const { t } = useLang();
@@ -328,7 +349,7 @@ function MediaChip({ media, followed, open, onOpen }: { media: Media; followed: 
             title={t('bar.nowPlaying')}
           >
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
-            {session.isPlaying && <Equalizer />}
+            {session.isPlaying && (bands ? <Spectrum bands={bands} count={4} className="chip-spectrum" /> : <Equalizer />)}
             <Marquee className="media-text">
               {session.title ?? t('bar.unknownTrack')}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
@@ -340,7 +361,7 @@ function MediaChip({ media, followed, open, onOpen }: { media: Media; followed: 
   );
 }
 
-/** Three bars bouncing at a steady tempo while media plays. */
+/** Three bars bouncing at a steady tempo while media plays (until the real visualizer has sound). */
 function Equalizer() {
   return (
     <span className="equalizer" aria-hidden>

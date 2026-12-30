@@ -1,5 +1,7 @@
+mod audio;
 mod calendar;
 mod doctor;
+mod game;
 mod glazewm;
 mod idle;
 mod keys;
@@ -9,6 +11,7 @@ mod log;
 mod media;
 mod notifications;
 mod output;
+mod launcher;
 mod quiet;
 mod retile;
 mod settings;
@@ -34,6 +37,9 @@ fn main() {
         ["volume", rest @ ..] => volume::run(rest),
         ["calendar", rest @ ..] => calendar::run(rest),
         ["quiet", rest @ ..] => quiet::run(rest),
+        ["launcher", rest @ ..] => launcher::run(rest),
+        ["game", rest @ ..] => game::run(rest),
+        ["audio", rest @ ..] => audio::run(rest),
         ["notify", rest @ ..] => terminal::notify(rest),
         ["terminal", rest @ ..] => terminal::run(rest),
         ["doctor"] => doctor::run(),
