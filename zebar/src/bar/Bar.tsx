@@ -20,7 +20,7 @@ import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
 import { Island } from './Island';
 import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
 import { ProgressRing } from '../shared/ProgressRing';
-import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
+import { pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
@@ -74,11 +74,12 @@ export function Bar() {
   const bands = useSpectrum(shownMedia?.isPlaying ? shownMedia.sessionId : null);
   useEffect(syncFollowedApp, []);
   // Recomputed whenever the clock output changes (each minute).
-  // An event picked in the dashboard wins; when it has ended, the automatic one is back.
+  // Only an event picked in the dashboard shows next to the clock (none is picked for you);
+  // once it has ended the clock stands alone again.
   const pinnedEvent = usePinnedEvent();
   const events = calendar.state.status === 'ready' ? calendar.state.events : null;
   const pinned = events ? pinnedInBar(events, pinnedEvent.pinned, t, locale) : null;
-  const upcoming = pinned ?? (events ? eventInBar(events, t) : null);
+  const upcoming = pinned;
   // Forget a pin once its event is over (or gone), so a restart does not bring it back.
   useEffect(() => {
     if (events && pinnedEvent.pinned && !pinned) pinnedEvent.pin(null);

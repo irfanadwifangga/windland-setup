@@ -6,6 +6,17 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* Not there at once: fades in when the dashboard opens and after each page swipe. */
+  animation: triangles-in 900ms ease-out 150ms both;
+}
+
+@keyframes triangles-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .round-button {
