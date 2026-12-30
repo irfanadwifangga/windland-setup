@@ -9,10 +9,12 @@ mod log;
 mod media;
 mod notifications;
 mod output;
+mod quiet;
 mod retile;
 mod settings;
 mod sound;
 mod store;
+mod terminal;
 mod volume;
 mod zoom;
 
@@ -31,6 +33,9 @@ fn main() {
         ["sound", rest @ ..] => sound::run(rest),
         ["volume", rest @ ..] => volume::run(rest),
         ["calendar", rest @ ..] => calendar::run(rest),
+        ["quiet", rest @ ..] => quiet::run(rest),
+        ["notify", rest @ ..] => terminal::notify(rest),
+        ["terminal", rest @ ..] => terminal::run(rest),
         ["doctor"] => doctor::run(),
         ["log"] => log::show(),
         ["settings"] => settings::show(),

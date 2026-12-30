@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Music2, Pause, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, MemoryStick, Moon, Music2, Pause, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { Marquee } from '../shared/Marquee';
 import { bouncy } from '../shared/motion';
 import { appIcon, windowsIn } from '../shared/apps';
-import { shownSession, useAlbumArt } from '../shared/media';
+import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp } from '../shared/media';
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
 import { MediaCard, VolumeCard } from '../shared/player';
+import { MixerCard } from '../shared/mixer';
 import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer } from './PanelLayer';
 import { setWindowHeight } from './panelWindow';
@@ -23,7 +24,7 @@ import { ProgressRing } from '../shared/ProgressRing';
 import { eventInBar, pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
-import { quietReason, useQuietBroadcast } from '../shared/quiet';
+import { quietReason, useManualQuiet, useQuietBroadcast } from '../shared/quiet';
 import { useLang } from '../shared/i18n';
 
 const providers = zebar.createProviderGroup({
@@ -60,8 +61,14 @@ export function Bar() {
   const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
   const timers = useTimers();
   const busyTimer = activeTool(timers);
-  // Quiet mode for the toast widget: fullscreen app focused, or a Pomodoro focus period running.
-  useQuietBroadcast(quietReason(output.glazewm, timers));
+  // Quiet mode for the toast widget: fullscreen app focused, a Pomodoro focus period running,
+  // or switched on by hand (alt+shift+q / the moon chip).
+  const manualQuiet = useManualQuiet();
+  const quiet = quietReason(output.glazewm, timers, manualQuiet.manual);
+  useQuietBroadcast(quiet);
+  // The music app picked on the media card (when several play).
+  const followed = useFollowedApp();
+  useEffect(syncFollowedApp, []);
   // Recomputed whenever the clock output changes (each minute).
   // An event picked in the dashboard wins; when it has ended, the automatic one is back.
   const pinnedEvent = usePinnedEvent();
@@ -130,7 +137,8 @@ export function Bar() {
         </div>
 
         <div className="bar-side bar-right">
-          <MediaChip media={output.media} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
+          <MediaChip media={output.media} followed={followed} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
+          {quiet && <QuietChip reason={quiet} onTurnOff={manualQuiet.toggle} />}
           {otherModes.length > 0 && (
             <Pressable
               className="chip chip-accent"
@@ -184,8 +192,12 @@ export function Bar() {
             memoryHistory={memoryHistory}
           />
         )}
-        {isOpen('media') &&
-          (shownSession(output.media) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />)}
+        {isOpen('media') && (
+          <>
+            {shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} /> : <VolumeCard audio={output.audio} />}
+            <MixerCard />
+          </>
+        )}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}
@@ -280,8 +292,26 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
 
 type Media = Output['media'];
 
-function MediaChip({ media, open, onOpen }: { media: Media; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
-  const session = shownSession(media);
+/** Moon while quiet mode holds the toasts; only the by-hand kind can be turned off here. */
+function QuietChip({ reason, onTurnOff }: { reason: 'fullscreen' | 'focus' | 'manual'; onTurnOff: () => void }) {
+  const { t } = useLang();
+  const title = t(reason === 'manual' ? 'bar.quietManual' : reason === 'focus' ? 'bar.quietFocus' : 'bar.quietFullscreen');
+  if (reason !== 'manual') {
+    return (
+      <span className="chip quiet-chip" title={title}>
+        <Moon size={14} /> {t('bar.quiet')}
+      </span>
+    );
+  }
+  return (
+    <Pressable className="chip chip-button chip-accent quiet-chip" onClick={onTurnOff} title={title} aria-label={title}>
+      <Moon size={14} /> {t('bar.quiet')}
+    </Pressable>
+  );
+}
+
+function MediaChip({ media, followed, open, onOpen }: { media: Media; followed: string | null; open: boolean; onOpen: (anchor: HTMLElement) => void }) {
+  const session = shownSession(media, followed);
   const art = useAlbumArt(session);
   const { t } = useLang();
 

@@ -10,13 +10,17 @@
 //!   windland notifications list    one JSON result, then exit
 //!   windland notifications watch   one JSON result per line: now, then on every change
 //! Output: { ok, notifications: [{ id, app, appId, launch, title, body, time }] }  newest first, max 20
+//! Windland's own notifications (`windland notify`, see `inbox`) are listed with them.
 //!
 //! Module layout: `db` = reading SQLite, `toast` = pure text work on the toast XML (tested),
 //! `watch` = the long-running loop. This file only glues them and prints.
 
 mod db;
+mod inbox;
 mod toast;
 mod watch;
+
+pub use inbox::add as notify;
 
 use serde::Serialize;
 
@@ -46,13 +50,28 @@ struct List<'a> {
 
 /// The whole JSON line for the current state: a list, or { ok: false, error }.
 fn read_json() -> String {
-    match db::read(LIMIT) {
+    match read_all(LIMIT) {
         Ok(notifications) => output::json(&List { ok: true, notifications: &notifications }),
         Err(error) => output::error_json(&error),
     }
 }
 
-/// The newest notifications (used by `doctor`).
+/// Windows' notifications and windland's own, newest first. Windland's still show when
+/// Windows' database cannot be read.
+fn read_all(limit: usize) -> Result<Vec<Notification>, String> {
+    let mut all = inbox::read();
+    match db::read(limit) {
+        Ok(found) => all.extend(found),
+        Err(error) if all.is_empty() => return Err(error),
+        Err(_) => {}
+    }
+    // Both write ISO instants in the same format, so text order is time order.
+    all.sort_by(|a, b| b.time.cmp(&a.time));
+    all.truncate(limit);
+    Ok(all)
+}
+
+/// The newest notifications in Windows' database (used by `doctor`).
 pub fn read(limit: usize) -> Result<Vec<Notification>, String> {
     db::read(limit)
 }
@@ -62,5 +81,10 @@ pub fn list() {
 }
 
 pub fn watch() {
-    watch::run(db::path(), read_json);
+    watch::run(&[db::path(), inbox::path()], read_json);
+}
+
+/// Prints `read_json()` now and whenever one of these files changes (used by `quiet watch`).
+pub fn watch_files(files: &[std::path::PathBuf], read_json: fn() -> String) {
+    watch::run(files, read_json);
 }

@@ -1289,3 +1289,86 @@ button.event-pinned:hover {
   background: var(--primary);
   color: var(--on-primary);
 }
+
+/* Event with a call link: the Join button sits next to it. */
+.event-item {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.event-item > .event {
+  flex: 1;
+  min-width: 0;
+}
+
+.event-join {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-primary);
+  background: var(--primary);
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.event-join:hover {
+  filter: brightness(1.1);
+}
+
+/* Media card: switch to the other app that plays */
+.media-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+/* Mixer: one row per app with sound */
+.mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mixer-row {
+  display: grid;
+  grid-template-columns: 16px 76px 28px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.mixer-app-icon {
+  color: var(--on-surface-variant);
+}
+
+.mixer-name {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mixer-mute {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+}
+
+.mixer-mute:hover {
+  background: var(--surface-container-highest);
+}
+
+.mixer-mute-off {
+  color: var(--error);
+}

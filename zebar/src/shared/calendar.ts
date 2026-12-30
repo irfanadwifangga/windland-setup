@@ -12,6 +12,8 @@ export interface CalendarEvent {
   allDay: boolean;
   location: string | null;
   calendar: string | null;
+  /** Meet / Zoom / Teams link found in the event (https only), for the Join button. */
+  meeting?: string | null;
 }
 
 export type CalendarState =

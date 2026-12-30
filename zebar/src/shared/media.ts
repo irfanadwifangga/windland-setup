@@ -78,14 +78,64 @@ export function useAlbumArt(session: MediaSession | null) {
   return art;
 }
 
+const FOLLOW_KEY = 'windland:media:follow';
+const followListeners = new Set<(app: string | null) => void>();
+
+function readFollowed() {
+  try {
+    return localStorage.getItem(FOLLOW_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The session to show: Windows' "current" one when it is playing, else the first one that is
- * playing (Windows often keeps a paused browser tab current while AIMP or Spotify plays), else
- * the current one. Same rule as `pick` in helper/src/media.rs, so the card, the seek bar and the
- * volume all follow the same app.
+ * The app picked on the media card when several play (its sessionId, e.g. "AIMP.exe"), or null
+ * for the automatic choice. Kept in localStorage; the helper gets a copy (`windland media follow`)
+ * so the seek bar and the volume follow the same app.
  */
-export function shownSession(media: MediaOutput | null | undefined): MediaSession | null {
+export function useFollowedApp() {
+  const [app, setApp] = useState<string | null>(readFollowed);
+  useEffect(() => {
+    followListeners.add(setApp);
+    const onStorage = (event: StorageEvent) => event.key === FOLLOW_KEY && setApp(event.newValue);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      followListeners.delete(setApp);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  return app;
+}
+
+/** Picks the app to show (null = automatic) and tells the helper. */
+export function followApp(app: string | null) {
+  try {
+    if (app) localStorage.setItem(FOLLOW_KEY, app);
+    else localStorage.removeItem(FOLLOW_KEY);
+  } catch {
+    // no storage: only this session follows
+  }
+  followListeners.forEach(listener => listener(app));
+  runScript('media', ['follow', app ?? 'auto']).catch(() => {});
+}
+
+/** Gives the helper the stored pick again (it may have been reset); call once at start. */
+export function syncFollowedApp() {
+  followApp(readFollowed());
+}
+
+/**
+ * The session to show: the app picked on the card (`followed`) while it has a session; else
+ * Windows' "current" one when it is playing, else the first one that is playing (Windows often
+ * keeps a paused browser tab current while AIMP or Spotify plays), else the current one.
+ * Same rule as `pick` in helper/src/media.rs, so the card, the seek bar and the volume all
+ * follow the same app.
+ */
+export function shownSession(media: MediaOutput | null | undefined, followed: string | null = null): MediaSession | null {
   if (!media) return null;
+  const picked = followed ? media.allSessions.find(session => session.sessionId === followed) : undefined;
+  if (picked) return picked;
   const current = media.currentSession ?? null;
   if (current?.isPlaying) return current;
   return media.allSessions.find(session => session.isPlaying) ?? current;

@@ -8,6 +8,9 @@
 //!
 //!   { ok, app, volume, muted }   or   { ok: false, error: "no-audio" } when the app plays nothing
 //!
+//! `windland volume list`: every app with sound, for the mixer in the media panel.
+//!   { ok, apps: [{ app, volume, muted }] }   (AIMP included, with its own volume)
+//!
 //! Windows' audio API is COM (WASAPI): device enumerator -> default speakers -> session manager
 //! -> one ISimpleAudioVolume per app session.
 
@@ -159,19 +162,42 @@ fn all_sessions() -> windows::core::Result<Vec<Session>> {
     Ok(found)
 }
 
-/// `windland volume list`: every app with sound, for checking what `volume app` can find.
+#[derive(Debug, PartialEq, Serialize)]
+struct Mixed {
+    /// exe name, e.g. "Discord.exe": what `volume app <app>` takes
+    app: String,
+    volume: u8,
+    muted: bool,
+}
+
+/// `windland volume list`: one row per app (its sessions together, the loudest one shown),
+/// in the order Windows lists them, plus AIMP with its own volume when it runs.
 fn list() -> String {
-    match all_sessions() {
-        Ok(sessions) => {
-            let apps: Vec<String> = sessions
-                .iter()
-                .filter_map(|s| s.process.as_deref())
-                .map(|path| path.rsplit('\\').next().unwrap_or(path).to_string())
-                .collect();
-            serde_json::json!({ "ok": true, "apps": apps }).to_string()
+    let sessions = match all_sessions() {
+        Ok(sessions) => sessions,
+        Err(error) => return output::error_json(&error.message()),
+    };
+    let mut apps: Vec<Mixed> = Vec::new();
+    for session in &sessions {
+        let Some(path) = session.process.as_deref() else { continue }; // system sounds
+        let app = path.rsplit('\\').next().unwrap_or(path).to_string();
+        // SAFETY: plain COM getters on a live interface.
+        let Ok((level, muted)) = (unsafe { session.volume.GetMasterVolume().and_then(|l| Ok((l, session.volume.GetMute()?.as_bool()))) }) else {
+            continue;
+        };
+        let volume = (level * 100.0).round().clamp(0.0, 100.0) as u8;
+        match apps.iter_mut().find(|row| app_key(&row.app) == app_key(&app)) {
+            Some(row) if volume > row.volume => (row.volume, row.muted) = (volume, muted),
+            Some(_) => {}
+            None => apps.push(Mixed { app, volume, muted }),
         }
-        Err(error) => output::error_json(&error.message()),
     }
+    if let Some(player) = Aimp::find()
+        && !apps.iter().any(|row| aimp::is_aimp(&row.app))
+    {
+        apps.push(Mixed { app: "AIMP.exe".into(), volume: player.volume(), muted: player.muted() });
+    }
+    serde_json::json!({ "ok": true, "apps": apps }).to_string()
 }
 
 /// "C:\...\AIMP.exe", "AIMP.exe" and "aimp" all become "aimp"; store apps
@@ -182,7 +208,7 @@ fn app_key(id: &str) -> String {
 }
 
 /// The exe path of a running process, or None if it is gone or protected.
-fn process_name(pid: u32) -> Option<String> {
+pub fn process_name(pid: u32) -> Option<String> {
     // SAFETY: the handle is checked, used once and closed; the buffer outlives the call.
     unsafe {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);

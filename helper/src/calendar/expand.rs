@@ -47,6 +47,7 @@ pub fn events_in(calendar: &Calendar, range_start: DateTime<Utc>, range_end: Dat
                 all_day: start.is_date(),
                 location: item.text("LOCATION"),
                 calendar: calendar.name.clone(),
+                meeting: super::meeting::link(item),
             });
         };
 

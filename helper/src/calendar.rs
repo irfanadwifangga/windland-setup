@@ -5,7 +5,8 @@
 //! only events overlapping [today 00:00, +31 days) are returned.
 //!
 //!   windland calendar events
-//!   -> { ok, events: [{ id, title, start, end, allDay, location, calendar }], cachedAt, warnings? }
+//!   -> { ok, events: [{ id, title, start, end, allDay, location, calendar, meeting }], cachedAt, warnings? }
+//!      meeting: the event's Meet / Zoom / Teams link, if it has one (see `meeting`)
 //!
 //! Fetching is cached for 10 minutes in %LOCALAPPDATA%\windland\calendar-cache.json, so the bar
 //! can ask often without hammering Google.
@@ -15,6 +16,7 @@
 
 mod expand;
 mod ics;
+mod meeting;
 mod when;
 
 use std::time::Duration;
@@ -40,6 +42,9 @@ pub struct Event {
     pub all_day: bool,
     pub location: Option<String>,
     pub calendar: Option<String>,
+    /// Video-call link (https, on the call service's own host).
+    #[serde(default)]
+    pub meeting: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -94,7 +99,8 @@ fn source_key(sources: &[String]) -> String {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    format!("{hash:016x}")
+    // "v2": the cache from before `meeting` existed is fetched again.
+    format!("v2-{hash:016x}")
 }
 
 /// http(s) addresses are fetched; anything else is read as a local .ics file (for testing).

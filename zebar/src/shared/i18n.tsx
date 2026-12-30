@@ -30,6 +30,10 @@ const en = {
   'bar.workspace': 'Workspace {name}',
   'bar.battery': 'Battery',
   'bar.last5min': '{label} (last 5 min)',
+  'bar.quiet': 'quiet',
+  'bar.quietManual': 'Quiet mode is on: toasts wait until it ends. Click (or alt+shift+q) to turn it off',
+  'bar.quietFullscreen': 'Quiet while a fullscreen app has focus: toasts wait until it ends',
+  'bar.quietFocus': 'Quiet during the focus period: toasts wait until it ends',
 
   // Calendar and events
   'calendar.title': 'Calendar',
@@ -48,6 +52,8 @@ const en = {
   'calendar.more': '+{count} more',
   'calendar.pin': 'Show this event next to the clock',
   'calendar.unpin': 'Stop showing it next to the clock',
+  'calendar.join': 'Join',
+  'calendar.joinTitle': 'Open the meeting link',
   'calendar.ongoing': 'happening now',
   'calendar.inMinutes': 'in {minutes} min',
 
@@ -112,6 +118,8 @@ const en = {
   'media.play': 'Play',
   'media.pause': 'Pause',
   'media.nothing': 'Nothing is playing.',
+  'media.mixer': 'Apps',
+  'media.switchApp': 'Show {app} instead',
 
   // Focus page
   'focus.title': 'Focus',
@@ -170,6 +178,7 @@ const en = {
   'keys.zoom': 'Zoom: window alone below the bar',
   'keys.retile': 'Tile all floating windows (again = undo)',
   'keys.terminal': 'Open terminal (WezTerm)',
+  'keys.quiet': 'Quiet mode on/off',
   'keys.run': 'Run {program}',
   'keys.close-window': 'Close window',
   'keys.toggleFloating': 'Floating / tiling',
@@ -215,6 +224,10 @@ const id: Record<Key, string> = {
   'bar.workspace': 'Workspace {name}',
   'bar.battery': 'Baterai',
   'bar.last5min': '{label} (5 menit terakhir)',
+  'bar.quiet': 'tenang',
+  'bar.quietManual': 'Mode tenang nyala: toast ditahan sampai selesai. Klik (atau alt+shift+q) buat matiin',
+  'bar.quietFullscreen': 'Tenang selama app fullscreen: toast ditahan sampai selesai',
+  'bar.quietFocus': 'Tenang selama waktu fokus: toast ditahan sampai selesai',
 
   'calendar.title': 'Kalender',
   'calendar.backToToday': 'Kembali ke hari ini',
@@ -232,6 +245,8 @@ const id: Record<Key, string> = {
   'calendar.more': '+{count} lainnya',
   'calendar.pin': 'Tampilkan acara ini di samping jam',
   'calendar.unpin': 'Berhenti tampil di samping jam',
+  'calendar.join': 'Gabung',
+  'calendar.joinTitle': 'Buka link meeting',
   'calendar.ongoing': 'sedang berlangsung',
   'calendar.inMinutes': '{minutes} mnt lagi',
 
@@ -291,6 +306,8 @@ const id: Record<Key, string> = {
   'media.play': 'Putar',
   'media.pause': 'Jeda',
   'media.nothing': 'Tidak ada yang diputar.',
+  'media.mixer': 'Volume per app',
+  'media.switchApp': 'Ganti ke {app}',
 
   'focus.title': 'Fokus',
   'focus.pomodoro': 'Pomodoro',
@@ -347,6 +364,7 @@ const id: Record<Key, string> = {
   'keys.zoom': 'Zoom: window sendirian di bawah bar',
   'keys.retile': 'Tiling semua window floating (lagi = balikin)',
   'keys.terminal': 'Buka terminal (WezTerm)',
+  'keys.quiet': 'Mode tenang nyala/mati',
   'keys.run': 'Jalankan {program}',
   'keys.close-window': 'Tutup window',
   'keys.toggleFloating': 'Floating / tiling',

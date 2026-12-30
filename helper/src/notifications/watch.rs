@@ -3,7 +3,7 @@
 //! The main thread waits for file events in the database folder (or 5 s, as a fallback) and
 //! prints; `lifetime` handles exiting when Zebar closes our stdin or quits.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -15,7 +15,8 @@ const FALLBACK: Duration = Duration::from_secs(5);
 /// Windows writes db + wal in bursts: wait until it is quiet for this long.
 const SETTLE: Duration = Duration::from_millis(250);
 
-pub fn run(db_path: impl AsRef<Path>, read_json: fn() -> String) {
+/// Watches the folder of each file (Windows' database, windland's inbox...).
+pub fn run(files: &[PathBuf], read_json: fn() -> String) {
     let mut last = String::new();
     // The first result goes out before anything can make us exit.
     if !lifetime::print_if_changed(&mut last, read_json()) {
@@ -26,10 +27,12 @@ pub fn run(db_path: impl AsRef<Path>, read_json: fn() -> String) {
     let (sender, events) = mpsc::channel();
     // Keep `_watcher` alive: dropping it stops the watching. Without a watcher the 5 s
     // fallback still catches every change, just later.
-    let _watcher = notify::recommended_watcher(sender).and_then(|mut watcher| {
-        let folder = db_path.as_ref().parent().unwrap_or(Path::new("."));
-        watcher.watch(folder, RecursiveMode::NonRecursive)?;
-        Ok(watcher)
+    // A folder that cannot be watched (not there yet) is left to the fallback.
+    let _watcher = notify::recommended_watcher(sender).map(|mut watcher| {
+        for folder in files.iter().filter_map(|file| file.parent()) {
+            let _ = watcher.watch(folder, RecursiveMode::NonRecursive);
+        }
+        watcher
     });
 
     loop {

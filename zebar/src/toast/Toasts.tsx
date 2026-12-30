@@ -326,7 +326,8 @@ function useMeetingReminders(push: (toast: Toast) => void) {
   }, [events, push]);
 }
 
-/** New Windows notifications, live from `windland notifications watch`. */function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: unknown }) {
+/** New Windows notifications, live from `windland notifications watch`. */
+function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: unknown }) {
   useEffect(() => {
     let seen: Set<string> | null = null;
     let stop: (() => void) | undefined;

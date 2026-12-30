@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Music2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeftRight, Music2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { AudioOutput, MediaOutput, MediaSession } from 'zebar';
 import { Pressable } from './Pressable';
 import { bouncy, emphasisScale } from './motion';
 import { runScript } from './scripts';
-import { shownSession, useAlbumArt } from './media';
+import { followApp, shownSession, useAlbumArt, useFollowedApp } from './media';
 import { useMediaWatch } from './mediaWatch';
 import { appLabel, useAppVolume } from './appVolume';
 import { Card } from './Card';
@@ -134,17 +134,34 @@ export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined })
 
 export function MediaCard({ media, audio }: { media: MediaOutput | null | undefined; audio: AudioOutput | null | undefined }) {
   const { t } = useLang();
-  const session = shownSession(media);
+  const followed = useFollowedApp();
+  const session = shownSession(media, followed);
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
   // The slider follows the playing app; without one Windows can see, the speakers' volume.
   const appVolume = useAppVolume(session ? `${session.sessionId}|${session.title}` : null);
   if (!media || !session) return null;
 
+  // Several apps with media (AIMP and a browser tab): a switch to show the next one.
+  const sessions = media.allSessions;
+  const index = sessions.findIndex(item => item.sessionId === session.sessionId);
+  const next = sessions.length > 1 ? sessions[(index + 1) % sessions.length] : null;
+
   return (
     <Card
       title={t('media.nowPlaying')}
       className="media-card"
+      action={
+        next && (
+          <Pressable
+            className="card-action media-switch"
+            onClick={() => followApp(next.sessionId)}
+            title={t('media.switchApp', { app: appLabel(next.sessionId) })}
+          >
+            <ArrowLeftRight size={12} /> {appLabel(session.sessionId)}
+          </Pressable>
+        )
+      }
       background={
         <AnimatePresence>
           {art && (

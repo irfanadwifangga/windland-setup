@@ -6,6 +6,7 @@
 //!   windland media seek 93.5    { ok }
 //!   windland media art          { ok, title, artist, dataUrl }   cover / thumbnail as a data: URL
 //!   windland media watch        one line per change: {"type":"timeline",...} / {"type":"art",...}
+//!   windland media follow [app|auto]   { ok, app }   the app to show when several play (see pick)
 //!
 //! Why the `windows` crate here and `windows-sys` elsewhere: this API is WinRT (COM objects,
 //! async operations, events, strings with reference counts). `windows` wraps all that in safe
@@ -15,6 +16,7 @@
 //! This file reads one session (shared by the one-shot commands and `watch`).
 
 pub mod aimp;
+mod cover;
 mod timeline;
 mod watch;
 
@@ -28,14 +30,23 @@ use windows::Media::Control::{
 use windows::Storage::Streams::{DataReader, InputStreamOptions};
 use windows::core::Result;
 
-use crate::output;
+use crate::{output, store};
 
 /// Stop reading a thumbnail after this much (the PowerShell version used the same cap).
 const MAX_ART_BYTES: usize = 5 * 1024 * 1024;
+/// The app picked in the bar (`media follow`), so the bar and the helper show the same one.
+const FOLLOW_FILE: &str = "media-follow.json";
+
+#[derive(Default, Serialize, serde::Deserialize)]
+struct Follow {
+    app: Option<String>,
+}
 
 pub fn run(args: &[&str]) {
-    if args == ["watch"] {
-        return watch::run();
+    match args {
+        ["watch"] => return watch::run(),
+        ["follow", rest @ ..] => return println!("{}", follow_json(rest)),
+        _ => {}
     }
     let session = match current() {
         Ok(Some(session)) => session,
@@ -64,10 +75,18 @@ fn current() -> Result<Option<Session>> {
     pick(&manager()?)
 }
 
-/// Windows' "current" session when it is playing; otherwise the first session that is playing
-/// (Windows often keeps a paused browser tab current while AIMP or Spotify plays); otherwise
-/// Windows' current one. The bar uses the same rule (shownSession in zebar/src/shared/media.ts).
+/// The app picked in the bar, if it still has a session; else Windows' "current" session when
+/// it is playing; otherwise the first session that is playing (Windows often keeps a paused
+/// browser tab current while AIMP or Spotify plays); otherwise Windows' current one.
+/// The bar uses the same rule (shownSession in zebar/src/shared/media.ts).
 fn pick(manager: &SessionManager) -> Result<Option<Session>> {
+    if let Some(wanted) = followed_app() {
+        for session in manager.GetSessions()? {
+            if app_id(&session).as_deref() == Some(wanted.as_str()) {
+                return Ok(Some(session));
+            }
+        }
+    }
     let playing = |session: &Session| {
         session.GetPlaybackInfo().and_then(|info| info.PlaybackStatus()).is_ok_and(|status| status == PlaybackStatus::Playing)
     };
@@ -81,6 +100,24 @@ fn pick(manager: &SessionManager) -> Result<Option<Session>> {
         }
     }
     Ok(current)
+}
+
+fn followed_app() -> Option<String> {
+    store::read::<Follow>(FOLLOW_FILE).app
+}
+
+/// `media follow` shows the picked app; `media follow <app>` picks one; `auto` goes back to the rule.
+fn follow_json(args: &[&str]) -> String {
+    let app = match args {
+        [] => return serde_json::json!({ "ok": true, "app": followed_app() }).to_string(),
+        ["auto"] => None,
+        [app] => Some(app.to_string()),
+        _ => return output::error_json("unknown action"),
+    };
+    match store::write(FOLLOW_FILE, &Follow { app: app.clone() }) {
+        Ok(()) => serde_json::json!({ "ok": true, "app": app }).to_string(),
+        Err(error) => output::error_json(&error.to_string()),
+    }
 }
 
 fn app_id(session: &Session) -> Option<String> {
@@ -179,7 +216,9 @@ fn read_art(session: &Session) -> Result<Art> {
     let artist = props.Artist()?.to_string_lossy();
     let missing = |error| Art { ok: false, title: title.clone(), artist: artist.clone(), data_url: None, error: Some(error) };
 
-    let Ok(thumbnail) = props.Thumbnail() else { return Ok(missing("no-art")) };
+    let Ok(thumbnail) = props.Thumbnail() else {
+        return Ok(cover_from_file(session, &title, &artist).unwrap_or_else(|| missing("no-art")));
+    };
     let stream = thumbnail.OpenReadAsync()?.join()?;
     let content_type = stream.ContentType()?.to_string_lossy();
     let content_type = if content_type.starts_with("image/") { content_type } else { "image/jpeg".into() };
@@ -199,11 +238,34 @@ fn read_art(session: &Session) -> Result<Art> {
         bytes.extend_from_slice(&chunk);
     }
     if bytes.is_empty() {
-        return Ok(missing("empty-art"));
+        return Ok(cover_from_file(session, &title, &artist).unwrap_or_else(|| missing("empty-art")));
     }
-    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
-    let data_url = Some(format!("data:{content_type};base64,{encoded}"));
-    Ok(Art { ok: true, title, artist, data_url, error: None })
+    Ok(Art { ok: true, data_url: Some(data_url(&content_type, &bytes)), title, artist, error: None })
+}
+
+fn data_url(content_type: &str, bytes: &[u8]) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    format!("data:{content_type};base64,{encoded}")
+}
+
+/// AIMP sends no cover: find one for the file it plays (inside the file, or in its folder).
+fn cover_from_file(session: &Session, title: &str, artist: &str) -> Option<Art> {
+    aimp_for(session)?;
+    let file = aimp::file_name()?;
+    let (bytes, content_type) = cover::for_file(std::path::Path::new(&file))?;
+    Some(Art { ok: true, title: title.into(), artist: artist.into(), data_url: Some(data_url(&content_type, &bytes)), error: None })
+}
+
+/// For `doctor`: whether AIMP's shared memory gives the file it plays (needed for its cover).
+pub fn aimp_file_status() -> Option<String> {
+    aimp::Aimp::find()?;
+    Some(match aimp::file_name() {
+        Some(file) => match cover::for_file(std::path::Path::new(&file)) {
+            Some(_) => "AIMP's track file found, cover found".into(),
+            None => "AIMP's track file found, no cover in the file or its folder".into(),
+        },
+        None => "AIMP runs, but its track file could not be read".into(),
+    })
 }
 
 fn art_json(session: &Session) -> String {

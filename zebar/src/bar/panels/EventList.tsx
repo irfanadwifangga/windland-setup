@@ -1,6 +1,7 @@
-import { CalendarClock, MapPin, Pin } from 'lucide-react';
+import { CalendarClock, MapPin, Pin, Video } from 'lucide-react';
 import { calendarColor, eventsOn, isUpcoming, timeLabel, type CalendarState } from '../../shared/calendar';
 import { useLang } from '../../shared/i18n';
+import { openUrl } from '../../shared/scripts';
 
 /** Shown instead of events when the calendar is not connected or failed. */
 export function CalendarStatus({ state }: { state: CalendarState }) {
@@ -51,6 +52,8 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText, 
         const isPinned = pinned === event.id;
         // A finished event cannot be shown next to the clock (the bar only shows what is still ahead).
         const canPin = onPin && isUpcoming(event, now);
+        // A call link (Meet, Zoom, Teams) until the event is over.
+        const join = event.meeting && isUpcoming(event, now) ? event.meeting : null;
         const classes = ['event', ongoing ? 'event-now' : '', canPin ? 'event-pinnable' : '', isPinned ? 'event-pinned' : ''].join(' ');
         const body = (
           <>
@@ -72,7 +75,7 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText, 
           </>
         );
         return (
-          <li key={event.id}>
+          <li key={event.id} className={join ? 'event-item' : undefined}>
             {canPin ? (
               <button
                 className={classes}
@@ -84,6 +87,12 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText, 
               </button>
             ) : (
               <div className={classes}>{body}</div>
+            )}
+            {join && (
+              <button className="event-join" onClick={() => void openUrl(join).catch(() => {})} title={t('calendar.joinTitle')}>
+                <Video size={14} />
+                {t('calendar.join')}
+              </button>
             )}
           </li>
         );

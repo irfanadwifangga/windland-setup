@@ -45,6 +45,7 @@ function describe(commands: string[], t: Translate): string {
   if (first.startsWith('move --direction')) return t('keys.moveDir', { dir });
   if (/windland zoom$/.test(first)) return t('keys.zoom');
   if (/windland retile$/.test(first)) return t('keys.retile');
+  if (/windland quiet toggle$/.test(first)) return t('keys.quiet');
   if (first.startsWith('shell-exec')) {
     const program = first.replace(/^shell-exec\s+(--hide-window\s+)?/, '').split(/\s+/)[0];
     return program.startsWith('wezterm') ? t('keys.terminal') : t('keys.run', { program });

@@ -21,8 +21,11 @@ pub fn run() {
         ("State folder", state_folder()),
         ("Notifications", notifications_db()),
         ("Media sessions", media()),
+        ("AIMP cover", aimp_cover()),
         ("Calendar", calendar()),
         ("Settings", settings()),
+        ("Terminal tools", terminal_tools()),
+        ("WezTerm config", wezterm_config()),
         ("Error log", error_log()),
     ];
     let (text, all_ok) = report(&checks);
@@ -112,6 +115,39 @@ fn notifications_db() -> Outcome {
 
 fn media() -> Outcome {
     crate::media::status().map_err(|e| e.message())
+}
+
+fn aimp_cover() -> Outcome {
+    // Informational: only matters for AIMP, which sends no cover itself.
+    Ok(crate::media::aimp_file_status().unwrap_or_else(|| "AIMP not running (nothing to check)".into()))
+}
+
+/// The tools terminal/profile.ps1 uses; each is optional there, so this never fails.
+const TERMINAL_TOOLS: [&str; 7] = ["wezterm", "oh-my-posh", "zoxide", "fzf", "fd", "bat", "lsd"];
+
+fn terminal_tools() -> Outcome {
+    let missing: Vec<&str> = TERMINAL_TOOLS.iter().copied().filter(|tool| !exe_on_path(tool)).collect();
+    Ok(if missing.is_empty() {
+        format!("all {} found", TERMINAL_TOOLS.len())
+    } else {
+        format!("missing: {} (optional; scripts\\install.ps1 installs them)", missing.join(", "))
+    })
+}
+
+/// Also finds Store apps' aliases (WindowsApps\oh-my-posh.exe), which are links, not files.
+fn exe_on_path(name: &str) -> bool {
+    let path = std::env::var("PATH").unwrap_or_default();
+    path.split(';').filter(|dir| !dir.is_empty()).any(|dir| std::fs::symlink_metadata(Path::new(dir).join(format!("{name}.exe"))).is_ok())
+}
+
+fn wezterm_config() -> Outcome {
+    let home = std::env::var("USERPROFILE").unwrap_or_default();
+    let file = Path::new(&home).join(".wezterm.lua");
+    Ok(match std::fs::read_to_string(&file) {
+        Ok(text) if text.contains("windland") => format!("{} loads the repo's terminal\\wezterm.lua", file.display()),
+        Ok(_) => format!("{} is your own (optional: scripts\\install.ps1 points it at the repo)", file.display()),
+        Err(_) => "no ~/.wezterm.lua (optional: scripts\\install.ps1 makes one)".into(),
+    })
 }
 
 fn calendar() -> Outcome {

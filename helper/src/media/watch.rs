@@ -112,6 +112,22 @@ pub fn run() {
         Ok(())
     }));
 
+    // A new pick in the bar (`media follow`) writes FOLLOW_FILE: look again at once.
+    let on_follow = sender.clone();
+    let _follow_watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        if event.is_ok_and(|event| event.paths.iter().any(|path| path.ends_with(super::FOLLOW_FILE))) {
+            let _ = on_follow.send(Change::Session);
+        }
+    })
+    .and_then(|mut watcher| {
+        let file = crate::store::path(super::FOLLOW_FILE);
+        if let Some(folder) = file.parent() {
+            let _ = std::fs::create_dir_all(folder);
+            notify::Watcher::watch(&mut watcher, folder, notify::RecursiveMode::NonRecursive)?;
+        }
+        Ok(watcher)
+    });
+
     let mut subscription: Option<Subscription> = None;
     // App of the followed session: a different pick (another app started playing) resubscribes.
     let mut followed: Option<String> = None;

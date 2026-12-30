@@ -175,6 +175,9 @@ keybindings:
     bindings: ["alt+shift+e"]
   - commands: ["wm-enable-binding-mode --name cheatsheet"]
     bindings: ["alt+oem_question"]
+  # Quiet mode by hand: toasts wait until it is off again (the bar shows a moon meanwhile).
+  - commands: ['shell-exec --hide-window windland quiet toggle']
+    bindings: ["alt+shift+q"]
 
   # --- Workspaces ---
   # alt+tab is left to Windows on purpose.

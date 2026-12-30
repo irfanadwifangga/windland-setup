@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { GlazeWmOutput } from 'zebar';
 import type { Timers } from './timer';
+import { runScript, watchScript } from './scripts';
 
 /**
- * Quiet mode: while a fullscreen app (a game, a video) has focus, or a Pomodoro focus period
- * is running, the toast widget holds notification, track and eye-break toasts, and shows one
+ * Quiet mode: while a fullscreen app (a game, a video) has focus, a Pomodoro focus period is
+ * running, or it is switched on by hand (alt+shift+q, `windland quiet`), the toast widget holds notification, track and eye-break toasts, and shows one
  * summary afterwards. Calendar reminders still show.
  *
  * The bar knows both things (GlazeWM and the timers live there), so it works out the state and
  * tells the toast widget over Tauri's event bus, like the UI language (see i18n.tsx).
  */
-export type QuietReason = 'fullscreen' | 'focus';
+export type QuietReason = 'fullscreen' | 'focus' | 'manual';
 
 const EVENT = 'windland:quiet';
 const REQUEST_EVENT = 'windland:quiet-request';
@@ -25,11 +26,39 @@ async function events() {
 }
 
 /** Bar side: the reason to be quiet now, or null. */
-export function quietReason(glazewm: GlazeWmOutput | null | undefined, timers: Timers): QuietReason | null {
+export function quietReason(glazewm: GlazeWmOutput | null | undefined, timers: Timers, manual: boolean): QuietReason | null {
+  if (manual) return 'manual';
   const focused = glazewm?.focusedContainer;
   if (focused && 'state' in focused && String(focused.state?.type) === 'fullscreen') return 'fullscreen';
   if (timers.pomodoro.phase === 'focus' && timers.pomodoro.run?.runningSince) return 'focus';
   return null;
+}
+
+/**
+ * Bar side: quiet mode switched on by hand. The switch lives in the helper
+ * (`windland quiet`), so the alt+shift+q shortcut and the bar's chip share it.
+ */
+export function useManualQuiet() {
+  const [manual, setManual] = useState(false);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    watchScript<{ ok: boolean; manual?: boolean }>('quiet', result => {
+      if (result.ok) setManual(!!result.manual);
+    })
+      .then(kill => (cancelled ? kill() : (stop = kill)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+  const toggle = useCallback(() => {
+    runScript<{ ok: boolean; manual?: boolean }>('quiet', ['toggle'])
+      .then(result => result.ok && setManual(!!result.manual))
+      .catch(() => {});
+  }, []);
+  return { manual, toggle };
 }
 
 /** Bar side: tells the toast widget whenever the reason changes, and when it asks. */
@@ -68,7 +97,8 @@ export function useQuietMode() {
       if (!api) return;
       try {
         const unlisten = await api.listen<QuietReason | null>(EVENT, event => {
-          setReason(event.payload === 'fullscreen' || event.payload === 'focus' ? event.payload : null);
+          const reason = event.payload;
+          setReason(reason === 'fullscreen' || reason === 'focus' || reason === 'manual' ? reason : null);
         });
         if (cancelled) return unlisten();
         stop = unlisten;
