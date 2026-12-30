@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, CalendarClock, Eye, Music2, X } from 'lucide-react';
+import { Bell, CalendarClock, Eye, Music2, Timer, X } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { MediaSession } from 'zebar';
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
@@ -13,12 +13,17 @@ import { snappy } from '../shared/motion';
 import { useQuietMode } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
+import { formatDuration } from '../shared/duration';
 
 type Toast =
   | { id: string; kind: 'notification'; notification: WinNotification }
   | { id: string; kind: 'media'; session: MediaSession }
   | { id: string; kind: 'break' }
   | { id: string; kind: 'meeting'; event: CalendarEvent }
+  /** `windland pick color`: the hex code just copied. */
+  | { id: string; kind: 'color'; hex: string; rgb: string }
+  /** A launcher timer ("timer 10m cek render") ran out. */
+  | { id: string; kind: 'timer'; label: string; seconds: number }
   /** Quiet mode ended: what came in meanwhile. */
   | { id: string; kind: 'held'; notifications: WinNotification[] };
 
@@ -37,7 +42,10 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000 } as const;
+const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000 } as const;
+/** App name of the color picker's notifications (helper/src/picker.rs). */
+const COLOR_APP = 'Color picker';
+const HEX = /^#[0-9A-F]{6}$/;
 /** How often to look whether a calendar event starts within the next 5 minutes. */
 const MEETING_CHECK_MS = 30 * 1000;
 /** Older than this = Windows catching up after a restart, not a new message. */
@@ -75,7 +83,8 @@ export function Toasts() {
   const held = useRef<WinNotification[]>([]);
   const pushOrHold = useCallback(
     (toast: Toast) => {
-      if (!quietNow.current || toast.kind === 'meeting') return push(toast);
+      // A picked color is an answer to what you just did: never held.
+      if (!quietNow.current || toast.kind === 'meeting' || toast.kind === 'color' || toast.kind === 'timer') return push(toast);
       if (toast.kind === 'notification') held.current.push(toast.notification);
     },
     [push],
@@ -92,6 +101,7 @@ export function Toasts() {
   useTrackToasts(pushOrHold, toasts, dismiss);
   const snoozeBreaks = useEyeBreak(pushOrHold);
   useMeetingReminders(push);
+  useTimers(pushOrHold);
 
   // Keep the window exactly as tall as the stack.
   useEffect(() => {
@@ -158,6 +168,10 @@ function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused:
             <MeetingContent event={toast.event} />
           ) : toast.kind === 'held' ? (
             <HeldContent notifications={toast.notifications} />
+          ) : toast.kind === 'timer' ? (
+            <TimerContent label={toast.label} seconds={toast.seconds} />
+          ) : toast.kind === 'color' ? (
+            <ColorContent hex={toast.hex} rgb={toast.rgb} />
           ) : (
             <TrackContent session={toast.session} />
           )}
@@ -180,6 +194,89 @@ function NotificationContent({ notification }: { notification: WinNotification }
         <span className="toast-app">{notification.app}</span>
         {notification.title && <Marquee className="toast-title">{notification.title}</Marquee>}
         {notification.body && <span className="toast-message">{notification.body}</span>}
+      </span>
+    </>
+  );
+}
+
+function TimerContent({ label, seconds }: { label: string; seconds: number }) {
+  const { t } = useLang();
+  return (
+    <>
+      <span className="toast-icon">
+        <Timer size={16} />
+      </span>
+      <span className="toast-text">
+        <span className="toast-app">{t('toast.timer')}</span>
+        <Marquee className="toast-title">{label || t('toast.timerDone')}</Marquee>
+        <span className="toast-message">{t('toast.timerAfter', { time: formatDuration(seconds) })}</span>
+      </span>
+    </>
+  );
+}
+
+interface TimerEntry {
+  id: string;
+  label: string;
+  ends: number;
+  seconds: number;
+}
+
+/**
+ * Launcher timers (`windland timer watch`): one clock per timer; when it runs out the toast
+ * shows, with the sound, even in quiet mode, and the timer leaves the list. A cancelled timer
+ * drops out of the list and its clock is stopped.
+ */
+function useTimers(push: (toast: Toast) => void) {
+  useEffect(() => {
+    const clocks = new Map<string, number>();
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+
+    void watchScript<{ ok: boolean; timers?: TimerEntry[] }>('timer', result => {
+      if (!result.ok) return;
+      const timers = result.timers ?? [];
+      const ids = new Set(timers.map(timer => timer.id));
+      for (const [id, clock] of clocks) {
+        if (!ids.has(id)) {
+          window.clearTimeout(clock);
+          clocks.delete(id);
+        }
+      }
+      for (const timer of timers) {
+        if (clocks.has(timer.id)) continue;
+        const clock = window.setTimeout(() => {
+          clocks.delete(timer.id);
+          push({ id: `timer-${timer.id}`, kind: 'timer', label: timer.label, seconds: timer.seconds });
+          playNotificationSound();
+          void runScript('timer', ['done', timer.id]).catch(() => {});
+        }, Math.max(0, timer.ends - Date.now()));
+        clocks.set(timer.id, clock);
+      }
+    })
+      .then(stopWatching => {
+        if (cancelled) stopWatching();
+        else stop = stopWatching;
+      })
+      .catch(error => console.warn('[windland] timer watcher failed', error));
+
+    return () => {
+      cancelled = true;
+      stop?.();
+      for (const clock of clocks.values()) window.clearTimeout(clock);
+    };
+  }, [push]);
+}
+
+function ColorContent({ hex, rgb }: { hex: string; rgb: string }) {
+  const { t } = useLang();
+  return (
+    <>
+      <span className="toast-swatch" style={{ background: hex }} aria-hidden />
+      <span className="toast-text">
+        <span className="toast-app">{t('toast.colorCopied')}</span>
+        <span className="toast-title toast-hex">{hex}</span>
+        <span className="toast-message">{rgb}</span>
       </span>
     </>
   );
@@ -228,12 +325,12 @@ function MeetingContent({ event }: { event: CalendarEvent }) {
       </span>
       <span className="toast-text">
         <span className="toast-app">
-          {t('toast.meeting')} Â· {t('calendar.inMinutes', { minutes })}
+          {t('toast.meeting')} · {t('calendar.inMinutes', { minutes })}
         </span>
         <Marquee className="toast-title">{event.title}</Marquee>
         <span className="toast-message">
           {timeLabel(event, t, locale)}
-          {event.location ? ` Â· ${event.location}` : ''}
+          {event.location ? ` · ${event.location}` : ''}
         </span>
       </span>
     </>
@@ -342,10 +439,18 @@ function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: u
       const fresh = result.notifications
         .filter(n => !previous.has(n.id) && (!n.time || Date.now() - new Date(n.time).getTime() < MAX_AGE_MS))
         .reverse(); // oldest first, so the newest ends up at the bottom
-      for (const notification of fresh) push({ id: `n-${notification.id}`, kind: 'notification', notification });
-      // One sound per batch, like Windows does for its own banners.
+      let sound = false;
+      for (const notification of fresh) {
+        if (notification.app === COLOR_APP && HEX.test(notification.title)) {
+          push({ id: `n-${notification.id}`, kind: 'color', hex: notification.title, rgb: notification.body });
+        } else {
+          push({ id: `n-${notification.id}`, kind: 'notification', notification });
+          sound = true;
+        }
+      }
+      // One sound per batch, like Windows does for its own banners; none for a picked color.
       // (no sound in quiet mode: the summary afterwards plays it once)
-      if (fresh.length > 0 && !quiet.current) playNotificationSound();
+      if (sound && !quiet.current) playNotificationSound();
     })
       .then(stopWatching => {
         if (cancelled) stopWatching();

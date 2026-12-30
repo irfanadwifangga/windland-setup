@@ -50,6 +50,19 @@
   overflow: hidden;
 }
 
+.toast-swatch {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+
+.toast-hex {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
 .toast-art img {
   width: 100%;
   height: 100%;

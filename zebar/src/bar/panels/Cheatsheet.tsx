@@ -46,6 +46,7 @@ function describe(commands: string[], t: Translate): string {
   if (/windland zoom$/.test(first)) return t('keys.zoom');
   if (/windland retile$/.test(first)) return t('keys.retile');
   if (/windland quiet toggle$/.test(first)) return t('keys.quiet');
+  if (/windland pick color$/.test(first)) return t('keys.colorPicker');
   if (/binding-mode --name launcher$/.test(first)) return t('keys.launcher');
   if (first.startsWith('shell-exec')) {
     const program = first.replace(/^shell-exec\s+(--hide-window\s+)?/, '').split(/\s+/)[0];

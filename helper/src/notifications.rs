@@ -21,6 +21,7 @@ mod toast;
 mod watch;
 
 pub use inbox::add as notify;
+pub use inbox::add_from as notify_from;
 
 use serde::Serialize;
 

@@ -21,6 +21,9 @@ struct Item {
     title: String,
     body: String,
     at_ms: i64,
+    /// Shown as the app name; older items without one are "Terminal".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app: Option<String>,
 }
 
 pub fn path() -> std::path::PathBuf {
@@ -33,10 +36,18 @@ pub fn add(title: &str, body: &str) -> std::io::Result<()> {
     store::write(FILE, &items)
 }
 
+/// Like `add`, under another app name (the toast widget shows some apps its own way).
+pub fn add_from(app: &str, title: &str, body: &str) -> std::io::Result<()> {
+    let now = Utc::now().timestamp_millis();
+    let mut items = with_new(store::read(FILE), title, body, now);
+    items[0].app = Some(app.into());
+    store::write(FILE, &items)
+}
+
 /// Newest first, without the expired ones, at most KEEP.
 fn with_new(mut items: Vec<Item>, title: &str, body: &str, now_ms: i64) -> Vec<Item> {
     items.retain(|item| now_ms - item.at_ms < KEEP_MS);
-    items.insert(0, Item { id: format!("windland-{now_ms}"), title: title.into(), body: body.into(), at_ms: now_ms });
+    items.insert(0, Item { id: format!("windland-{now_ms}"), title: title.into(), body: body.into(), at_ms: now_ms, app: None });
     items.truncate(KEEP);
     items
 }
@@ -50,7 +61,7 @@ pub fn read() -> Vec<Notification> {
 fn to_notification(item: Item) -> Notification {
     Notification {
         id: item.id,
-        app: APP.into(),
+        app: item.app.unwrap_or_else(|| APP.into()),
         app_id: None,
         launch: None,
         title: item.title,
@@ -65,8 +76,8 @@ mod tests {
 
     #[test]
     fn keeps_new_items_first_and_drops_old_ones() {
-        let old = Item { id: "a".into(), title: "old".into(), body: "".into(), at_ms: 0 };
-        let recent = Item { id: "b".into(), title: "recent".into(), body: "".into(), at_ms: KEEP_MS };
+        let old = Item { id: "a".into(), title: "old".into(), body: "".into(), at_ms: 0, app: None };
+        let recent = Item { id: "b".into(), title: "recent".into(), body: "".into(), at_ms: KEEP_MS, app: None };
         let items = with_new(vec![recent.clone(), old], "new", "body", KEEP_MS + 10);
         assert_eq!(items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["new", "recent"]);
         assert_eq!(items[0].id, format!("windland-{}", KEEP_MS + 10));
@@ -81,7 +92,7 @@ mod tests {
 
     #[test]
     fn times_look_like_windows_notifications() {
-        let n = to_notification(Item { id: "x".into(), title: "t".into(), body: "b".into(), at_ms: 1_767_225_600_000 });
+        let n = to_notification(Item { id: "x".into(), title: "t".into(), body: "b".into(), at_ms: 1_767_225_600_000, app: None });
         assert_eq!(n.time.as_deref(), Some("2026-01-01T00:00:00.000Z"));
         assert_eq!(n.app, "Terminal");
     }

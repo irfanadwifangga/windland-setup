@@ -116,6 +116,62 @@
   color: var(--on-primary-container);
 }
 
+.launcher-icon-note,
+.launcher-icon-note-new {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.launcher-icon-extra {
+  background: var(--surface-container-high, rgb(255 255 255 / 0.08));
+}
+
+.launcher-icon-current {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--primary);
+}
+
+.launcher-ci-success {
+  color: #a6e3a1;
+}
+
+.launcher-ci-failure {
+  color: #f38ba8;
+}
+
+.launcher-ci-running,
+.launcher-ci-queued {
+  color: #f9e2af;
+}
+
+.launcher-ci-running svg {
+  animation: launcher-spin 1.2s linear infinite;
+}
+
+@keyframes launcher-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.launcher-row-delete {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--on-surface-variant, rgb(255 255 255 / 0.6));
+  cursor: pointer;
+}
+
+.launcher-row-delete:hover {
+  background: color-mix(in srgb, var(--error) 22%, transparent);
+  color: var(--on-surface);
+}
+
 .launcher-icon-port {
   background: var(--surface-container-high, rgb(255 255 255 / 0.08));
 }

@@ -79,6 +79,11 @@ pub fn kill(pid: &str, port: &str) {
     }
 }
 
+/// Stops a process (used by `launcher killapp` too). False when Windows refused.
+pub fn terminate(pid: u32) -> bool {
+    table::terminate(pid)
+}
+
 mod table {
     use std::ffi::c_void;
 

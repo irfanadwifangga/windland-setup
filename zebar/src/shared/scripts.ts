@@ -6,7 +6,7 @@ import * as zebar from 'zebar';
  * It prints one JSON result per call. Allowed subcommands and arguments are locked down in
  * zpack.json (privileges.shellCommands), so keep the two in step.
  */
-type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons';
+type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons' | 'timer';
 
 export async function runScript<T>(script: Script, args: string[]): Promise<T> {
   const result = await zebar.shellExec('windland', [script, ...args]);
@@ -27,7 +27,7 @@ export function playNotificationSound() {
  * Returns a stop function. The helper also exits by itself when Zebar goes away.
  */
 export async function watchScript<T>(
-  script: 'notifications' | 'media' | 'quiet' | 'game' | 'audio' | 'apptime' | 'clipboard',
+  script: 'notifications' | 'media' | 'quiet' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'timer',
   onResult: (result: T) => void,
   extra: string[] = [],
 ) {

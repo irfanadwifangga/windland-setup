@@ -168,6 +168,11 @@ pub fn copy(id: &str) {
     println!("{}", serde_json::json!({ "ok": true }));
 }
 
+/// Puts plain text on the clipboard (a note, a picked color): history keeps it as usual.
+pub fn set_plain(text: &str) -> bool {
+    win::set_text(text, false)
+}
+
 fn still_newest() -> bool {
     let owner: u32 = store::read(OWNER_FILE);
     owner == std::process::id() || owner == 0

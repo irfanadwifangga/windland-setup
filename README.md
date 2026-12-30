@@ -126,6 +126,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+e` | Quit GlazeWM |
 | `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
 | `alt+shift+q` | Quiet mode on/off by hand: toasts wait until it is off (a moon shows in the bar) |
+| `alt+shift+c` | Color picker: the screen freezes with a magnifier, a click copies the hex code (`esc` cancels) |
 | `alt+space` | Launcher: apps, recent projects, open windows and Windland commands (again or `esc` closes it) |
 
 In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
@@ -167,6 +168,13 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 - [x] Clipboard history in the launcher ("Clipboard history" command): encrypted with Windows DPAPI, text that a password manager marks private is never kept, anything that looks like a password, key or code shows hidden and is gone after 30 minutes (other text after a week, 50 at most)
 - [x] Time per app: the "Today" card on the dashboard's overview page; counts only while the keyboard or mouse is used, stays in `%LOCALAPPDATA%\windland\apptime.json` for two weeks
 - [x] Ports in use in the launcher (type `port 3000` or `:3000`): which process listens, Enter stops it (checked again right before, Windows' own processes and Windland's are never stopped)
+- [x] Quick notes in the launcher (type `note ...`): Enter keeps it, Enter on a saved one copies it, `shift+del` deletes it (`%LOCALAPPDATA%\windland\notes.json`, plain text)
+- [x] Color picker (`alt+shift+c` or "Pick a color" in the launcher): magnifier on a frozen screen, click copies `#RRGGBB`, arrows move one pixel
+- [x] Quick timers in the launcher (`timer 10m check render`, `timer 1h30m`): a toast with a sound when time is up, even in quiet mode; `shift+del` cancels one
+- [x] Recent downloads in the launcher (`dl`): Enter opens the file, `shift+enter` shows it in its folder
+- [x] Close a stuck app from the launcher (`kill discord`): Enter twice force-closes every process of that app (Windows' own and Windland's are never listed)
+- [x] Sound output in the launcher (`output`): switch the Windows default device (apps on ASIO, like AIMP on an interface, keep their own)
+- [x] GitHub Actions status in the launcher (`ci`): the latest run of each recent repo on GitHub (`gh` when signed in, so private repos too), Enter opens it
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

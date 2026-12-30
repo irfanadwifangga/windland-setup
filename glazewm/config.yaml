@@ -84,7 +84,9 @@ window_rules:
   # Names are process names without .exe (check with: glazewm query windows).
   - commands: ["set-floating --centered"]
     match:
-      - window_process: { equals: "CalculatorApp" }
+      # Calculator is a Store app: its window belongs to ApplicationFrameHost, not CalculatorApp.
+      - window_process: { equals: "ApplicationFrameHost" }
+        window_title: { regex: "^(Calculator|Kalkulator)$" }
       - window_title: { regex: "^Task Manager$" }
       - window_process: { regex: "^MSPCManager" } # Microsoft PC Manager
       - window_process: { regex: "^(steam|steamwebhelper)$" } # Steam
@@ -189,6 +191,9 @@ keybindings:
   # Quiet mode by hand: toasts wait until it is off again (the bar shows a moon meanwhile).
   - commands: ['shell-exec --hide-window windland quiet toggle']
     bindings: ["alt+shift+q"]
+  # Color picker: click anywhere and the hex code is copied (esc or a right click cancels).
+  - commands: ['shell-exec --hide-window windland pick color']
+    bindings: ["alt+shift+c"]
 
   # --- Workspaces ---
   # alt+tab is left to Windows on purpose.

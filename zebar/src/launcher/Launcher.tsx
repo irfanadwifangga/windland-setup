@@ -12,10 +12,18 @@ import {
   LayoutGrid,
   Maximize2,
   Moon,
+  Download,
+  Gauge,
+  OctagonX,
+  Timer,
+  Volume2,
+  Pipette,
   Plug,
   RefreshCw,
   Save,
   Search,
+  StickyNote,
+  Trash2,
   Type,
   type LucideIcon,
 } from 'lucide-react';
@@ -28,6 +36,7 @@ import { useLang, type Key } from '../shared/i18n';
 import { snappy } from '../shared/motion';
 import { highlight, rank, type Ranked } from './search';
 import { AppIcon } from '../shared/exeIcons';
+import { ago, useExtraModes, type ExtraRow } from './extras';
 import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
 
 /** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
@@ -101,6 +110,24 @@ interface KillResult {
   error?: string;
 }
 
+/** A quick note (`windland launcher notes`). */
+interface NoteEntry {
+  id: string;
+  text: string;
+  at: number;
+}
+
+interface NotesResult {
+  ok: boolean;
+  notes?: NoteEntry[];
+}
+
+/** "note ..." or "catat ...": a new note, and the saved ones that match. "note" alone still finds Notepad. */
+const NOTE_QUERY = /^\s*(?:note|catat)\s([\s\S]*)$/i;
+/** The helper takes the text as hex, at most 4000 bytes (see zpack.json). */
+const MAX_NOTE_BYTES = 4000;
+const toHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+
 /** "port", "port 30", ":3000": the launcher lists ports, filtered by the digits typed. */
 const PORT_QUERY = /^\s*(?:port|:)\s*(\d{0,5})\s*$/i;
 
@@ -109,6 +136,9 @@ type Item =
   | { kind: 'project'; key: string; title: string; keywords: string; project: ProjectEntry }
   | { kind: 'clip'; key: string; title: string; keywords: string; clip: ClipEntry }
   | { kind: 'port'; key: string; title: string; keywords: string; entry: PortEntry }
+  | { kind: 'note-new'; key: string; title: string; keywords: string }
+  | { kind: 'note'; key: string; title: string; keywords: string; note: NoteEntry }
+  | ExtraRow
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
   | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
 
@@ -117,6 +147,8 @@ interface Command {
   label: Key;
   words: string;
   icon: LucideIcon;
+  /** Set: the command only types this into the search box, to open one of the lists. */
+  query?: string;
   /** Runs after the launcher has closed and the previous window has the focus again. */
   run: (glazewm: (command: string) => void) => void;
 }
@@ -129,6 +161,16 @@ const COMMANDS: Command[] = [
   { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
   { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
   { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
+  // These type a word that opens one of the launcher's lists (see extras.tsx).
+  { id: 'timer', label: 'launcher.cmd.timer', words: 'timer alarm countdown pengingat reminder', icon: Timer, query: 'timer ', run: () => {} },
+  { id: 'downloads', label: 'launcher.cmd.downloads', words: 'download downloads unduhan dl file terbaru', icon: Download, query: 'dl ', run: () => {} },
+  { id: 'kill', label: 'launcher.cmd.kill', words: 'kill tutup paksa force close hang macet not responding', icon: OctagonX, query: 'kill ', run: () => {} },
+  { id: 'output', label: 'launcher.cmd.output', words: 'output audio speaker headphone sound suara device', icon: Volume2, query: 'output ', run: () => {} },
+  { id: 'ci', label: 'launcher.cmd.ci', words: 'ci github actions build workflow status', icon: Gauge, query: 'ci ', run: () => {} },
+  // Both open a list inside the launcher (handled in pick).
+  { id: 'notes', label: 'launcher.cmd.notes', words: 'note notes catatan catat memo quick', icon: StickyNote, run: () => {} },
+  // After the launcher has faded out, so the picker's copy of the screen does not show it.
+  { id: 'color', label: 'launcher.cmd.color', words: 'color colour warna picker pipet eyedropper hex', icon: Pipette, run: () => window.setTimeout(() => windland('pick', 'color'), 200) },
   // Lists ports in use inside the launcher (handled in pick).
   { id: 'ports', label: 'launcher.cmd.ports', words: 'port ports kill matiin listen server dev localhost', icon: Plug, run: () => {} },
   // Opens the clipboard list inside the launcher (handled in pick), so it has no run of its own.
@@ -160,6 +202,11 @@ export function Launcher() {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const portQuery = query.match(PORT_QUERY);
   const portMode = mode === 'all' && portQuery !== null;
+  const [notes, setNotes] = useState<NoteEntry[]>([]);
+  const noteQuery = portMode ? null : query.match(NOTE_QUERY);
+  const noteMode = mode === 'all' && noteQuery !== null;
+  const noteText = noteQuery?.[1].trim() ?? '';
+  const notify = useCallback((text: string, ok: boolean) => setNotice({ text, ok }), []);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // The window that had the focus before Alt+Space: it gets it back on Esc.
@@ -201,7 +248,18 @@ export function Launcher() {
     if (portMode) void loadPorts();
   }, [portMode, loadPorts]);
 
-  useEffect(() => setNotice(null), [query]);
+  const loadNotes = useCallback(async () => {
+    try {
+      const result = await runScript<NotesResult>('launcher', ['notes']);
+      if (result.ok) setNotes(result.notes ?? []);
+    } catch {
+      // keep the last list
+    }
+  }, []);
+
+  useEffect(() => {
+    if (noteMode) void loadNotes();
+  }, [noteMode, loadNotes]);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -241,6 +299,9 @@ export function Launcher() {
     },
     [runGlaze],
   );
+
+  const { locale } = useLang();
+  const extra = useExtraModes(query, mode === 'all' && !portMode && !noteMode, { t, locale, close, setQuery, notify });
 
   const show = useCallback(async () => {
     const focused = glazewm?.focusedContainer;
@@ -287,6 +348,14 @@ export function Launcher() {
           entry,
         }));
     }
+    if (extra) return extra.rows;
+    if (noteMode) {
+      const find = noteText.toLowerCase();
+      const saved = notes
+        .filter(note => !find || note.text.toLowerCase().includes(find))
+        .map<Item>(note => ({ kind: 'note', key: `note:${note.id}`, title: note.text, keywords: '', note }));
+      return noteText ? [{ kind: 'note-new', key: 'note-new', title: noteText, keywords: '' }, ...saved] : saved;
+    }
     if (mode === 'clips') {
       return clips.map<Item>(clip => ({
         kind: 'clip',
@@ -317,13 +386,17 @@ export function Launcher() {
       })),
       ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
     ];
-  }, [apps, projects, windows, clips, mode, portMode, portQuery?.[1], ports, t]);
+  }, [apps, projects, windows, clips, mode, portMode, portQuery?.[1], ports, noteMode, noteText, notes, extra, t]);
 
   // Empty query: what was used most lately, the newest projects, then the open windows.
   // Otherwise: best matches.
   const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
     if (portMode) {
       return [{ title: t('launcher.ports'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
+    }
+    if (extra) return [{ title: extra.title, rows: items.map(item => ({ item, score: 0, hits: [] })) }];
+    if (noteMode) {
+      return [{ title: t('launcher.notes'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
     }
     if (mode === 'clips') {
       const rows = query.trim()
@@ -351,7 +424,7 @@ export function Launcher() {
       { title: t('launcher.projects'), rows: latest },
       { title: t('launcher.windows'), rows: open },
     ].filter(section => section.rows.length > 0);
-  }, [items, query, usage, mode, portMode, t]);
+  }, [items, query, usage, mode, portMode, noteMode, extra, t]);
 
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
 
@@ -380,6 +453,29 @@ export function Launcher() {
           .catch(() => setNotice({ text: t('launcher.killFailed', { process, reason: '' }), ok: false }));
         break;
       }
+      case 'note-new': {
+        const bytes = new TextEncoder().encode(item.title);
+        if (bytes.length > MAX_NOTE_BYTES) {
+          setNotice({ text: t('launcher.noteTooLong'), ok: false });
+          break;
+        }
+        void runScript<NotesResult>('launcher', ['note', 'add', toHex(bytes)])
+          .then(() => {
+            setQuery('note ');
+            setNotice({ text: t('launcher.noteSaved'), ok: true });
+            void loadNotes();
+          })
+          .catch(() => {});
+        break;
+      }
+      case 'extra':
+        item.run();
+        break;
+      case 'note':
+        close(true);
+        // Only on the clipboard, like the clipboard history.
+        void runScript('launcher', ['note', 'copy', item.note.id]).catch(() => {});
+        break;
       case 'clip': {
         const id = item.clip.id;
         close(true);
@@ -397,6 +493,18 @@ export function Launcher() {
         void runScript('launcher', ['used', item.key]).catch(() => {});
         break;
       case 'command':
+        if (item.command.query) {
+          setQuery(item.command.query);
+          setSelected(0);
+          void runScript('launcher', ['used', item.key]).catch(() => {});
+          break;
+        }
+        if (item.command.id === 'notes') {
+          setQuery('note ');
+          setSelected(0);
+          void runScript('launcher', ['used', item.key]).catch(() => {});
+          break;
+        }
         if (item.command.id === 'ports') {
           setQuery('port ');
           setSelected(0);
@@ -419,6 +527,15 @@ export function Launcher() {
     }
   }
 
+  function deleteNote(note: NoteEntry) {
+    void runScript('launcher', ['note', 'del', note.id])
+      .then(() => {
+        setNotice({ text: t('launcher.noteDeleted'), ok: true });
+        void loadNotes();
+      })
+      .catch(() => {});
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     const move = (by: number) => {
       event.preventDefault();
@@ -427,7 +544,21 @@ export function Launcher() {
     if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) move(1);
     else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) move(-1);
     else if (event.key === 'Tab') move(event.shiftKey ? -1 : 1);
-    else if (event.key === 'Enter') {
+    else if (event.key === 'Delete' && event.shiftKey && noteMode) {
+      // Never the text in the search box: in notes, shift+del is for the selected note only.
+      event.preventDefault();
+      const item = rows[selected]?.item;
+      if (item?.kind === 'note') deleteNote(item.note);
+      else if (notes.length > 0) setNotice({ text: t('launcher.notePickFirst'), ok: false });
+    } else if (event.key === 'Delete' && event.shiftKey && extra) {
+      event.preventDefault();
+      const item = rows[selected]?.item;
+      if (item?.kind === 'extra') item.remove?.();
+    } else if (event.key === 'Enter' && event.shiftKey && extra) {
+      event.preventDefault();
+      const item = rows[selected]?.item;
+      if (item?.kind === 'extra') (item.alt ?? item.run)();
+    } else if (event.key === 'Enter') {
       event.preventDefault();
       const row = rows[selected];
       if (row) pick(row.item);
@@ -458,7 +589,10 @@ export function Launcher() {
                 ref={inputRef}
                 className="launcher-input"
                 value={query}
-                onChange={event => setQuery(event.target.value)}
+                onChange={event => {
+                  setQuery(event.target.value);
+                  setNotice(null);
+                }}
                 placeholder={mode === 'clips' ? t('launcher.clipsPlaceholder') : t('launcher.placeholder')}
                 spellCheck={false}
                 autoFocus
@@ -469,7 +603,9 @@ export function Launcher() {
             <div className="launcher-list" ref={listRef} role="listbox">
               {notice && <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`}>{notice.text}</div>}
               {rows.length === 0 && (
-                <div className="launcher-empty">{portMode ? t('launcher.noPorts') : query ? t('launcher.empty') : t('launcher.start')}</div>
+                <div className="launcher-empty">
+                  {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? t('launcher.empty') : t('launcher.start')}
+                </div>
               )}
               {sections.map(section => (
                 <div key={section.title ?? 'results'} className="launcher-section">
@@ -485,6 +621,13 @@ export function Launcher() {
                         selected={i === selected}
                         onHover={() => setSelected(i)}
                         onPick={() => pick(row.item)}
+                        onDelete={
+                          row.item.kind === 'note'
+                            ? (note => () => deleteNote(note))(row.item.note)
+                            : row.item.kind === 'extra'
+                              ? row.item.remove
+                              : undefined
+                        }
                       />
                     );
                   })}
@@ -499,6 +642,20 @@ export function Launcher() {
               <span>
                 <kbd>↵</kbd> {t('launcher.pick')}
               </span>
+              {extra?.hints.map(hint => (
+                <span key={hint.label}>
+                  {hint.keys.map(key => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}{' '}
+                  {hint.label}
+                </span>
+              ))}
+              {noteMode && (
+                <span>
+                  <kbd>⇧</kbd>
+                  <kbd>del</kbd> {t('launcher.delete')}
+                </span>
+              )}
               <span className="launcher-foot-brand">Windland</span>
             </div>
           </motion.div>
@@ -514,12 +671,15 @@ function Row({
   selected,
   onHover,
   onPick,
+  onDelete,
 }: {
   row: Ranked<Item>;
   index: number;
   selected: boolean;
   onHover: () => void;
   onPick: () => void;
+  /** Notes only: a delete button on the selected row. */
+  onDelete?: () => void;
 }) {
   const { t } = useLang();
   const { item } = row;
@@ -534,6 +694,18 @@ function Row({
     icon = <AppIcon process={item.entry.process} size={22} />;
     subtitle = t('launcher.kindPort', { pid: item.entry.pid, address: item.entry.address });
     action = t('launcher.kill');
+  } else if (item.kind === 'extra') {
+    icon = item.icon;
+    subtitle = item.subtitle;
+    action = item.action;
+  } else if (item.kind === 'note-new') {
+    icon = <StickyNote size={18} />;
+    subtitle = t('launcher.noteNew');
+    action = t('launcher.save');
+  } else if (item.kind === 'note') {
+    icon = <StickyNote size={18} />;
+    subtitle = t('launcher.kindNote', { ago: ago(item.note.at, t) });
+    action = t('launcher.copy');
   } else if (item.kind === 'clip') {
     const Icon = item.clip.secret ? KeyRound : Type;
     icon = <Icon size={18} />;
@@ -566,14 +738,27 @@ function Row({
       onMouseMove={onHover}
       onClick={onPick}
     >
-      <span className={`launcher-icon launcher-icon-${item.kind}`}>{icon}</span>
+      <span className={`launcher-icon launcher-icon-${item.kind} ${item.kind === 'extra' ? (item.tone ?? '') : ''}`}>{icon}</span>
       <span className="launcher-text">
         <span className="launcher-title">
           {highlight(item.title, row.hits).map((run, i) => (run.hit ? <mark key={i}>{run.text}</mark> : <span key={i}>{run.text}</span>))}
         </span>
         <span className="launcher-sub">{subtitle}</span>
       </span>
-      {selected && (
+      {selected && onDelete && (
+        <button
+          className="launcher-row-delete"
+          onClick={event => {
+            event.stopPropagation();
+            onDelete();
+          }}
+          aria-label={t('launcher.deleteNote')}
+          title={t('launcher.deleteNote')}
+        >
+          <Trash2 size={13} />
+        </button>
+      )}
+      {selected && action && (
         <span className="launcher-action">
           {action} <CornerDownLeft size={12} aria-hidden />
         </span>
@@ -582,14 +767,6 @@ function Row({
   );
 }
 
-/** "2 min ago" from unix seconds. */
-function ago(at: number, t: ReturnType<typeof useLang>['t']) {
-  const seconds = Math.max(0, Date.now() / 1000 - at);
-  if (seconds < 60) return t('launcher.agoNow');
-  if (seconds < 3600) return t('launcher.agoMin', { n: Math.floor(seconds / 60) });
-  if (seconds < 86_400) return t('launcher.agoHour', { n: Math.floor(seconds / 3600) });
-  return t('launcher.agoDay', { n: Math.floor(seconds / 86_400) });
-}
 
 function FallbackIcon({ process }: { process: string }) {
   const Icon = appIcon(process);

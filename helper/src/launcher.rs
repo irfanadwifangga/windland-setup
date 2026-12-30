@@ -52,6 +52,17 @@ pub fn run(args: &[&str]) {
         ["ports"] => crate::ports::print(),
         ["kill", pid, port] => crate::ports::kill(pid, port),
         ["clips", "clear"] => crate::clipboard::clear(),
+        ["notes"] => crate::notes::print_list(),
+        ["note", rest @ ..] => crate::notes::run(rest),
+        ["timers"] => crate::timers::print_list(),
+        ["timer", rest @ ..] => crate::timers::launcher(rest),
+        ["downloads"] => crate::downloads::print(),
+        ["download", rest @ ..] => crate::downloads::run(rest),
+        ["running"] => crate::running::print(),
+        ["killapp", name] => crate::running::kill(name),
+        ["outputs"] => crate::outputs::print(),
+        ["output", id] => crate::outputs::set(id),
+        ["ci", rest @ ..] => crate::ci::run(rest),
         ["copy", id] => crate::clipboard::copy(id),
         ["open", id] => {
             if crate::recent::open(id) {

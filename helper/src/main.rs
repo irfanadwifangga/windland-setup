@@ -1,8 +1,10 @@
 mod apptime;
 mod audio;
 mod calendar;
+mod ci;
 mod clipboard;
 mod doctor;
+mod downloads;
 mod game;
 mod glazewm;
 mod icons;
@@ -12,17 +14,22 @@ mod layout;
 mod lifetime;
 mod log;
 mod media;
+mod notes;
 mod notifications;
 mod output;
+mod outputs;
+mod picker;
 mod ports;
 mod launcher;
 mod quiet;
 mod recent;
 mod retile;
+mod running;
 mod settings;
 mod sound;
 mod store;
 mod terminal;
+mod timers;
 mod volume;
 mod zoom;
 
@@ -47,6 +54,8 @@ fn main() {
         ["apptime", rest @ ..] => apptime::run(rest),
         ["icons", rest @ ..] => icons::run(rest),
         ["clipboard", rest @ ..] => clipboard::run(rest),
+        ["pick", rest @ ..] => picker::run(rest),
+        ["timer", rest @ ..] => timers::run(rest),
         ["audio", rest @ ..] => audio::run(rest),
         ["notify", rest @ ..] => terminal::notify(rest),
         ["terminal", rest @ ..] => terminal::run(rest),
