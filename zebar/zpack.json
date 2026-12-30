@@ -3,9 +3,14 @@
   "name": "windland",
   "version": "0.1.0",
   "description": "Windland: floating Material-style bar with dropdown panels (system, media, dashboard), a center island, and bottom-right toasts.",
-  "tags": ["topbar", "glazewm"],
-  "previewImages": [],
-  "repositoryUrl": "",
+  "tags": [
+    "topbar",
+    "glazewm"
+  ],
+  "previewImages": [
+    "dist\\assets\\cheatsheet.png"
+  ],
+  "repositoryUrl": "https://github.com/irfanadwifangga/windland-setup",
   "widgets": [
     {
       "name": "bar",
@@ -15,7 +20,9 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["dist/**"],
+      "includeFiles": [
+        "dist/**"
+      ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -59,7 +66,9 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["dist/**"],
+      "includeFiles": [
+        "dist/**"
+      ],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
