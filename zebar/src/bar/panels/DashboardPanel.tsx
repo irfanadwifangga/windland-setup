@@ -89,8 +89,8 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
 
   return (
     <>
-      {/* A new key per page: the background fades in again after each swipe. */}
-      <Triangles key={page} />
+      {/* The background swaps in a new set after each swipe (see Triangles). */}
+      <Triangles page={page} />
       <div className="dashboard-pages">
         <motion.div
           className={`dashboard-strip ${dragging ? 'dashboard-dragging' : ''}`}
