@@ -1,7 +1,7 @@
 {
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.0.0/resources/zpack-schema.json",
   "name": "windland",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Windland: floating Material-style bar with dropdown panels (system, media, dashboard), a center island, and bottom-right toasts.",
   "tags": [
     "topbar",
