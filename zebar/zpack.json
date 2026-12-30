@@ -24,7 +24,7 @@
         "shellCommands": [
           {
             "program": "windland",
-            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?)|sound notification)$"
+            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?)|volume app current( set \\d{1,3}| mute (on|off))?|sound notification)$"
           },
           {
             "program": "explorer",
@@ -68,7 +68,7 @@
         "shellCommands": [
           {
             "program": "windland",
-            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?)|sound notification)$"
+            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?)|volume app current( set \\d{1,3}| mute (on|off))?|sound notification)$"
           },
           {
             "program": "explorer",

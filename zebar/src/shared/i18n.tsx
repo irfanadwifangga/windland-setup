@@ -102,6 +102,7 @@ const en = {
   // Media
   'media.nowPlaying': 'Now playing',
   'media.volume': 'Volume',
+  'media.appVolume': '{app} volume',
   'media.mute': 'Mute',
   'media.unmute': 'Unmute',
   'media.position': 'Playback position',
@@ -277,6 +278,7 @@ const id: Record<Key, string> = {
 
   'media.nowPlaying': 'Sedang diputar',
   'media.volume': 'Volume',
+  'media.appVolume': 'Volume {app}',
   'media.mute': 'Bisukan',
   'media.unmute': 'Bunyikan',
   'media.position': 'Posisi lagu',

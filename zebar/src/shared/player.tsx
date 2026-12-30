@@ -7,6 +7,7 @@ import { bouncy, emphasisScale } from './motion';
 import { runScript } from './scripts';
 import { useAlbumArt } from './media';
 import { useMediaWatch } from './mediaWatch';
+import { appLabel, useAppVolume } from './appVolume';
 import { Card } from './Card';
 import { Marquee } from './Marquee';
 import { useLang } from './i18n';
@@ -83,6 +84,44 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
   );
 }
 
+/**
+ * Volume of the playing app only (AIMP, Spotify, a browser), so the music can be turned down
+ * without turning down Discord or a game. Same look as the device slider.
+ */
+function AppVolumeControl({ app }: { app: ReturnType<typeof useAppVolume> }) {
+  const { t } = useLang();
+  const state = app.state;
+  if (!state) return null;
+  const volume = state.volume;
+  const Icon = state.muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
+  return (
+    <div className="volume">
+      <div className="volume-row">
+        <Pressable
+          scale
+          className={`round-button ${state.muted ? 'round-button-off' : ''}`}
+          onClick={() => void app.toggleMute()}
+          aria-label={state.muted ? t('media.unmute') : t('media.mute')}
+        >
+          <Icon size={18} />
+        </Pressable>
+        <input
+          className="slider"
+          type="range"
+          min={0}
+          max={100}
+          value={volume}
+          style={{ '--fill': `${volume}%` } as React.CSSProperties}
+          onChange={event => app.setVolume(Number(event.target.value))}
+          aria-label={t('media.appVolume', { app: appLabel(state.app) })}
+        />
+        <span className="volume-value">{volume}</span>
+      </div>
+      <div className="card-sub">{t('media.appVolume', { app: appLabel(state.app) })}</div>
+    </div>
+  );
+}
+
 export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined }) {
   const { t } = useLang();
   if (!audio?.defaultPlaybackDevice) return null;
@@ -98,6 +137,8 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
   const session = media?.currentSession ?? null;
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
+  // The slider follows the playing app; without one Windows can see, the speakers' volume.
+  const appVolume = useAppVolume(session ? `${session.sessionId}|${session.title}` : null);
   if (!media || !session) return null;
 
   return (
@@ -141,9 +182,7 @@ export function MediaCard({ media, audio }: { media: MediaOutput | null | undefi
           <SkipForward size={18} />
         </Pressable>
       </div>
-      <div className="media-volume">
-        <VolumeControl audio={audio} />
-      </div>
+      <div className="media-volume">{appVolume.state ? <AppVolumeControl app={appVolume} /> : <VolumeControl audio={audio} />}</div>
     </Card>
   );
 }

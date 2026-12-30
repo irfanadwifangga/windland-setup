@@ -13,6 +13,7 @@ mod retile;
 mod settings;
 mod sound;
 mod store;
+mod volume;
 mod zoom;
 
 fn main() {
@@ -28,6 +29,7 @@ fn main() {
         ["notifications", "watch"] => notifications::watch(),
         ["media", rest @ ..] => media::run(rest),
         ["sound", rest @ ..] => sound::run(rest),
+        ["volume", rest @ ..] => volume::run(rest),
         ["calendar", rest @ ..] => calendar::run(rest),
         ["doctor"] => doctor::run(),
         ["log"] => log::show(),

@@ -6,7 +6,7 @@ import * as zebar from 'zebar';
  * It prints one JSON result per call. Allowed subcommands and arguments are locked down in
  * zpack.json (privileges.shellCommands), so keep the two in step.
  */
-type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle';
+type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume';
 
 export async function runScript<T>(script: Script, args: string[]): Promise<T> {
   const result = await zebar.shellExec('windland', [script, ...args]);

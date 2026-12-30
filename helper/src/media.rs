@@ -14,7 +14,7 @@
 //! Layout: `timeline` = pure maths for the live position, `watch` = the long-running command.
 //! This file reads one session (shared by the one-shot commands and `watch`).
 
-mod aimp;
+pub mod aimp;
 mod timeline;
 mod watch;
 
@@ -62,6 +62,12 @@ fn manager() -> Result<SessionManager> {
 /// The session Windows shows in its own media flyout, if any.
 fn current() -> Result<Option<Session>> {
     Ok(manager()?.GetCurrentSession().ok())
+}
+
+/// App id ("AIMP.exe", "Chrome", ...) of the session the media commands work on, so `volume app`
+/// can follow the same app the bar shows.
+pub fn current_app_id() -> Option<String> {
+    Some(current().ok()??.SourceAppUserModelId().ok()?.to_string_lossy())
 }
 
 /// For `doctor`: whether the media API answers, and which app plays now.
