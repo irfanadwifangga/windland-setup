@@ -67,6 +67,13 @@ installs the `windland` helper, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
 
+The terminal comes along: the script also installs Oh My Posh, zoxide, fzf, fd, bat, lsd, the
+PSFzf and CompletionPredictor modules and the JetBrainsMono Nerd Font, and points WezTerm
+(`~\.wezterm.lua`) and PowerShell 7 (`$PROFILE`) at `terminal\` in this folder with a small file
+each (what was there is kept as `*.windland-backup`; a link is replaced, its target stays).
+Skip this part with `-SkipTerminal`. In that profile, a command that ran 15 seconds or longer
+shows a toast when it finishes while you are in another window, and `windland` has Tab completion.
+
 The helper: if [Rust](https://rustup.rs) is installed, it is built from `helper/` into
 `~\.cargo\bin` (use this when you change its code). Otherwise the script downloads the latest
 released `windland.exe` from this repo's GitHub releases, checks its checksum and puts it in
@@ -86,6 +93,7 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 | `docs/screenshots/` | README screenshots (browser preview, sample data) |
 | `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS) |
 | `helper/` | Rust source of `windland` (see `helper/README.md`). State files in `%LOCALAPPDATA%\windland\` |
+| `terminal/` | WezTerm config, PowerShell 7 profile, Oh My Posh theme, and `windland.ps1` (long-command toasts, Tab completion) |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
 After changing anything in `zebar/src`, run `bun run build` in `zebar/` and commit `zebar/dist/` too.
@@ -117,6 +125,9 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+p` | Pause WM (handy for games) |
 | `alt+shift+e` | Quit GlazeWM |
 | `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
+| `alt+shift+q` | Quiet mode on/off by hand: toasts wait until it is off (a moon shows in the bar) |
+
+In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
 
 ## Known caveats
 
@@ -140,6 +151,10 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 - [x] Center "island": clock + next event; briefly shows "timer done"
 - [x] Bottom-right toasts: new notifications (live), track changes, calendar events 5 minutes ahead
 - [x] Quiet mode: while a fullscreen app has focus or a Pomodoro focus period runs, toasts wait (calendar reminders still show) and one summary toast follows
+- [x] Quiet mode by hand (`alt+shift+q`), shown as a moon in the bar
+- [x] Media: volume per app in the media panel (AIMP included), a switch on the card when several apps play, AIMP covers from the music file or its folder
+- [x] Calendar: Join button for events with a Meet, Zoom, Teams or Webex link
+- [x] Terminal in the repo: WezTerm + PowerShell profile, toast when a long command finishes
 - [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
 - [x] Network speed in the system chip
 - [x] Shortcut cheatsheet (`alt+/`), drive space in the system panel, eye-break reminder (20-20-20) as a toast

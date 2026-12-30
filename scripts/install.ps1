@@ -14,11 +14,16 @@
     (the bar starts the bottom-right toast widget itself).
   - Points GlazeWM at this repo's config through the GLAZEWM_CONFIG_PATH user env var,
     so no symlink (and no admin / Developer Mode) is needed.
-  Usage:  pwsh -File .\scripts\install.ps1  [-SkipApps] [-Download]
+  - Terminal (skip with -SkipTerminal): installs the tools terminal/profile.ps1 uses (Oh My Posh,
+    zoxide, fzf, fd, bat, lsd, PSFzf, CompletionPredictor, JetBrainsMono Nerd Font) and points
+    WezTerm (~/.wezterm.lua) and PowerShell 7 ($PROFILE) at terminal/ with a small stub file each.
+    What was there is kept as *.windland-backup (a link is only replaced, its target stays).
+  Usage:  pwsh -File .\scripts\install.ps1  [-SkipApps] [-Download] [-SkipTerminal]
 #>
 param(
     [switch]$SkipApps,
-    [switch]$Download
+    [switch]$Download,
+    [switch]$SkipTerminal
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +45,11 @@ if (-not $SkipApps) {
         'Oven-sh.Bun',
         'wez.wezterm'
     )
+    if (-not $SkipTerminal) {
+        # Used by terminal/profile.ps1 (each one is optional there).
+        $apps += 'JanDeDobbeleer.OhMyPosh', 'ajeetdsouza.zoxide', 'junegunn.fzf', 'sharkdp.fd', 'sharkdp.bat',
+            'lsd-rs.lsd', 'DEVCOM.JetBrainsMonoNerdFont'
+    }
 
     foreach ($id in $apps) {
         $installed = winget list --id $id --exact --accept-source-agreements 2>$null | Select-String -SimpleMatch $id
@@ -49,6 +59,17 @@ if (-not $SkipApps) {
         }
         Write-Host "[install] $id" -ForegroundColor Cyan
         winget install --id $id --exact --accept-package-agreements --accept-source-agreements
+    }
+
+    if (-not $SkipTerminal) {
+        foreach ($module in 'PSFzf', 'CompletionPredictor') {
+            if (Get-Module -ListAvailable $module) {
+                Write-Host "[skip] $module already installed" -ForegroundColor DarkGray
+                continue
+            }
+            Write-Host "[install] $module (PowerShell module)" -ForegroundColor Cyan
+            Install-Module $module -Scope CurrentUser -Force
+        }
     }
 }
 
@@ -106,7 +127,8 @@ if ($build) {
         Write-Host "[ok] Added $dir to your PATH (new terminals and apps see it)" -ForegroundColor Green
     }
     $env:Path = "$dir;$env:Path"
-}Write-Host "[ok] windland helper installed ({"ok":false,"error":"unknown action"})" -ForegroundColor Green
+}
+Write-Host "[ok] windland helper installed ($(windland --version))" -ForegroundColor Green
 
 # User-scoped env var; new processes (incl. GlazeWM after restart) will read it.
 [Environment]::SetEnvironmentVariable('GLAZEWM_CONFIG_PATH', $configPath, 'User')
@@ -140,6 +162,56 @@ if ((Test-Path $settingsPath) -and -not (Test-Path "$settingsPath.bak")) {
 } | ConvertTo-Json -Depth 5 | Set-Content -Path $settingsPath -Encoding utf8
 Write-Host '[ok] Zebar startup widget: windland/bar' -ForegroundColor Green
 
+# --- Terminal: WezTerm config and PowerShell profile from terminal/ --------------
+# A stub file in the place each program looks loads the repo's file, so edits in the repo apply
+# at once and no symlink (admin / Developer Mode) is needed.
+function Set-Stub([string]$Path, [string]$Content) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType) {
+        # A link: drop the link itself; the file it points to stays where it is.
+        Write-Host "[ok] $Path was a link to $($item.Target); replaced (that file is untouched)" -ForegroundColor DarkGray
+        $item.Delete()
+    } elseif ($item) {
+        if ((Get-Content -LiteralPath $Path -Raw) -eq $Content) { return }
+        if (-not (Test-Path "$Path.windland-backup")) {
+            Copy-Item -LiteralPath $Path "$Path.windland-backup"
+            Write-Host "[ok] Backed up $Path to $(Split-Path $Path -Leaf).windland-backup" -ForegroundColor DarkGray
+        }
+    } else {
+        New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    }
+    Set-Content -LiteralPath $Path -Value $Content -NoNewline -Encoding utf8
+}
+
+if (-not $SkipTerminal) {
+    $terminalDir = Join-Path $repoRoot 'terminal'
+
+    Set-Stub (Join-Path $HOME '.wezterm.lua') @"
+-- Managed by windland-setup (scripts\install.ps1): the real config is terminal\wezterm.lua in the repo.
+local wezterm = require("wezterm")
+local config_file = [[$(Join-Path $terminalDir 'wezterm.lua')]]
+wezterm.add_to_config_reload_watch_list(config_file)
+return dofile(config_file)
+
+"@
+    Write-Host "[ok] WezTerm config -> $terminalDir\wezterm.lua" -ForegroundColor Green
+
+    # Blocks other tools keep in the profile (# >>> name >>> ... # <<< name <<<) stay in the stub.
+    $profilePath = $PROFILE.CurrentUserCurrentHost
+    $old = if (Test-Path -LiteralPath $profilePath) { Get-Content -LiteralPath $profilePath -Raw } else { '' }
+    $kept = [regex]::Matches("$old", '(?ms)^# >>> (\S+) >>>.*?^# <<< \1 <<<') |
+        Where-Object { $_.Groups[1].Value -ne 'windland' } | ForEach-Object { $_.Value }
+    $profileFile = (Join-Path $terminalDir 'profile.ps1').Replace("'", "''")
+    $stub = @(
+        '# >>> windland >>>'
+        '# Managed by windland-setup (scripts\install.ps1): the real profile is terminal\profile.ps1 in the repo.'
+        ". '$profileFile'"
+        '# <<< windland <<<'
+    ) + $kept
+    Set-Stub $profilePath (($stub -join "`n") + "`n")
+    Write-Host "[ok] PowerShell profile -> $terminalDir\profile.ps1 ($profilePath)" -ForegroundColor Green
+}
+
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor Yellow
 Write-Host '  1. Sign out / sign in (or restart Explorer) so the env var is picked up.'
@@ -148,3 +220,6 @@ Write-Host '  3. Optional: Google Calendar in the dashboard, see zebar\README.md
 Write-Host '  4. Optional: turn off Windows notification banners per app (Settings > System >'
 Write-Host '     Notifications) so the bottom-right toasts are not doubled.'
 Write-Host '  Reload config and restart the bar any time with alt+shift+r.'
+if (-not $SkipTerminal) {
+    Write-Host '  New terminals use terminal/ from the repo; `windland doctor` lists any missing terminal tool.'
+}
