@@ -14,6 +14,7 @@
 //! Layout: `timeline` = pure maths for the live position, `watch` = the long-running command.
 //! This file reads one session (shared by the one-shot commands and `watch`).
 
+mod aimp;
 mod timeline;
 mod watch;
 
@@ -75,6 +76,21 @@ fn read_timeline(session: &Session) -> Result<timeline::Timeline> {
     let props = session.GetTimelineProperties()?;
     let info = session.GetPlaybackInfo()?;
     let rate = info.PlaybackRate().and_then(|rate| rate.Value()).unwrap_or(1.0);
+    // AIMP's media plugin reports no timeline (length 0): ask AIMP itself.
+    if props.EndTime()?.duration == 0
+        && let Some(times) = aimp_for(session).and_then(|aimp| aimp.times())
+    {
+        const TICKS_PER_MS: i64 = 10_000;
+        return Ok(timeline::Timeline {
+            start: 0,
+            end: times.duration_ms * TICKS_PER_MS,
+            position: times.position_ms * TICKS_PER_MS,
+            last_updated: timeline::now_ticks(), // read just now
+            playing: times.playing,
+            rate: 1.0,
+            can_seek: true,
+        });
+    }
     Ok(timeline::Timeline {
         start: props.StartTime()?.duration,
         end: props.EndTime()?.duration,
@@ -94,9 +110,19 @@ fn timeline_json(session: &Session) -> String {
 }
 
 fn seek_json(session: &Session, seconds: f64) -> String {
+    if let Some(aimp) = aimp_for(session) {
+        aimp.seek(seconds);
+        return serde_json::json!({ "ok": true }).to_string();
+    }
     let ticks = (seconds * 10_000_000.0) as i64;
     let ok = session.TryChangePlaybackPositionAsync(ticks).and_then(|operation| operation.join()).unwrap_or(false);
     serde_json::json!({ "ok": ok }).to_string()
+}
+
+/// AIMP's own remote control, when this session is AIMP's and AIMP is running.
+fn aimp_for(session: &Session) -> Option<aimp::Aimp> {
+    let app = session.SourceAppUserModelId().ok()?.to_string_lossy();
+    if aimp::is_aimp(&app) { aimp::Aimp::find() } else { None }
 }
 
 /// Title + artist of the current track: says which track a cover belongs to.
