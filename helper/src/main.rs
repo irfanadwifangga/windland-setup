@@ -10,6 +10,7 @@ mod downloads;
 mod files;
 mod game;
 mod glazewm;
+mod handles;
 mod icons;
 mod idle;
 mod keys;
@@ -41,6 +42,7 @@ mod winget;
 mod zoom;
 
 fn main() {
+    handles::keep_from_children();
     // skip(1): the first argument is the program path
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(|arg| arg.as_str()).collect();

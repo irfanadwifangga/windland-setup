@@ -7,8 +7,8 @@
 //! then opens something else. So the browser is looked up here: the ProgId's own open command
 //! when it still exists, else the first installed of Brave, Chrome, Firefox, Edge.
 //!
-//! The browser starts through ShellExecute, not as our child process: a child would inherit
-//! Zebar's handles (W28) for as long as the browser stays open.
+//! The browser starts through ShellExecute, on its own instead of as our child process (see
+//! shell.rs).
 
 use crate::output;
 

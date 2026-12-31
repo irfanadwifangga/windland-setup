@@ -126,10 +126,9 @@ fn run_winget(args: &[&str]) -> Option<String> {
 
 /// WezTerm when it is there, else a console window; either stays open afterwards.
 ///
-/// Started through Explorer from a small .cmd file, not as our own child: a child would
-/// inherit Zebar's handles (its local server port among them, see W28) for as long as the
-/// terminal stays open, and the bar could not restart meanwhile. Every part of the command
-/// is a fixed word or an id that passed `valid_id`, so the file holds nothing else.
+/// Started through Explorer from a small .cmd file, on its own instead of as our child process
+/// (see shell.rs). Every part of the command is a fixed word or an id that passed `valid_id`,
+/// so the file holds nothing else.
 fn open_terminal(args: &[&str]) -> std::io::Result<()> {
     let command = format!("winget {}", args.join(" "));
     let script = format!(

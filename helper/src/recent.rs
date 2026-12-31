@@ -257,8 +257,7 @@ fn on_path(exe: &str) -> bool {
     std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(exe).is_file()))
 }
 
-/// Through the shell (see shell.rs): as our child process the editor would hold Zebar's port for as long
-/// as it is open, and after a reload the new bar stays empty.
+/// Through the shell, so the editor stands on its own (see shell.rs).
 fn run_editor(editor: &str, path: &Path) -> std::io::Result<()> {
     // Both are command line tools that open the editor: zed.exe, and a .cmd file for VS Code.
     let program = match editor {
@@ -336,33 +335,26 @@ mod tests {
     /// it kept the port after Zebar was restarted, and the new bar stayed empty.
     #[test]
     fn an_editor_does_not_keep_zebars_port() {
-        use std::net::TcpListener;
-        use std::os::windows::io::AsRawSocket;
         use std::time::{Duration, Instant};
-        use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+
+        use crate::handles::testing::{inheritable_port, is_free_again};
 
         let folder = std::env::temp_dir().join(format!("windland-editor-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let editor = folder.join("editor.cmd");
         std::fs::write(&editor, "@echo started> \"%~1\\started.txt\"\r\n@ping -n 9 127.0.0.1 >nul\r\n").unwrap();
 
-        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = inheritable_port();
         let address = port.local_addr().unwrap();
-        // SAFETY: the socket is open; this only marks it as inheritable, as Zebar's is.
-        unsafe { SetHandleInformation(port.as_raw_socket() as _, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) };
         run_editor(&editor.to_string_lossy(), &folder).unwrap();
         drop(port); // Zebar is gone, the editor (about 8 seconds) is still running
 
-        let until = |seconds, done: &dyn Fn() -> bool| {
-            let end = Instant::now() + Duration::from_secs(seconds);
-            while !done() && Instant::now() < end {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            done()
-        };
-        assert!(until(4, &|| folder.join("started.txt").is_file()), "the editor did not start with the folder");
-        // Short programs of other tests may hold the port for a moment, hence the wait.
-        assert!(until(3, &|| TcpListener::bind(address).is_ok()), "the editor still holds {address}");
+        let end = Instant::now() + Duration::from_secs(4);
+        while !folder.join("started.txt").is_file() {
+            assert!(Instant::now() < end, "the editor did not start with the folder");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(is_free_again(address), "the editor still holds {address}");
         let _ = std::fs::remove_dir_all(&folder);
     }
 

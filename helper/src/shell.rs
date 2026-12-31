@@ -1,8 +1,8 @@
 //! Starting programs the way Explorer does, so they never become our child processes.
 //!
-//! A child started with std::process::Command inherits Zebar's handles (W28) and holds them
-//! for as long as it runs. Through ShellExecute the program starts on its own, like a double
-//! click, which is what a browser or a terminal that stays open needs.
+//! Through ShellExecute the program starts on its own, like a double click, which is what a
+//! browser or a terminal that stays open needs. It also gets none of Zebar's handles (W28);
+//! for a child started with std::process::Command, handles.rs sees to that.
 
 use std::path::PathBuf;
 
