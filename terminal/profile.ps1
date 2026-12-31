@@ -34,7 +34,7 @@
 #   zi               : sama seperti z, tapi pilih lewat daftar fuzzy
 #   F2               : ganti tampilan prediksi (inline <-> list)
 #   Ctrl+Z           : undo di baris perintah (bawaan PSReadLine)
-#   va               : aktifkan venv di folder ini (.venv / venv)
+#   va               : nyalakan / matikan venv di folder ini (.venv / venv)
 #   sys / topmem     : pemantau sistem (bottom, q = keluar) / 8 proses penghabis RAM
 #   du [path]        : ukuran file, atau isi folder diurutkan dari yang terbesar
 # ==================================================================
@@ -241,12 +241,14 @@ function free {                                       # ringkasan RAM, mirip 'fr
 }
 
 # ---------- Python venv ----------
-# va = aktifkan venv di folder ini (cari .venv lalu venv). Tema menampilkan
-# "no venv" (merah) jika di proyek Python tapi belum aktif, dan nama venv (hijau) jika aktif.
-# Setelah aktivasi, konteks proyek disegarkan supaya versi Python yang tampil
-# adalah versi milik venv (python di PATH berubah). Aktivasi manual lewat
-# .\.venv\Scripts\activate.ps1 TIDAK memicu ini; versi diperbarui pada cd berikutnya.
-# Nonaktifkan dengan: deactivate (fungsi bawaan dari Activate.ps1).
+# va = nyalakan / matikan venv (cari .venv lalu venv di folder ini):
+#   belum ada yang aktif        -> aktifkan venv folder ini
+#   sudah aktif                 -> matikan (bisa juga dari subfolder)
+#   yang aktif venv proyek lain -> pindah ke venv folder ini
+# Tema menampilkan "no venv" (merah) jika di proyek Python tapi belum aktif, dan nama venv
+# (hijau) jika aktif. Konteks proyek ikut disegarkan supaya versi Python yang tampil benar
+# (python di PATH berubah). Activate.ps1 / deactivate yang dipanggil sendiri TIDAK memicu
+# ini; versi diperbarui pada cd berikutnya.
 # Sengaja TIDAK ada auto-activate saat cd: perilaku tersembunyi seperti itu
 # bisa mengejutkan dan sulit di-debug.
 function va {
@@ -254,13 +256,22 @@ function va {
         ForEach-Object { Join-Path $_ 'Scripts\Activate.ps1' } |
         Where-Object { Test-Path $_ } |
         Select-Object -First 1
+    # Fungsi deactivate dibuat oleh Activate.ps1 dan menghapus dirinya sendiri saat dipanggil,
+    # jadi selama fungsi itu ada, ada venv yang aktif di terminal ini.
+    $isOn = Test-Path Function:\deactivate
 
-    if ($activate) {
-        . $activate
-        Update-PromptContext
-    } else {
+    if (-not $activate -and -not $isOn) {
         Write-Host 'Tidak ada .venv/venv di folder ini. Buat dengan: python -m venv .venv' -ForegroundColor Yellow
+        return
     }
+
+    $isThisOne = $isOn -and $activate -and
+        $env:VIRTUAL_ENV -eq (Convert-Path -LiteralPath (Split-Path (Split-Path $activate)))
+    # Yang aktif selalu dimatikan dulu, juga saat pindah: venv buatan uv dan buatan python menyimpan
+    # PATH lama di tempat berbeda, jadi tanpa ini folder venv lama tertinggal di PATH.
+    if ($isOn) { deactivate }
+    if ($activate -and -not $isThisOne) { . $activate }
+    Update-PromptContext
 }
 
 # ---------- Pemantau sistem (on-demand, nol biaya saat idle) ----------
