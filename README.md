@@ -18,8 +18,8 @@ From the browser preview of the Zebar pack (`bun run preview` in `zebar/`) with 
 so names, events and numbers are made up. The UI is in English or Indonesian (switch at the
 bottom of the system panel); these shots use English.
 
-**Bar**: workspaces, active window, clock with the next calendar event, now playing,
-CPU/RAM/network/battery.
+**Bar**: workspaces with their apps, active window, clock (plus the calendar event you pin), now
+playing with a visualizer, CPU/RAM/network/battery.
 
 ![Bar](docs/screenshots/bar.png)
 
@@ -29,11 +29,15 @@ While a focus timer runs, a chip shows the time left:
 
 **Dashboard** (click the clock). Three pages; swipe or use the dots/arrow keys:
 
-| Overview: weather, workspaces, notifications | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
+| Overview: weather, workspaces, notifications, time per app | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
 |---|---|---|
 | ![Dashboard overview](docs/screenshots/dashboard-overview.png) | ![Dashboard calendar](docs/screenshots/dashboard-calendar.png) | ![Dashboard focus](docs/screenshots/dashboard-focus.png) |
 
-**Panels**: now playing (cover, seek, volume) and system (CPU/RAM graphs, battery, drives, language):
+The Today card switches to the last 7 days: a bar per day, split by the week's top apps.
+
+![Time per app, last 7 days](docs/screenshots/today-week.png)
+
+**Panels**: now playing (cover, visualizer, seek, volume per app) and system (CPU/RAM graphs, battery, drives, language):
 
 | Media | System |
 |---|---|
@@ -48,6 +52,15 @@ While a focus timer runs, a chip shows the time left:
 **Shortcut cheatsheet** (`alt+/`), read from `glazewm/config.yaml`:
 
 ![Shortcut cheatsheet](docs/screenshots/cheatsheet.png)
+
+**Launcher** (`alt+space`): apps, recent projects, windows and commands; some words open a list
+of their own (see [Launcher](#launcher)), like `git` and `dev`:
+
+![Launcher](docs/screenshots/launcher.png)
+
+| `git`: repos with work not pushed | `dev`: dev servers that are running |
+|---|---|
+| ![Launcher, git](docs/screenshots/launcher-git.png) | ![Launcher, dev](docs/screenshots/launcher-dev.png) |
 
 ## Install
 

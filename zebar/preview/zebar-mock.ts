@@ -1,5 +1,7 @@
-import { parse as parseKeys } from '../scripts-src/keysParse';
-import glazewmConfig from '../../glazewm/config.yaml?raw';
+// The cheatsheet's sections, as `windland keys list` printed them for glazewm/config.yaml.
+// After changing keybindings: windland keys list > preview/keys.json (as UTF-8).
+import keys from './keys.json';
+import { mockAppTime, mockBands, mockWindland } from './mock-helper';
 /**
  * Fake 'zebar' module for previewing widgets in a normal browser (bun run preview).
  * Production builds never include this file.
@@ -22,6 +24,11 @@ let volume = 42;
 let mockModes: string[] = [];
 (window as any).__mockCheatsheet = () => {
   mockModes = mockModes.includes('cheatsheet') ? [] : ['cheatsheet'];
+  (window as any).__mockEmit?.();
+};
+/** Preview: `__mockLauncher()` opens the launcher (launcher.html), like Alt+Space. */
+(window as any).__mockLauncher = () => {
+  mockModes = ['launcher'];
   (window as any).__mockEmit?.();
 };
 const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
@@ -83,25 +90,29 @@ export function createProviderGroup(config: Record<string, { type: string; forma
               const win = cmd.match(/focus --container-id (\S+)/);
               if (win) focusedId = win[1];
               emit();
+              return Promise.resolve();
             },
           };
           break;
         }
-        case 'media':
+        case 'media': {
+          const session = {
+            sessionId: 'Spotify.exe',
+            title: mockTrack.title,
+            artist: mockTrack.artist,
+            position: 74,
+            endTime: 212,
+            isPlaying: playing,
+          };
           outputMap[key] = {
-            currentSession: {
-              sessionId: 'mock',
-              title: mockTrack.title,
-              artist: mockTrack.artist,
-              position: 74,
-              endTime: 212,
-              isPlaying: playing,
-            },
+            currentSession: session,
+            allSessions: [session],
             togglePlayPause: () => ((playing = !playing), emit()),
             next: () => {},
             previous: () => {},
           };
           break;
+        }
         case 'audio':
           outputMap[key] = {
             defaultPlaybackDevice: { deviceId: 'mock', name: 'Speakers (Realtek Audio)', volume, isMuted: muted },
@@ -180,7 +191,7 @@ const extraNotifications: object[] = [];
 export async function shellExec(_program: string, args: string[] | string) {
   args = args as string[];
   if (_program === 'windland' && args[0] === 'keys') {
-    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, sections: parseKeys(glazewmConfig) }) };
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify(keys) };
   }
   if (_program === 'windland' && args[0] === 'idle') {
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, idleSeconds: 5 }) };
@@ -229,6 +240,10 @@ export async function shellExec(_program: string, args: string[] | string) {
     const dataUrl = `data:image/svg+xml;base64,${btoa(svg)}`;
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, title: 'Night Drive', dataUrl }) };
   }
+  if (_program === 'windland') {
+    const answer = mockWindland(args);
+    if (answer) return { code: 0, signal: null, stderr: '', stdout: JSON.stringify(answer) };
+  }
   const action = args[args.length - 1] === 'timeline' ? 'timeline' : 'seek';
   if (action === 'seek') {
     mockPosition = Number(args[args.length - 1]);
@@ -242,7 +257,7 @@ export async function shellExec(_program: string, args: string[] | string) {
 
 export function currentWidget() {
   return {
-    htmlPath: 'D:\\Project\\side-project\\windland-setup\\zebar\\dist\\sidebar.html',
+    htmlPath: 'C:\\windland\\zebar\\dist\\bar.html',
     close: async () => console.log('[mock] widget closed'),
     tauriWindow: {
       setFocus: async () => {},
@@ -263,6 +278,24 @@ export async function shellSpawn(_program: string, args: string[]) {
       listeners.forEach(l => l(JSON.stringify({ type: 'art', artist: '', ...art })));
     }, 300);
     return { processId: 2, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
+  // Watches with one fixed answer (apptime, quiet, game, clipboard, timer) or a stream (audio).
+  const fixed: Record<string, () => object> = {
+    apptime: mockAppTime,
+    quiet: () => ({ ok: true, manual: false }),
+    game: () => ({ ok: true, game: null, front: false }),
+    clipboard: () => ({ ok: true }),
+    timer: () => ({ ok: true, timers: [] }),
+  };
+  if (fixed[args[0]] || args[0] === 'audio') {
+    const stream = args[0] === 'audio';
+    let timer = 0;
+    setTimeout(() => {
+      const send = () => listeners.forEach(l => l(JSON.stringify(stream ? { ok: true, bands: mockBands() } : fixed[args[0]]())));
+      send();
+      if (stream) timer = window.setInterval(send, 60);
+    }, 200);
+    return { processId: 3, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => window.clearInterval(timer) };
   }
   const emit = async () => {
     const { stdout } = await shellExec('windland', ['notifications', 'list']);
