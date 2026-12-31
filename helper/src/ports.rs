@@ -68,6 +68,12 @@ pub fn listeners() -> Vec<Listener> {
         .collect()
 }
 
+/// Who listens on this port, whoever it is. The name is "pid 123" when that process is gone: a port
+/// outlives its process while a program it started still holds it.
+pub fn owner(port: u16) -> Option<Listener> {
+    table::listeners().into_iter().find(|listener| listener.port == port)
+}
+
 pub fn kill(pid: &str, port: &str) {
     let (Ok(pid), Ok(port)) = (pid.parse::<u32>(), port.parse::<u16>()) else { return output::print_error("bad pid or port") };
     let Some(listener) = table::listeners().into_iter().find(|l| l.pid == pid && l.port == port) else {
@@ -181,6 +187,13 @@ mod tests {
         // Port 3000 = 0x0BB8, stored big-endian in the low 16 bits.
         assert_eq!(port_from_table(0xB80B), 3000);
         assert_eq!(ipv4(u32::from_le_bytes([127, 0, 0, 1])), "127.0.0.1");
+    }
+
+    #[test]
+    fn finds_who_listens() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let found = owner(server.local_addr().unwrap().port()).unwrap();
+        assert_eq!(found.pid, std::process::id());
     }
 
     #[test]

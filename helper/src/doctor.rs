@@ -8,9 +8,12 @@
 use std::path::{Path, PathBuf};
 
 use crate::glazewm::{self, Client, FloatingRules, Node};
-use crate::{keys, notifications, store};
+use crate::{keys, notifications, ports, store};
 
 type Outcome = Result<String, String>;
+
+/// Zebar serves the bar's pages here. When it cannot get the port, the bar's window is there but empty.
+const ZEBAR_PORT: u16 = 6124;
 
 pub fn run() {
     let checks: Vec<(&str, Outcome)> = vec![
@@ -18,6 +21,7 @@ pub fn run() {
         ("GlazeWM config", glazewm_config()),
         ("GlazeWM running", glazewm_running()),
         ("Zebar pack link", zebar_pack()),
+        ("Zebar running", bar_server(ports::owner(ZEBAR_PORT))),
         ("State folder", state_folder()),
         ("Notifications", notifications_db()),
         ("Media sessions", media()),
@@ -102,6 +106,22 @@ fn zebar_pack() -> Outcome {
     }
 }
 
+fn bar_server(owner: Option<ports::Listener>) -> Outcome {
+    let Some(ports::Listener { process, pid, .. }) = owner else {
+        return Err(format!("nothing serves the bar (port {ZEBAR_PORT}): press alt+shift+r"));
+    };
+    if process.eq_ignore_ascii_case("zebar.exe") {
+        Ok(format!("serves the bar on port {ZEBAR_PORT}"))
+    } else if process.starts_with("pid ") {
+        Err(format!(
+            "port {ZEBAR_PORT} is still held by a program that an earlier Zebar started, so the bar stays empty: \
+             close what you opened from the launcher, then press alt+shift+r"
+        ))
+    } else {
+        Err(format!("{process} (pid {pid}) has port {ZEBAR_PORT}, so the bar stays empty: close it, then press alt+shift+r"))
+    }
+}
+
 fn state_folder() -> Outcome {
     let probe = "doctor-probe.json";
     store::write(probe, &true).map_err(|e| format!("cannot write to {}: {e}", store::path(probe).display()))?;
@@ -182,6 +202,18 @@ mod tests {
         let (text, all_ok) = report(&checks);
         assert!(!all_ok);
         assert_eq!(text, "[ok] A            fine\n[!!] Longer name  broken\n1 problem(s) found.\n");
+    }
+
+    #[test]
+    fn the_bar_needs_zebar_on_its_port() {
+        let owner = |process: &str| Some(ports::Listener { port: ZEBAR_PORT, pid: 42, process: process.into(), address: "127.0.0.1".into() });
+        assert!(bar_server(owner("zebar.exe")).unwrap().contains("6124"));
+        assert!(bar_server(None).unwrap_err().contains("alt+shift+r"));
+        // Another program took the port: name it.
+        assert!(bar_server(owner("node.exe")).unwrap_err().contains("node.exe"));
+        // The owner is gone, but something it started still holds the port (an editor did, on 1 Jan 2027).
+        let held = bar_server(owner("pid 42")).unwrap_err();
+        assert!(held.contains("launcher") && !held.contains("pid 42"), "{held}");
     }
 
     #[test]

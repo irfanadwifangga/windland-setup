@@ -99,7 +99,7 @@ The helper: if [Rust](https://rustup.rs) is installed, it is built from `helper/
 released `windland.exe` from this repo's GitHub releases, checks its checksum and puts it in
 `%LOCALAPPDATA%\Programs\windland`. `-Download` forces the download even with Rust installed.
 
-Something not working? `windland doctor` checks each part (GlazeWM, the bar link,
+Something not working? `windland doctor` checks each part (GlazeWM, the bar,
 notifications, media, calendar) and says what to fix.
 
 Undo: `pwsh -File .\scripts\uninstall.ps1` (removes the config pointer and the pack link, apps stay).
