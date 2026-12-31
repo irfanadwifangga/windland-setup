@@ -11,7 +11,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
-use crate::{output, settings};
+use crate::{output, settings, shell};
 
 const MAX_FLP: usize = 15;
 const MAX_REPOS: usize = 15;
@@ -257,12 +257,17 @@ fn on_path(exe: &str) -> bool {
     std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(exe).is_file()))
 }
 
+/// Through the shell (see shell.rs): as our child process the editor would hold Zebar's port for as long
+/// as it is open, and after a reload the new bar stays empty.
 fn run_editor(editor: &str, path: &Path) -> std::io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    // VS Code's command is a .cmd file; without the flag it flashes a console window.
-    let program = if editor == "code" { "code.cmd" } else { editor };
-    std::process::Command::new(program).arg(path).creation_flags(CREATE_NO_WINDOW).spawn().map(|_| ())
+    // Both are command line tools that open the editor: zed.exe, and a .cmd file for VS Code.
+    let program = match editor {
+        "code" => "code.cmd".to_owned(),
+        _ if Path::new(editor).extension().is_none() => format!("{editor}.exe"),
+        _ => editor.to_owned(),
+    };
+    let program = shell::which(&program).ok_or_else(|| std::io::Error::other(format!("{program} is not on PATH")))?;
+    shell::execute_hidden(&program.to_string_lossy(), Some(&format!("\"{}\"", path.display()))).map_err(std::io::Error::other)
 }
 
 mod registry {
@@ -325,6 +330,40 @@ mod tests {
         assert_eq!(editor_for(true, true, "code"), "zed");
         assert_eq!(editor_for(false, true, "zed"), "code");
         assert_eq!(editor_for(false, false, "zed"), "zed");
+    }
+
+    /// Zebar starts the helper with its local server port open for inheritance. An editor that got hold of
+    /// it kept the port after Zebar was restarted, and the new bar stayed empty.
+    #[test]
+    fn an_editor_does_not_keep_zebars_port() {
+        use std::net::TcpListener;
+        use std::os::windows::io::AsRawSocket;
+        use std::time::{Duration, Instant};
+        use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+
+        let folder = std::env::temp_dir().join(format!("windland-editor-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let editor = folder.join("editor.cmd");
+        std::fs::write(&editor, "@echo started> \"%~1\\started.txt\"\r\n@ping -n 9 127.0.0.1 >nul\r\n").unwrap();
+
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = port.local_addr().unwrap();
+        // SAFETY: the socket is open; this only marks it as inheritable, as Zebar's is.
+        unsafe { SetHandleInformation(port.as_raw_socket() as _, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) };
+        run_editor(&editor.to_string_lossy(), &folder).unwrap();
+        drop(port); // Zebar is gone, the editor (about 8 seconds) is still running
+
+        let until = |seconds, done: &dyn Fn() -> bool| {
+            let end = Instant::now() + Duration::from_secs(seconds);
+            while !done() && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            done()
+        };
+        assert!(until(4, &|| folder.join("started.txt").is_file()), "the editor did not start with the folder");
+        // Short programs of other tests may hold the port for a moment, hence the wait.
+        assert!(until(3, &|| TcpListener::bind(address).is_ok()), "the editor still holds {address}");
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

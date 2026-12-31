@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{SHOW_WINDOW_CMD, SW_HIDE, SW_SHOWNORMAL};
 use windows::core::PCWSTR;
 
 fn wide(text: &str) -> Vec<u16> {
@@ -16,6 +16,15 @@ fn wide(text: &str) -> Vec<u16> {
 
 /// Opens `file` (a program, a folder, a document or a web address) with optional arguments.
 pub fn execute(file: &str, parameters: Option<&str>) -> Result<(), String> {
+    start(file, parameters, SW_SHOWNORMAL)
+}
+
+/// The same for a command line tool, without flashing its console window. What the tool opens shows as usual.
+pub fn execute_hidden(file: &str, parameters: Option<&str>) -> Result<(), String> {
+    start(file, parameters, SW_HIDE)
+}
+
+fn start(file: &str, parameters: Option<&str>, show: SHOW_WINDOW_CMD) -> Result<(), String> {
     let verb = wide("open");
     let file = wide(file);
     let parameters = parameters.map(wide);
@@ -27,7 +36,7 @@ pub fn execute(file: &str, parameters: Option<&str>) -> Result<(), String> {
             PCWSTR(file.as_ptr()),
             parameters.as_ref().map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr())),
             PCWSTR::null(),
-            SW_SHOWNORMAL,
+            show,
         )
     };
     // Above 32 means it started (Windows' old convention for this call).
