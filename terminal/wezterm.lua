@@ -3,49 +3,13 @@ local act = wezterm.action
 local config = wezterm.config_builder()
 
 -- ============================================================================
--- 1. EVENT VISUAL: AUTO-CENTER, AUTO-SCALE, TOGGLE OPACITY, TAB IKON & STATUS
+-- 1. EVENT VISUAL: AUTO-CENTER, TOGGLE OPACITY, TAB IKON & STATUS
 -- ============================================================================
-local last_dims = {}
-
-local function apply_responsive_scale(window)
-	local id = tostring(window:window_id())
-	local dims = window:get_dimensions()
-	local key = dims.pixel_width .. "x" .. dims.pixel_height
-
-	if last_dims[id] == key then
-		return
-	end
-	last_dims[id] = key
-
-	local scale = (dims.dpi or 96) / 96
-	local w = dims.pixel_width / scale
-	local h = dims.pixel_height / scale
-
-	local overrides = window:get_config_overrides() or {}
-	local target_size = nil
-	local target_lh = nil
-
-	if w < 950 or h < 580 then
-		target_size = 8.5
-		target_lh = 1.05
-	elseif w < 1350 or h < 800 then
-		target_size = 10.0
-		target_lh = 1.08
-	end
-
-	if overrides.font_size ~= target_size or overrides.line_height ~= target_lh then
-		overrides.font_size = target_size
-		overrides.line_height = target_lh
-		window:set_config_overrides(overrides)
-	end
-end
-
--- Otomatis posisikan jendela di tengah layar & terapkan skala saat pertama dibuka
+-- Otomatis posisikan jendela di tengah layar saat pertama dibuka
 wezterm.on("gui-startup", function(cmd)
 	local screen = wezterm.gui.screens().active
 	local _, _, window = wezterm.mux.spawn_window(cmd or {})
 	local gui_win = window:gui_window()
-	apply_responsive_scale(gui_win)
 
 	wezterm.time.call_after(0.05, function()
 		local dims = gui_win:get_dimensions()
@@ -54,11 +18,6 @@ wezterm.on("gui-startup", function(cmd)
 			screen.y + math.floor((screen.height - dims.pixel_height) / 2)
 		)
 	end)
-end)
-
--- Tetap sesuaikan skala setiap kali ukuran jendela diubah
-wezterm.on("window-resized", function(window, _)
-	apply_responsive_scale(window)
 end)
 
 -- Toggle transparansi (Ctrl + Shift + O)
@@ -88,7 +47,6 @@ wezterm.on("format-tab-title", function(tab, _, _, _, _, max_width)
 		wsl = "",
 		cargo = "",
 		rustc = "",
-		nvim = "",
 		vim = "",
 		node = "",
 		python = "",
@@ -162,6 +120,8 @@ config.font = wezterm.font_with_fallback({
 	"Segoe UI Emoji",
 	"Consolas",
 })
+-- Satu ukuran untuk semua jendela. Jendela dibuka 110 x 28 huruf, jadi ukurannya ikut angka ini.
+-- Sementara saja: Ctrl + = / Ctrl + - , dan Ctrl + 0 untuk kembali.
 config.font_size = 14.0
 config.line_height = 1.15
 config.cell_width = 1.0
@@ -197,7 +157,7 @@ config.initial_cols = 110
 config.initial_rows = 28
 config.window_decorations = "NONE"  -- "RESIZE" memunculkan tombol jendela samar (Acrylic)
 config.window_close_confirmation = "AlwaysPrompt"
--- Konfirmasi tutup hanya muncul kalau ada program yang jalan (nvim, node, python, dll).
+-- Konfirmasi tutup hanya muncul kalau ada program yang jalan (node, python, btm, dll).
 -- Pane yang cuma berisi shell kosong langsung ditutup tanpa tanya.
 config.skip_close_confirmation_for_processes_named = {
 	"pwsh.exe", "pwsh", "powershell.exe", "cmd.exe", "conhost.exe", "OpenConsole.exe",
@@ -254,7 +214,7 @@ config.mouse_bindings = {
 -- ============================================================================
 -- 9. LEADER KEY & KEYBINDINGS
 -- ============================================================================
--- Leader = Ctrl + ;  (tidak bisa dikirim aplikasi terminal, jadi tidak bentrok dengan nvim/shell)
+-- Leader = Ctrl + ;  (tidak bisa dikirim aplikasi terminal, jadi tidak bentrok dengan shell)
 config.leader = { key = ";", mods = "CTRL", timeout_milliseconds = 1500 }
 
 config.keys = {
@@ -281,7 +241,7 @@ config.keys = {
 	{ key = "DownArrow", mods = "CTRL|ALT", action = act.ActivatePaneDirection("Down") },
 
 	-- --- Resize Pane (Ctrl + Alt + Shift + Panah) ---
-	-- Ctrl+Shift+Panah sengaja dibiarkan lolos ke Neovim (seleksi per kata ala VS Code).
+	-- Ctrl+Shift+Panah sengaja dibiarkan lolos ke pwsh (pilih teks per kata).
 	-- WezTerm punya shortcut bawaan di tombol ini (pindah pane), jadi dimatikan eksplisit.
 	{ key = "LeftArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
 	{ key = "RightArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
