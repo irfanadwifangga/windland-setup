@@ -20,6 +20,7 @@
 #   winget install sharkdp.fd                (pencari file cepat untuk fzf)
 #   winget install sharkdp.bat               (preview file berwarna, opsional)
 #   winget install Clement.bottom            (pemantau sistem: sys)
+#   winget install rsteube.Carapace          (Tab untuk argumen git, gh, bun, uv, cargo, ...)
 #   Install-Module PSFzf -Scope CurrentUser  (integrasi fzf ke PSReadLine)
 #   Install-Module CompletionPredictor -Scope CurrentUser  (prediksi argumen perintah)
 #
@@ -58,7 +59,7 @@ $global:_Starship = (Get-Command starship -CommandType Application -ErrorAction 
 
 # Starship memanggil git.exe di setiap prompt. Yang ada di PATH (Git\cmd\git.exe) cuma pembungkus
 # yang menjalankan git.exe asli, jadi dua proses. Langsung ke yang asli, prompt di dalam repo
-# turun dari ~150 ms ke ~50 ms (terukur). Hanya berlaku untuk Starship, bukan untuk shell ini.
+# turun dari ~150 ms ke ~50 ms (terukur). Hanya berlaku untuk Starship dan carapace, bukan untuk shell ini.
 $global:_StarshipGit = $null
 $git = (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if ($git) {
@@ -200,9 +201,16 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -and (Test-Module PSFzf)) {
     Set-PSReadLineKeyHandler -Chord 'Alt+c' -ScriptBlock { Import-PSFzf; Invoke-FzfPsReadlineHandlerSetLocation }
 
     # Tab = daftar fzf yang bisa disaring sambil mengetik (menggantikan Tab bawaan).
+    # Argumen program luar (git, gh, bun, uv, ...) ditanyakan dulu ke carapace, lihat carapace.ps1; file itu
+    # baru dimuat saat Tab pertama. Sisanya (file, cmdlet, windland) tetap dari PowerShell lewat PSFzf.
     # Uji terutama di path yang berisi spasi (mis. C:\Users\Nagatsu Akiza).
-    # Jika bermasalah, hapus baris di bawah ini; Tab kembali ke bawaan.
-    Set-PSReadLineKeyHandler -Key Tab -ScriptBlock { Import-PSFzf; Invoke-FzfTabCompletion }
+    # Jika bermasalah, hapus blok di bawah ini; Tab kembali ke bawaan.
+    Set-PSReadLineKeyHandler -Key Tab -ScriptBlock {
+        if (-not (Test-Path Function:\Invoke-CarapaceTab)) { . (Join-Path $PSScriptRoot 'carapace.ps1') }
+        if (Invoke-CarapaceTab) { return }
+        Import-PSFzf
+        Invoke-FzfTabCompletion
+    }
 }
 
 # ---------- Listing: lsd ----------

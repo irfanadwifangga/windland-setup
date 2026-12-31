@@ -124,7 +124,7 @@ fn aimp_cover() -> Outcome {
 }
 
 /// The tools terminal/profile.ps1 uses; each is optional there, so this never fails.
-const TERMINAL_TOOLS: [&str; 8] = ["wezterm", "starship", "zoxide", "fzf", "fd", "bat", "lsd", "btm"];
+const TERMINAL_TOOLS: [&str; 9] = ["wezterm", "starship", "zoxide", "fzf", "fd", "bat", "lsd", "btm", "carapace"];
 
 fn terminal_tools() -> Outcome {
     let missing: Vec<&str> = TERMINAL_TOOLS.iter().copied().filter(|tool| !exe_on_path(tool)).collect();

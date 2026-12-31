@@ -15,8 +15,8 @@
   - Points GlazeWM at this repo's config through the GLAZEWM_CONFIG_PATH user env var,
     so no symlink (and no admin / Developer Mode) is needed.
   - Terminal (skip with -SkipTerminal): installs the tools terminal/profile.ps1 uses (Starship,
-    zoxide, fzf, fd, bat, lsd, bottom, PSFzf, CompletionPredictor, JetBrainsMono Nerd Font) and points
-    WezTerm (~/.wezterm.lua) and PowerShell 7 ($PROFILE) at terminal/ with a small stub file each.
+    zoxide, fzf, fd, bat, lsd, bottom, carapace, PSFzf, CompletionPredictor, JetBrainsMono Nerd Font)
+    and points WezTerm (~/.wezterm.lua) and PowerShell 7 ($PROFILE) at terminal/ with a small stub file each.
     What was there is kept as *.windland-backup (a link is only replaced, its target stays).
   Usage:  pwsh -File .\scripts\install.ps1  [-SkipApps] [-Download] [-SkipTerminal]
 #>
@@ -48,7 +48,7 @@ if (-not $SkipApps) {
     if (-not $SkipTerminal) {
         # Used by terminal/profile.ps1 (each one is optional there).
         $apps += 'Starship.Starship', 'ajeetdsouza.zoxide', 'junegunn.fzf', 'sharkdp.fd', 'sharkdp.bat',
-            'lsd-rs.lsd', 'Clement.bottom', 'DEVCOM.JetBrainsMonoNerdFont'
+            'lsd-rs.lsd', 'Clement.bottom', 'rsteube.Carapace', 'DEVCOM.JetBrainsMonoNerdFont'
     }
 
     foreach ($id in $apps) {
