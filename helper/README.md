@@ -65,8 +65,8 @@ used, and `windland settings`, `windland doctor` and `windland log` say what is 
 Rust. To publish one: bump `version` in `Cargo.toml`, commit, then tag and push the tag:
 
 ```powershell
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 `.github/workflows/release.yml` checks the tag matches `Cargo.toml`, runs the tests, builds
