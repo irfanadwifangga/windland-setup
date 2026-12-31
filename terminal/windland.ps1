@@ -25,7 +25,7 @@ function global:Send-WindlandDone($Entry, [double]$Seconds) {
     $global:LASTEXITCODE = $code   # windland just set it: keep the command's own
 }
 
-# Runs after the prompt that was there before (Oh My Posh), which needs $? of the command first.
+# Runs after the prompt that was there before (Starship), which needs $? of the command first.
 $global:_WindlandPreviousPrompt = $function:prompt
 function global:prompt {
     $out = & $global:_WindlandPreviousPrompt

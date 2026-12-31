@@ -12,13 +12,14 @@
 # Ukur waktu profil (jalankan 3x, pakai angka ke-2 dan ke-3):
 #   pwsh -NoProfile -Command "Measure-Command { . '$PROFILE' }"
 #
-# Tool eksternal yang dipakai (semua opsional kecuali oh-my-posh):
-#   winget install JanDeDobbeleer.OhMyPosh   (prompt)
+# Tool eksternal yang dipakai (semua opsional):
+#   winget install Starship.Starship         (prompt)
 #   winget install ajeetdsouza.zoxide        (cd pintar: z, zi)
 #   winget install lsd-rs.lsd                (pengganti ls, ikon bawaan)
 #   winget install fzf                       (fuzzy finder)
 #   winget install sharkdp.fd                (pencari file cepat untuk fzf)
 #   winget install sharkdp.bat               (preview file berwarna, opsional)
+#   winget install Clement.bottom            (pemantau sistem: sys)
 #   Install-Module PSFzf -Scope CurrentUser  (integrasi fzf ke PSReadLine)
 #   Install-Module CompletionPredictor -Scope CurrentUser  (prediksi argumen perintah)
 #
@@ -34,7 +35,7 @@
 #   F2               : ganti tampilan prediksi (inline <-> list)
 #   Ctrl+Z           : undo di baris perintah (bawaan PSReadLine)
 #   va               : aktifkan venv di folder ini (.venv / venv)
-#   sys / topmem     : CPU+RAM saat ini / 8 proses penghabis RAM
+#   sys / topmem     : pemantau sistem (bottom, q = keluar) / 8 proses penghabis RAM
 #   du [path]        : ukuran file, atau isi folder diurutkan dari yang terbesar
 # ==================================================================
 
@@ -43,14 +44,72 @@
 if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsOutputRedirected) { return }
 
 # ---------- Prompt ----------
-# Tema: json.omp.json di folder yang sama dengan file ini (terminal/ di repo).
-# Biaya init ~280 ms (terukur sebelumnya), bagian terbesar dari waktu startup.
-# Render prompt sendiri hanya beberapa ms; ukur ulang setelah ganti tema.
+# Starship. Tema: starship.toml di folder yang sama dengan file ini (terminal/ di repo).
+# Nama proyek dan versi runtime di baris tengah berasal dari blok "Konteks Proyek" di bawah.
 #
-# Python venv: matikan prefix "(.venv)" bawaan Activate.ps1 supaya tidak ganda
-# dengan segmen python di tema (status venv sudah ditampilkan oleh tema).
+# Fungsi prompt ditulis sendiri, bukan lewat `starship init powershell`: init itu menjalankan
+# starship dua kali dan memuat sebuah modul, ~150 ms setiap terminal dibuka (terukur). Yang
+# dibutuhkan cuma `starship prompt`.
+$env:STARSHIP_CONFIG = Join-Path $PSScriptRoot 'starship.toml'
+$env:STARSHIP_SHELL  = 'pwsh'
+# Matikan prefix "(.venv)" bawaan Activate.ps1: status venv sudah ada di tema.
 $env:VIRTUAL_ENV_DISABLE_PROMPT = '1'
-oh-my-posh init pwsh --config (Join-Path $PSScriptRoot 'json.omp.json') | Invoke-Expression
+$global:_Starship = (Get-Command starship -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+
+# Starship memanggil git.exe di setiap prompt. Yang ada di PATH (Git\cmd\git.exe) cuma pembungkus
+# yang menjalankan git.exe asli, jadi dua proses. Langsung ke yang asli, prompt di dalam repo
+# turun dari ~150 ms ke ~50 ms (terukur). Hanya berlaku untuk Starship, bukan untuk shell ini.
+$global:_StarshipGit = $null
+$git = (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if ($git) {
+    $gitRoot = Split-Path (Split-Path $git)
+    $global:_StarshipGit = 'ucrt64', 'mingw64', 'clangarm64' |
+        ForEach-Object { Join-Path $gitRoot "$_\bin" } |
+        Where-Object { Test-Path (Join-Path $_ 'git.exe') } |
+        Select-Object -First 1
+}
+
+if ($global:_Starship) {
+    Set-PSReadLineOption -ContinuationPrompt ''
+
+    function global:prompt {
+        $ok   = $?                     # harus baris pertama: apakah perintah terakhir berhasil
+        $code = $global:LASTEXITCODE
+        $status = if ($ok) { 0 } elseif ($code) { $code } else { 1 }
+
+        # HKLM:, Env:, Cert: dan sejenisnya tidak punya folder: pakai $HOME supaya tidak ada yang dicari di sana.
+        $folder = if ($PWD.Provider.Name -eq 'FileSystem') { $PWD.ProviderPath } else { $HOME }
+
+        $start = [Diagnostics.ProcessStartInfo]::new($global:_Starship)
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $start.StandardOutputEncoding = [Text.Encoding]::UTF8
+        foreach ($argument in 'prompt', "--status=$status", "--path=$folder", "--logical-path=$($PWD.Path)",
+                              "--terminal-width=$($Host.UI.RawUI.WindowSize.Width)") {
+            $start.ArgumentList.Add($argument)
+        }
+        if ($global:_StarshipGit) { $start.Environment['PATH'] = "$global:_StarshipGit;$env:PATH" }
+        # Status venv dihitung di tiap prompt, supaya langsung berubah setelah activate / deactivate.
+        if ($env:PROMPT_PY_VER) {
+            $venv = if ($env:VIRTUAL_ENV) { Split-Path $env:VIRTUAL_ENV -Leaf } else { $env:CONDA_DEFAULT_ENV }
+            if ($venv) { $start.Environment['PROMPT_VENV'] = $venv } else { $start.Environment['PROMPT_NO_VENV'] = 'no venv' }
+        }
+
+        $process  = [Diagnostics.Process]::Start($start)
+        $problems = $process.StandardError.ReadToEndAsync()   # mis. salah ketik di starship.toml
+        $text     = $process.StandardOutput.ReadToEnd()
+        if ($problems.Result.Trim()) { $Host.UI.WriteErrorLine($problems.Result.Trim()) }
+
+        # Di luar proyek, baris tengah cuma berisi garisnya: buang, jadi promptnya dua baris.
+        # Starship sendiri tidak bisa menyembunyikan baris yang isinya didorong ke kanan ($fill).
+        $text = $text -replace '(?:\e\[[\d;]*m)*\u2523(?:\e\[[\d;]*m| )*\n', ''
+        # PSReadLine perlu tahu tinggi prompt untuk menggambar ulang (mis. setelah Ctrl+T).
+        Set-PSReadLineOption -ExtraPromptLineCount ($text.Split("`n").Length - 1)
+        $text
+    }
+}
 
 # ---------- PSReadLine: perilaku interaktif ----------
 # Sumber prediksi: riwayat + plugin (CompletionPredictor) jika terpasang,
@@ -59,7 +118,11 @@ oh-my-posh init pwsh --config (Join-Path $PSScriptRoot 'json.omp.json') | Invoke
 # completer terdaftar (winget, rustup, gh, ...), makin berguna prediksinya.
 # Catatan: menambah waktu import dan bisa menambah jeda tipis tiap ketikan;
 # hapus blok ini jika terasa mengganggu.
-if (Get-Module -ListAvailable CompletionPredictor) {
+# Test-Module: Get-Module -ListAvailable memeriksa isi modulnya juga, ~30 ms per modul.
+function Test-Module([string]$Name) {
+    [bool]($env:PSModulePath.Split(';') | Where-Object { $_ -and (Test-Path (Join-Path $_ $Name)) })
+}
+if (Test-Module CompletionPredictor) {
     Import-Module CompletionPredictor
     Set-PSReadLineOption -PredictionSource HistoryAndPlugin
 } else {
@@ -115,25 +178,31 @@ if (Get-Command bat -ErrorAction SilentlyContinue) {
     $env:FZF_CTRL_T_OPTS = '--preview "bat --color=always --style=numbers --line-range=:200 {} 2>nul' + $previewFallback + '"'
 }
 
-# ---------- PSFzf: Ctrl+R, Ctrl+T, Alt+C ----------
+# ---------- PSFzf: Tab, Ctrl+R, Ctrl+T, Alt+C ----------
 # Prasyarat: fzf terpasang + Install-Module PSFzf. Jika tidak ada, blok ini dilewati.
-# Biaya import PSFzf bervariasi (ukur sendiri). Jika terlalu mahal, hapus blok ini.
+# Import-nya ratusan ms, jadi baru dijalankan saat salah satu tombolnya pertama kali ditekan:
+# shell lebih cepat terbuka, dan hanya tekanan pertama itu yang terasa sedikit tertunda.
 # Catatan: Alt+C mengandalkan dukungan FZF_ALT_C_COMMAND dari versi PSFzf yang
 # terpasang. Uji: tekan Alt+C di folder proyek; kalau node_modules masih muncul,
 # variabel itu belum dihormati oleh versi PSFzf-mu.
-if ((Get-Command fzf -ErrorAction SilentlyContinue) -and (Get-Module -ListAvailable PSFzf)) {
-    Import-Module PSFzf
-    Set-PsFzfOption `
-        -PSReadlineChordProvider 'Ctrl+t' `
-        -PSReadlineChordReverseHistory 'Ctrl+r' `
-        -PSReadlineChordSetLocation 'Alt+c'
+if ((Get-Command fzf -ErrorAction SilentlyContinue) -and (Test-Module PSFzf)) {
+    function Import-PSFzf {
+        if (Get-Module PSFzf) { return }
+        Import-Module PSFzf -Global
+        Set-PsFzfOption `
+            -PSReadlineChordProvider 'Ctrl+t' `
+            -PSReadlineChordReverseHistory 'Ctrl+r' `
+            -PSReadlineChordSetLocation 'Alt+c' `
+            -TabExpansion
+    }
+    Set-PSReadLineKeyHandler -Chord 'Ctrl+t' -ScriptBlock { Import-PSFzf; Invoke-FzfPsReadlineHandlerProvider }
+    Set-PSReadLineKeyHandler -Chord 'Ctrl+r' -ScriptBlock { Import-PSFzf; Invoke-FzfPsReadlineHandlerHistory }
+    Set-PSReadLineKeyHandler -Chord 'Alt+c' -ScriptBlock { Import-PSFzf; Invoke-FzfPsReadlineHandlerSetLocation }
 
     # Tab = daftar fzf yang bisa disaring sambil mengetik (menggantikan Tab bawaan).
-    # Butuh DUA langkah: pasang handler tombol, lalu aktifkan -TabExpansion.
     # Uji terutama di path yang berisi spasi (mis. C:\Users\Nagatsu Akiza).
-    # Jika bermasalah, hapus dua baris di bawah ini; Tab kembali ke bawaan.
-    Set-PSReadLineKeyHandler -Key Tab -ScriptBlock { Invoke-FzfTabCompletion }
-    Set-PsFzfOption -TabExpansion
+    # Jika bermasalah, hapus baris di bawah ini; Tab kembali ke bawaan.
+    Set-PSReadLineKeyHandler -Key Tab -ScriptBlock { Import-PSFzf; Invoke-FzfTabCompletion }
 }
 
 # ---------- Listing: lsd ----------
@@ -188,17 +257,20 @@ function va {
 
     if ($activate) {
         . $activate
-        Update-OmpProjectContext
+        Update-PromptContext
     } else {
         Write-Host 'Tidak ada .venv/venv di folder ini. Buat dengan: python -m venv .venv' -ForegroundColor Yellow
     }
 }
 
 # ---------- Pemantau sistem (on-demand, nol biaya saat idle) ----------
-# sys     = CPU + RAM saat ini. CPU memakai Win32_Processor.LoadPercentage
+# sys     = pemantau langsung (bottom): CPU, RAM, disk, jaringan, proses. q = keluar.
+#           Tanpa bottom: CPU + RAM saat ini. CPU memakai Win32_Processor.LoadPercentage
 #           (rata-rata singkat; cukup untuk "berat atau tidak", bukan profiling).
 # topmem  = 8 proses dengan pemakaian RAM terbesar.
 function sys {
+    if (Get-Command btm -CommandType Application -ErrorAction SilentlyContinue) { btm @args; return }
+
     $cpu = [Math]::Round((Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average, 0)
     $os  = Get-CimInstance Win32_OperatingSystem
     $tot = $os.TotalVisibleMemorySize / 1MB                       # KB -> GB
@@ -224,7 +296,8 @@ function topmem {
 # du -Top 10         : hanya 10 item terbesar
 # Ukuran folder dihitung rekursif. Symlink/junction folder tidak ditelusuri
 # (tidak dihitung ganda), folder tanpa izin akses dilewati tanpa error.
-# Folder besar (node_modules, .venv) bisa makan beberapa detik.
+# Folder besar (node_modules, .venv) bisa makan beberapa detik. Sudah diadu dengan dust (Rust)
+# di Windows, D:\Project: fungsi ini 6 detik, dust 14 detik.
 function Format-Size([long]$Bytes) {
     $units = 'B', 'KB', 'MB', 'GB', 'TB'
     $i = 0; $n = [double]$Bytes
@@ -288,24 +361,25 @@ function du {
     Write-Host ('Total {0} dalam {1} file  ({2})' -f (Format-Size $total), $files, $item.FullName) -ForegroundColor Cyan
 }
 
-# ---------- Konteks Proyek (Oh My Posh) ----------
-# Oh My Posh bawaan hanya memindai file di direktori aktif saat ini, sehingga
-# nama proyek & bahasa utama hilang saat masuk ke subfolder (mis. src/).
+# ---------- Konteks Proyek (prompt) ----------
+# Modul bahasa bawaan Starship hanya memindai folder aktif, sehingga nama proyek &
+# bahasa utama hilang saat masuk ke subfolder (mis. src/), dan menjalankan node, rustc,
+# atau python lagi di setiap prompt.
 # Blok ini menelusuri folder induk hingga root proyek (.git / file manifest)
-# lalu menyimpan hasilnya ke env var yang dibaca oleh tema ~/json.omp.json.
+# lalu menyimpan hasilnya ke env var PROMPT_* yang dibaca oleh tema starship.toml.
 #
 # Performa (terukur): ~9-12 ms per cd di proyek, ~3 ms di folder biasa.
 #   - Hanya berjalan saat berpindah direktori (LocationChangedAction), bukan tiap Enter.
-#   - Versi runtime/compiler di-cache di $global:_OmpVerCache dengan kunci
+#   - Versi runtime/compiler di-cache di $global:_PromptVerCache dengan kunci
 #     (tool | root proyek | path executable): satu proses per tool setiap kali
 #     pertama masuk ke proyek baru, setelahnya hanya cek keberadaan file.
 #     Cache per proyek membuat versi benar untuk toolchain yang dipasang per
 #     proyek (rust-toolchain.toml, nvm/fnm, uv python pin). Catatan: pertama kali
 #     di proyek .NET/Java, 'dotnet --version' / 'java -version' bisa makan ratusan ms.
-$global:_OmpVerCache = @{}
-$global:_OmpRoot     = ''
+$global:_PromptVerCache = @{}
+$global:_PromptRoot     = ''
 
-function Get-OmpToolVersion {
+function Get-PromptToolVersion {
     param(
         [string]$Key,
         [string]$Exe,
@@ -314,19 +388,19 @@ function Get-OmpToolVersion {
     $path = (Get-Command $Exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $path) { return '' }
 
-    $cacheKey = "$Key|$global:_OmpRoot|$path"
-    if (-not $global:_OmpVerCache.ContainsKey($cacheKey)) {
+    $cacheKey = "$Key|$global:_PromptRoot|$path"
+    if (-not $global:_PromptVerCache.ContainsKey($cacheKey)) {
         try {
             $val = & $Resolver
-            $global:_OmpVerCache[$cacheKey] = if ($val) { "$val".Trim() } else { '' }
+            $global:_PromptVerCache[$cacheKey] = if ($val) { "$val".Trim() } else { '' }
         } catch {
-            $global:_OmpVerCache[$cacheKey] = ''
+            $global:_PromptVerCache[$cacheKey] = ''
         }
     }
-    return $global:_OmpVerCache[$cacheKey]
+    return $global:_PromptVerCache[$cacheKey]
 }
 
-function Get-OmpNodePackageVersion {
+function Get-PromptNodePackageVersion {
     param(
         [string[]]$Paths,
         [string]$PackageName,
@@ -345,17 +419,17 @@ function Get-OmpNodePackageVersion {
 }
 
 # Hapus seluruh state konteks (saat di luar proyek, baris ke-2 tema otomatis tersembunyi).
-function Clear-OmpProjectContext {
-    foreach ($n in 'OMP_PROJECT_ROOT_NAME', 'OMP_PY_VER', 'OMP_DOTNET_VER', 'OMP_RUST_VER',
-                   'OMP_GO_VER', 'OMP_NODE_VER', 'OMP_JAVA_VER', 'OMP_LUA_VER',
-                   'OMP_ASTRO_VER', 'OMP_VITE_VER') {
+function Clear-PromptContext {
+    foreach ($n in 'PROMPT_ROOT_NAME', 'PROMPT_PY_VER', 'PROMPT_DOTNET_VER', 'PROMPT_RUST_VER',
+                   'PROMPT_GO_VER', 'PROMPT_NODE_VER', 'PROMPT_JAVA_VER', 'PROMPT_LUA_VER',
+                   'PROMPT_ASTRO_VER', 'PROMPT_VITE_VER') {
         Remove-Item "Env:$n" -ErrorAction SilentlyContinue
     }
 }
 
-function Update-OmpProjectContext {
+function Update-PromptContext {
     # Di luar FileSystem (mis. HKLM:, Cert:) tidak ada konteks proyek.
-    if ((Get-Location).Provider.Name -ne 'FileSystem') { Clear-OmpProjectContext; return }
+    if ((Get-Location).Provider.Name -ne 'FileSystem') { Clear-PromptContext; return }
 
     $current = (Get-Location).Path
     $dir     = $current
@@ -393,13 +467,13 @@ function Update-OmpProjectContext {
     }
 
     # Reset seluruh state sebelum mengisi ulang
-    Clear-OmpProjectContext
+    Clear-PromptContext
 
     if (-not $root) { return }
-    $global:_OmpRoot = $root    # dipakai sebagai bagian kunci cache versi
+    $global:_PromptRoot = $root    # dipakai sebagai bagian kunci cache versi
 
     # Nama folder root proyek ditampilkan di jangkar kiri baris ke-2
-    $env:OMP_PROJECT_ROOT_NAME = Split-Path $root -Leaf
+    $env:PROMPT_ROOT_NAME = Split-Path $root -Leaf
 
     # Pindai root proyek + folder aktif saat ini (mendukung struktur monorepo)
     $checkPaths = if ($current -ne $root) { @($root, $current) } else { @($root) }
@@ -439,42 +513,34 @@ function Update-OmpProjectContext {
         }
     }
 
-    # Ambil versi runtime/compiler. Get-OmpToolVersion mengembalikan '' jika tool
+    # Ambil versi runtime/compiler. Get-PromptToolVersion mengembalikan '' jika tool
     # tidak terpasang; hasil di-cache per (tool, root proyek, path executable).
-    if ($hasPy)     { $env:OMP_PY_VER     = Get-OmpToolVersion 'py'     'python' { (python --version 2>&1) -replace 'Python\s+', '' } }
-    if ($hasDotnet) { $env:OMP_DOTNET_VER = Get-OmpToolVersion 'dotnet' 'dotnet' { dotnet --version 2>$null } }
-    if ($hasRust)   { $env:OMP_RUST_VER   = Get-OmpToolVersion 'rust'   'rustc'  { ((rustc --version 2>$null) -split ' ')[1] } }
-    if ($hasGo)     { $env:OMP_GO_VER     = Get-OmpToolVersion 'go'     'go'     { (go version 2>$null) -replace '.*go([0-9.]+).*', '$1' } }
-    if ($hasNode)   { $env:OMP_NODE_VER   = Get-OmpToolVersion 'node'   'node'   { (node --version 2>$null) -replace '^v', '' } }
-    if ($hasJava)   { $env:OMP_JAVA_VER   = Get-OmpToolVersion 'java'   'java'   { ((java -version 2>&1) | Select-Object -First 1) -replace '.*version\s+"([^"]+)".*', '$1' } }
-    if ($hasLua)    { $env:OMP_LUA_VER    = Get-OmpToolVersion 'lua'    'lua'    { (lua -v 2>&1) -replace 'Lua\s+([0-9.]+).*', '$1' } }
+    if ($hasPy)     { $env:PROMPT_PY_VER     = Get-PromptToolVersion 'py'     'python' { (python --version 2>&1) -replace 'Python\s+', '' } }
+    if ($hasDotnet) { $env:PROMPT_DOTNET_VER = Get-PromptToolVersion 'dotnet' 'dotnet' { dotnet --version 2>$null } }
+    if ($hasRust)   { $env:PROMPT_RUST_VER   = Get-PromptToolVersion 'rust'   'rustc'  { ((rustc --version 2>$null) -split ' ')[1] } }
+    if ($hasGo)     { $env:PROMPT_GO_VER     = Get-PromptToolVersion 'go'     'go'     { (go version 2>$null) -replace '.*go([0-9.]+).*', '$1' } }
+    if ($hasNode)   { $env:PROMPT_NODE_VER   = Get-PromptToolVersion 'node'   'node'   { (node --version 2>$null) -replace '^v', '' } }
+    if ($hasJava)   { $env:PROMPT_JAVA_VER   = Get-PromptToolVersion 'java'   'java'   { ((java -version 2>&1) | Select-Object -First 1) -replace '.*version\s+"([^"]+)".*', '$1' } }
+    if ($hasLua)    { $env:PROMPT_LUA_VER    = Get-PromptToolVersion 'lua'    'lua'    { (lua -v 2>&1) -replace 'Lua\s+([0-9.]+).*', '$1' } }
 
     # Ambil versi Astro & Vite langsung dari node_modules proyek (tanpa spawn proses CLI)
-    if ($hasAstro) { $env:OMP_ASTRO_VER = Get-OmpNodePackageVersion -Paths $checkPaths -PackageName 'astro' -FallbackLabel 'Astro' }
-    if ($hasVite)  { $env:OMP_VITE_VER  = Get-OmpNodePackageVersion -Paths $checkPaths -PackageName 'vite'  -FallbackLabel 'Vite' }
+    if ($hasAstro) { $env:PROMPT_ASTRO_VER = Get-PromptNodePackageVersion -Paths $checkPaths -PackageName 'astro' -FallbackLabel 'Astro' }
+    if ($hasVite)  { $env:PROMPT_VITE_VER  = Get-PromptNodePackageVersion -Paths $checkPaths -PackageName 'vite'  -FallbackLabel 'Vite' }
 }
 
 # Pasang hook ke LocationChangedAction tanpa menimpa handler bawaan (mis. zoxide).
 # Guard mencegah hook terpasang berlapis jika profil dimuat ulang (. $PROFILE).
-if (-not $global:_OmpHookInstalled) {
-    $global:_OmpHookInstalled = $true
+if (-not $global:_PromptHookInstalled) {
+    $global:_PromptHookInstalled = $true
     $prevLocationAction = $ExecutionContext.InvokeCommand.LocationChangedAction
     $ExecutionContext.InvokeCommand.LocationChangedAction = {
         if ($prevLocationAction) { & $prevLocationAction @args }
-        Update-OmpProjectContext
+        Update-PromptContext
     }.GetNewClosure()
 }
 
 # Jalankan sekali saat shell pertama kali dibuka
-Update-OmpProjectContext
-
-# Pastikan ContinuationPrompt selalu kosong (mencegah sisa '[0m' atau '>' dari Oh My Posh)
-$origPrompt = $function:prompt
-function global:prompt {
-    $out = & $origPrompt
-    Set-PSReadLineOption -ContinuationPrompt ''
-    return $out
-}
+Update-PromptContext
 
 # Paste bersih tanpa \r\n (CRLF) & trailing newline agar tidak menyisakan baris kosong
 Set-PSReadLineKeyHandler -Chord 'Ctrl+v' -ScriptBlock {

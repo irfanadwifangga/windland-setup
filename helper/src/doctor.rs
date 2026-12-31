@@ -124,7 +124,7 @@ fn aimp_cover() -> Outcome {
 }
 
 /// The tools terminal/profile.ps1 uses; each is optional there, so this never fails.
-const TERMINAL_TOOLS: [&str; 7] = ["wezterm", "oh-my-posh", "zoxide", "fzf", "fd", "bat", "lsd"];
+const TERMINAL_TOOLS: [&str; 8] = ["wezterm", "starship", "zoxide", "fzf", "fd", "bat", "lsd", "btm"];
 
 fn terminal_tools() -> Outcome {
     let missing: Vec<&str> = TERMINAL_TOOLS.iter().copied().filter(|tool| !exe_on_path(tool)).collect();
@@ -135,7 +135,7 @@ fn terminal_tools() -> Outcome {
     })
 }
 
-/// Also finds Store apps' aliases (WindowsApps\oh-my-posh.exe), which are links, not files.
+/// Also finds Store apps' aliases (WindowsApps\pwsh.exe), which are links, not files.
 fn exe_on_path(name: &str) -> bool {
     let path = std::env::var("PATH").unwrap_or_default();
     path.split(';').filter(|dir| !dir.is_empty()).any(|dir| std::fs::symlink_metadata(Path::new(dir).join(format!("{name}.exe"))).is_ok())

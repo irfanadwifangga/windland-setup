@@ -85,7 +85,7 @@ installs the `windland` helper, sets `GLAZEWM_CONFIG_PATH` to
 `glazewm\config.yaml` in this folder (edits are live after `alt+shift+r`), and links
 `zebar\` into `~\.glzr\zebar\windland` so Zebar starts with the windland bar.
 
-The terminal comes along: the script also installs Oh My Posh, zoxide, fzf, fd, bat, lsd, the
+The terminal comes along: the script also installs Starship, zoxide, fzf, fd, bat, lsd, bottom, the
 PSFzf and CompletionPredictor modules and the JetBrainsMono Nerd Font, and points WezTerm
 (`~\.wezterm.lua`) and PowerShell 7 (`$PROFILE`) at `terminal\` in this folder with a small file
 each (what was there is kept as `*.windland-backup`; a link is replaced, its target stays).
@@ -111,7 +111,7 @@ Add `-RemoveData` to also delete `%APPDATA%\windland` (iCal address) and `%LOCAL
 | `docs/screenshots/` | README screenshots (browser preview, sample data) |
 | `zebar/` | Zebar pack `windland`: `bar` (panels, dashboard) and `toast` widgets (Vite + React + TS) |
 | `helper/` | Rust source of `windland` (see `helper/README.md`). State files in `%LOCALAPPDATA%\windland\` |
-| `terminal/` | WezTerm config, PowerShell 7 profile, Oh My Posh theme, and `windland.ps1` (long-command toasts, Tab completion) |
+| `terminal/` | WezTerm config, PowerShell 7 profile, Starship theme, and `windland.ps1` (long-command toasts, Tab completion) |
 | `scripts/install.ps1` / `uninstall.ps1` | Set up / undo everything on a machine |
 
 After changing anything in `zebar/src`, run `bun run build` in `zebar/` and commit `zebar/dist/` too.
@@ -147,7 +147,9 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+c` | Color picker: the screen freezes with a magnifier, a click copies the hex code (`esc` cancels) |
 | `alt+space` | Launcher: apps, files, recent projects, open windows and Windland commands (again or `esc` closes it) |
 
-In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
+In WezTerm, `ctrl+1..9` jumps to a tab, `ctrl+alt+arrows` moves between panes and
+`ctrl+alt+shift+arrows` resizes them. The same keys without `ctrl` belong to GlazeWM, which takes
+them before any app sees them.
 
 ## Launcher
 

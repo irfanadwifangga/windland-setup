@@ -1,0 +1,146 @@
+# Prompt Windland (Starship), dipakai terminal/profile.ps1.
+#
+#   ┏( D:\..\side-project\windland-setup |  main ↑1  ?1 ~2)           ( 56% 9GiB/15GiB)
+#   ┣( windland-setup)                                                        ( 26.15.1)
+#   ╰─❯
+#
+# Baris tengah cuma ada di dalam proyek. Isinya dari env var PROMPT_* yang diisi profile.ps1
+# setiap pindah folder, jadi Starship tidak menjalankan node, rustc, atau python di tiap prompt.
+# Cek waktu tiap bagian: starship timings
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+palette = 'mocha'
+
+format = """
+[┏](overlay0)[\\(](overlay1)$directory$git_branch$git_status[\\)](overlay1)\
+$fill$status$memory_usage
+[┣](mauve)([\\(](overlay1)${env_var.PROMPT_ROOT_NAME}[\\)](overlay1))$azure\
+$fill\
+( [\\(](overlay1)${env_var.PROMPT_PY_VER}${env_var.PROMPT_VENV}${env_var.PROMPT_NO_VENV}[\\)](overlay1))\
+${env_var.PROMPT_DOTNET_VER}\
+${env_var.PROMPT_RUST_VER}\
+${env_var.PROMPT_GO_VER}\
+${env_var.PROMPT_NODE_VER}\
+${env_var.PROMPT_JAVA_VER}\
+${env_var.PROMPT_LUA_VER}\
+${env_var.PROMPT_ASTRO_VER}\
+${env_var.PROMPT_VITE_VER}
+[╰─](mauve)$username$character"""
+
+# Catppuccin Mocha: https://catppuccin.com/palette
+[palettes.mocha]
+rosewater = '#f5e0dc'
+mauve = '#cba6f7'
+red = '#f38ba8'
+peach = '#fab387'
+yellow = '#f9e2af'
+green = '#a6e3a1'
+sapphire = '#74c7ec'
+blue = '#89b4fa'
+lavender = '#b4befe'
+text = '#cdd6f4'
+overlay1 = '#7f849c'
+overlay0 = '#6c7086'
+
+[fill]
+symbol = ' '
+
+# ---------- Baris 1: folder, git, RAM ----------
+
+[directory]
+format = "[\uF115](text) [$path](lavender)[$read_only](red)"
+read_only = " \uF023"
+truncation_length = 0
+truncate_to_repo = false
+# Cukup drive dan dua folder terakhir: D:\..\side-project\windland-setup. (Di sini pemisahnya
+# masih "/", Starship menggantinya jadi "\" sesudahnya.)
+substitutions = [{ from = '^([^/]+)/.+/([^/]+/[^/]+)$', to = '$1/../$2', regex = true }]
+
+[git_branch]
+format = " [|](overlay1) [\uE702](#ffffff) [\uE0A0$branch](rosewater)"
+
+# ↑1 ↓2 = commit yang belum di-push / di-pull, ≡ = sama dengan remote.
+#  belum di-stage: ? file baru, ~ diubah, - dihapus, x konflik.  sudah di-stage.  stash.
+[git_status]
+format = """
+( [$ahead_behind](rosewater))\
+( [\uF044](#ffffff)[$untracked$worktree_modified$worktree_deleted$conflicted](rosewater))\
+( [\uF046](#ffffff)[$index_added$index_modified$index_deleted$renamed](rosewater))\
+( [\uEB4B](#ffffff)[$stashed](rosewater))"""
+up_to_date = '≡'
+ahead = '↑$count'
+behind = '↓$count'
+diverged = '↑$ahead_count ↓$behind_count'
+untracked = ' ?$count'
+worktree_modified = ' ~$count'
+worktree_deleted = ' -$count'
+conflicted = ' x$count'
+index_added = ' +$count'
+index_modified = ' ~$count'
+index_deleted = ' -$count'
+renamed = ' »$count'
+stashed = ' $count'
+
+[status]
+disabled = false
+format = "[\uF071 Check Your Command](red) "
+
+[memory_usage]
+disabled = false
+threshold = -1
+format = "[\\(](overlay1)[\uE266](text) [$ram_pct $ram](blue)[\\)](overlay1)"
+
+# ---------- Baris 2: proyek dan versinya (dari profile.ps1) ----------
+
+[env_var.PROMPT_ROOT_NAME]
+format = "[\uF487](text) [$env_value](mauve)"
+
+[azure]
+disabled = false
+format = "[\\(](mauve)[\uEBD8](text) [Subscription:](mauve) [$subscription](#ffff00)[\\)](mauve)"
+
+[env_var.PROMPT_PY_VER]
+format = "[\uE73C $env_value](yellow) [|](overlay1) "
+
+[env_var.PROMPT_VENV]
+format = "[\uF058 $env_value](green)"
+
+[env_var.PROMPT_NO_VENV]
+format = "[\uF057 $env_value](red)"
+
+[env_var.PROMPT_DOTNET_VER]
+format = " [\\(](overlay1)[\uE77F $env_value](mauve)[\\)](overlay1)"
+
+[env_var.PROMPT_RUST_VER]
+format = " [\\(](overlay1)[\uE7A8 $env_value](peach)[\\)](overlay1)"
+
+[env_var.PROMPT_GO_VER]
+format = " [\\(](overlay1)[\uE627 $env_value](sapphire)[\\)](overlay1)"
+
+[env_var.PROMPT_NODE_VER]
+format = " [\\(](overlay1)[\uE718 $env_value](green)[\\)](overlay1)"
+
+[env_var.PROMPT_JAVA_VER]
+format = " [\\(](overlay1)[\uE738 $env_value](red)[\\)](overlay1)"
+
+[env_var.PROMPT_LUA_VER]
+format = " [\\(](overlay1)[\uE620 $env_value](blue)[\\)](overlay1)"
+
+[env_var.PROMPT_ASTRO_VER]
+format = " [\\(](overlay1)[\uE6B3 $env_value](peach)[\\)](overlay1)"
+
+[env_var.PROMPT_VITE_VER]
+format = " [\\(](overlay1)[\uE8D6 $env_value](yellow)[\\)](overlay1)"
+
+# ---------- Baris 3 ----------
+
+# Cuma muncul di terminal yang dibuka sebagai administrator.
+[username]
+format = "[\\( \U000F0645 \\)](#ffff00) "
+show_always = false
+
+[character]
+format = '$symbol '
+success_symbol = '[❯](mauve)'
+error_symbol = '[❯](red)'

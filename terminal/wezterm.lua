@@ -201,7 +201,7 @@ config.window_close_confirmation = "AlwaysPrompt"
 -- Pane yang cuma berisi shell kosong langsung ditutup tanpa tanya.
 config.skip_close_confirmation_for_processes_named = {
 	"pwsh.exe", "pwsh", "powershell.exe", "cmd.exe", "conhost.exe", "OpenConsole.exe",
-	"bash", "bash.exe", "sh", "zsh", "fish", "nu", "nu.exe", "oh-my-posh.exe",
+	"bash", "bash.exe", "sh", "zsh", "fish", "nu", "nu.exe", "starship.exe",
 }
 
 config.use_fancy_tab_bar = false
@@ -272,23 +272,25 @@ config.keys = {
 	{ key = "w", mods = "CTRL|SHIFT", action = act.CloseCurrentPane({ confirm = true }) },
 	{ key = "z", mods = "CTRL|SHIFT", action = act.TogglePaneZoomState },
 
-	-- --- Navigasi Antar Pane (Alt + Panah) ---
-	{ key = "LeftArrow", mods = "ALT", action = act.ActivatePaneDirection("Left") },
-	{ key = "RightArrow", mods = "ALT", action = act.ActivatePaneDirection("Right") },
-	{ key = "UpArrow", mods = "ALT", action = act.ActivatePaneDirection("Up") },
-	{ key = "DownArrow", mods = "ALT", action = act.ActivatePaneDirection("Down") },
+	-- --- Navigasi Antar Pane (Ctrl + Alt + Panah) ---
+	-- Tanpa Ctrl, tombolnya dipakai GlazeWM buat jendela (Alt + Panah pindah fokus, tambah Shift
+	-- geser jendela), jadi nggak pernah sampai ke WezTerm. Dengan Ctrl, GlazeWM membiarkannya lewat.
+	{ key = "LeftArrow", mods = "CTRL|ALT", action = act.ActivatePaneDirection("Left") },
+	{ key = "RightArrow", mods = "CTRL|ALT", action = act.ActivatePaneDirection("Right") },
+	{ key = "UpArrow", mods = "CTRL|ALT", action = act.ActivatePaneDirection("Up") },
+	{ key = "DownArrow", mods = "CTRL|ALT", action = act.ActivatePaneDirection("Down") },
 
-	-- --- Resize Pane (Alt + Shift + Panah) ---
+	-- --- Resize Pane (Ctrl + Alt + Shift + Panah) ---
 	-- Ctrl+Shift+Panah sengaja dibiarkan lolos ke Neovim (seleksi per kata ala VS Code).
 	-- WezTerm punya shortcut bawaan di tombol ini (pindah pane), jadi dimatikan eksplisit.
 	{ key = "LeftArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
 	{ key = "RightArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
 	{ key = "UpArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
 	{ key = "DownArrow", mods = "CTRL|SHIFT", action = act.DisableDefaultAssignment },
-	{ key = "LeftArrow", mods = "ALT|SHIFT", action = act.AdjustPaneSize({ "Left", 3 }) },
-	{ key = "RightArrow", mods = "ALT|SHIFT", action = act.AdjustPaneSize({ "Right", 3 }) },
-	{ key = "UpArrow", mods = "ALT|SHIFT", action = act.AdjustPaneSize({ "Up", 3 }) },
-	{ key = "DownArrow", mods = "ALT|SHIFT", action = act.AdjustPaneSize({ "Down", 3 }) },
+	{ key = "LeftArrow", mods = "CTRL|ALT|SHIFT", action = act.AdjustPaneSize({ "Left", 3 }) },
+	{ key = "RightArrow", mods = "CTRL|ALT|SHIFT", action = act.AdjustPaneSize({ "Right", 3 }) },
+	{ key = "UpArrow", mods = "CTRL|ALT|SHIFT", action = act.AdjustPaneSize({ "Up", 3 }) },
+	{ key = "DownArrow", mods = "CTRL|ALT|SHIFT", action = act.AdjustPaneSize({ "Down", 3 }) },
 
 	-- --- Manajemen Tab ---
 	{ key = "t", mods = "CTRL|SHIFT", action = act.SpawnTab("CurrentPaneDomain") },
