@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { Pressable } from './Pressable';
 import { runScript } from './scripts';
-import { appIcon } from './apps';
+import { AppIcon } from './exeIcons';
 import { appLabel } from './appVolume';
 import { useLang } from './i18n';
 
@@ -77,10 +77,9 @@ export function Mixer({ exclude = null }: { exclude?: string | null }) {
         <span className="mixer-title">{t('media.mixer')}</span>
         {!open && (
           <span className="mixer-peek" aria-hidden>
-            {shown.slice(0, 5).map(row => {
-              const Icon = appIcon(row.app);
-              return <Icon key={row.app} size={13} className={row.muted ? 'mixer-peek-muted' : ''} />;
-            })}
+            {shown.slice(0, 5).map(row => (
+              <AppIcon key={row.app} process={row.app} size={14} className={row.muted ? 'mixer-peek-muted' : ''} />
+            ))}
           </span>
         )}
         <ChevronDown size={14} className={`mixer-chevron ${open ? 'mixer-chevron-open' : ''}`} aria-hidden />
@@ -118,7 +117,6 @@ function MixerRow({
   const pending = useRef<number | null>(null);
   const sending = useRef(false);
   const label = appLabel(row.app);
-  const AppIcon = appIcon(row.app);
   const shownVolume = row.muted ? 0 : row.volume;
 
   function setVolume(volume: number) {
@@ -165,7 +163,7 @@ function MixerRow({
         title={row.muted ? t('media.unmute') : t('media.mute')}
         aria-label={`${label}: ${row.muted ? t('media.unmute') : t('media.mute')}`}
       >
-        <AppIcon size={14} />
+        <AppIcon process={row.app} size={16} />
       </Pressable>
       <span className="mixer-name">{label}</span>
       <input

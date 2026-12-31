@@ -1559,6 +1559,12 @@ button.event-pinned:hover {
   opacity: 0.4;
 }
 
+/* A muted app's own icon goes grey too, not only faint. */
+.mixer-peek-muted.app-icon-img,
+.mixer-row-muted .mixer-icon .app-icon-img {
+  filter: grayscale(1);
+}
+
 .mixer-chevron {
   margin-left: auto;
   transition: transform 0.18s;
