@@ -58,6 +58,8 @@ pub fn run(args: &[&str]) {
         ["timer", rest @ ..] => crate::timers::launcher(rest),
         ["downloads"] => crate::downloads::print(),
         ["download", rest @ ..] => crate::downloads::run(rest),
+        ["files", text] => crate::files::print(text),
+        ["file", rest @ ..] => crate::files::run(rest),
         ["running"] => crate::running::print(),
         ["killapp", name] => crate::running::kill(name),
         ["outputs"] => crate::outputs::print(),

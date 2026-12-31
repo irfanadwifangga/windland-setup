@@ -65,6 +65,31 @@ export function mockAppTime() {
   };
 }
 
+// The first two are recent projects too: the same id, as in the helper.
+const FILES = [
+  { id: 'r2', name: 'Night Drive (mix v3).flp', where: 'F:\\Mixing\\Night Drive', kind: 'project', size: 2_410_000 },
+  { id: 'r4', name: 'Cover song demo.flp', where: 'F:\\WIP\\Cover song demo', kind: 'project', size: 1_180_000 },
+  { name: 'Podcast intro.flp', where: 'F:\\WIP', kind: 'project', size: 640_000 },
+  { name: 'report-2026-final.pdf', where: '~\\Documents\\Reports', kind: 'document', size: 1_840_000 },
+  { name: 'Q3 report (signed).pdf', where: '~\\Downloads', kind: 'document', size: 512_000 },
+  { name: 'mixing-report.pdf', where: 'D:\\…\\Clients\\2026\\Album', kind: 'document', size: 96_000 },
+  { name: 'invoice-template.pdf', where: '~\\Downloads', kind: 'document', size: 184_000 },
+  { name: 'report-draft.docx', where: '~\\Documents\\Reports', kind: 'document', size: 96_000 },
+  { name: 'Reports', where: '~\\Documents', kind: 'folder', size: null },
+  { name: 'Mixing', where: 'F:\\', kind: 'folder', size: null },
+  { name: 'Mix references', where: 'D:\\…\\Clients\\2026\\Album', kind: 'folder', size: null },
+].map((file, i) => ({ id: (0xf11e0 + i).toString(16).padStart(16, '0'), ...file }));
+
+/** `windland launcher files <hex text>`: ".flp", ".pdf report", "/mix" or a name. */
+function mockFiles(hex: string) {
+  const bytes = (hex.match(/../g) ?? []).map(pair => parseInt(pair, 16));
+  const text = new TextDecoder().decode(new Uint8Array(bytes)).toLowerCase();
+  const [, extension, words] = text.match(/^\.(\S+)\s*(.*)$/) ?? [null, '', text.replace(/^\//, '')];
+  return FILES.filter(file => file.name.toLowerCase().includes(words.trim()))
+    .filter(file => !extension || file.name.endsWith(`.${extension}`))
+    .filter(file => !text.startsWith('/') || file.kind === 'folder');
+}
+
 /** `windland launcher ...`: the launcher's lists. */
 function launcher(args: string[]): object {
   const ago = (minutes: number) => now() - minutes * 60;
@@ -123,6 +148,8 @@ function launcher(args: string[]): object {
           { id: 'd4', name: 'wallpaper-mountains.png', kind: 'image', size: 4_100_000, modified: ago(60 * 27) },
         ],
       };
+    case 'files':
+      return { ok: true, files: mockFiles(args[1] ?? '') };
     case 'running':
       return {
         ok: true,

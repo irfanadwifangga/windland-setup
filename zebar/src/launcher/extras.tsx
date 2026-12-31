@@ -37,6 +37,8 @@ export interface ExtraRow {
   kind: 'extra';
   key: string;
   title: string;
+  /** Matched characters of the title, for highlighting. */
+  hits?: number[];
   keywords: string;
   icon: ReactNode;
   /** Extra class on the icon (CI colors). */
@@ -181,7 +183,7 @@ interface Lists {
 }
 
 const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
-const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
+export const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
 const plain = (text: string) => text.toLowerCase();
 
 /** "2 min ago" from unix seconds. */
@@ -193,14 +195,14 @@ export function ago(at: number, t: Translate) {
   return t('launcher.agoDay', { n: Math.floor(seconds / 86_400) });
 }
 
-function size(bytes: number) {
+export function size(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
-const FILE_ICONS: Record<string, typeof File> = {
+export const FILE_ICONS: Record<string, typeof File> = {
   audio: AudioLines,
   archive: Archive,
   image: Image,

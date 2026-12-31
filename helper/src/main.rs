@@ -7,6 +7,7 @@ mod ci;
 mod clipboard;
 mod doctor;
 mod downloads;
+mod files;
 mod game;
 mod glazewm;
 mod icons;

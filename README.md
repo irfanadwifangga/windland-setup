@@ -8,8 +8,9 @@ system settings and its floating bottom bar).
 |---|---|
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
-| Launcher | Zebar widget `launcher` (`alt+space`): apps, recent projects, windows, Windland commands, and small tools you type (see [Launcher](#launcher)) |
+| Launcher | Zebar widget `launcher` (`alt+space`): apps, files, recent projects, windows, Windland commands, and small tools you type (see [Launcher](#launcher)) |
 | Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker (see [`helper/README.md`](helper/README.md)) |
+| File search | The index of the file manager [Arke](https://arke.page), 0.12 or newer. Optional: without it the launcher just has no files |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
 ## Screenshots
@@ -61,6 +62,10 @@ of their own (see [Launcher](#launcher)), like `git` and `dev`:
 | `git`: repos with work not pushed | `dev`: dev servers that are running |
 |---|---|
 | ![Launcher, git](docs/screenshots/launcher-git.png) | ![Launcher, dev](docs/screenshots/launcher-dev.png) |
+
+| `.pdf report`: files by type and name | `.flp`: the newest files of one type |
+|---|---|
+| ![Launcher, files](docs/screenshots/launcher-files.png) | ![Launcher, newest files](docs/screenshots/launcher-newest.png) |
 
 ## Install
 
@@ -140,7 +145,7 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+/` | Cheatsheet of all shortcuts (read from this config); `esc` or `alt+/` closes it |
 | `alt+shift+q` | Quiet mode on/off by hand: toasts wait until it is off (a moon shows in the bar) |
 | `alt+shift+c` | Color picker: the screen freezes with a magnifier, a click copies the hex code (`esc` cancels) |
-| `alt+space` | Launcher: apps, recent projects, open windows and Windland commands (again or `esc` closes it) |
+| `alt+space` | Launcher: apps, files, recent projects, open windows and Windland commands (again or `esc` closes it) |
 
 In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspaces).
 
@@ -148,10 +153,13 @@ In WezTerm, `ctrl+1..9` jumps to a tab (`alt+1..9` belongs to GlazeWM's workspac
 
 `alt+space` opens it. Type to find an app, a recent project (FL Studio projects and git repos), an
 open window or a Windland command; typos and initials match, and what you open often comes first.
-These words open a list of their own instead:
+From three letters on, files and folders with that name are listed too. These words open a list of
+their own instead:
 
 | Type | What you get | Enter |
 |---|---|---|
+| `.pdf report`, `.flp` | Files of that type on every drive (several: `.wav;mp3`); without a name, the newest first | Opens the file; `shift+enter` shows it in its folder |
+| `/music` | Folders | Opens it in Arke, in a new tab; `shift+enter` shows it in the folder above |
 | `g ...`, `yt ...`, `gh ...`, `npm ...` | Search Google, YouTube, GitHub or npm | Opens the search in your browser |
 | `note ...` | Quick notes (plain text in `%LOCALAPPDATA%\windland\notes.json`) | Saves it; on a saved note, copies it. `shift+del` deletes |
 | `timer 10m check render`, `timer 1h30m` | A timer with a toast and a sound when time is up | Starts it. `shift+del` cancels one |
@@ -164,6 +172,11 @@ These words open a list of their own instead:
 | `ci` | Latest GitHub Actions run of each recent repo | Opens it on GitHub |
 | `update` | What winget can update | Updates it (or all) in a terminal you can see |
 | `output` | Sound output devices | Makes it the Windows default |
+
+Files come from the index of [Arke](https://arke.page), so a search takes about 0.1 second and
+wakes no sleeping hard disk. When Arke is not running, the launcher starts it in the background.
+Windows, Program Files, AppData, `node_modules`, `.git` and build output are left out, unless
+nothing else matches.
 
 Links from Windland (search, CI, meeting Join buttons, notifications) open in your default
 browser. If Windows still points `https` at a browser that was removed (a debloat can leave Edge's
@@ -203,6 +216,7 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - [x] UI language setting: English / Indonesian (system panel), shared by the bar and the toasts
 - [x] Launcher (`alt+space`): Start menu apps with their icons, open windows, Windland commands; typos and initials match, often used comes first
 - [x] Recent projects in the launcher: FL Studio projects from its recent list, git repos under the project folders (`launcher.projectRoots` in settings.json), opened in Zed or VS Code by the repo's `.zed` / `.vscode` folder
+- [x] Files and folders in the launcher (`.pdf report`, `.flp`, `/music`, or just a name), from Arke's index: Enter opens, `shift+enter` shows it in its folder
 - [x] Clipboard history in the launcher ("Clipboard history" command): encrypted with Windows DPAPI, text that a password manager marks private is never kept, anything that looks like a password, key or code shows hidden and is gone after 30 minutes (other text after a week, 50 at most)
 - [x] Time per app: the "Today" card on the dashboard's overview page; counts only while the keyboard or mouse is used, stays in `%LOCALAPPDATA%\windland\apptime.json` for two weeks
 - [x] Ports in use in the launcher (type `port 3000` or `:3000`): which process listens, Enter stops it (checked again right before, Windows' own processes and Windland's are never stopped)

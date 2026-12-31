@@ -5,6 +5,7 @@ import {
   ClipboardList,
   ClipboardX,
   CornerDownLeft,
+  FileSearch,
   FolderGit2,
   History,
   KeyRound,
@@ -38,9 +39,10 @@ import { appIcon, windowsIn } from '../shared/apps';
 import { runScript } from '../shared/scripts';
 import { useLang, type Key } from '../shared/i18n';
 import { snappy } from '../shared/motion';
-import { highlight, rank, type Ranked } from './search';
+import { GOOD_FIT, highlight, rank, type Ranked } from './search';
 import { AppIcon } from '../shared/exeIcons';
 import { ago, useExtraModes, type ExtraRow } from './extras';
+import { useFiles } from './files';
 import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
 
 /** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
@@ -165,6 +167,8 @@ const COMMANDS: Command[] = [
   { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
   { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
   { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
+  // Types the "." of ".pdf report" (see files.tsx).
+  { id: 'files', label: 'launcher.cmd.files', words: 'file files folder cari find search dokumen document extension ekstensi pdf arke explorer', icon: FileSearch, query: '.', run: () => {} },
   // These type a word that opens one of the launcher's lists (see extras.tsx).
   { id: 'timer', label: 'launcher.cmd.timer', words: 'timer alarm countdown pengingat reminder', icon: Timer, query: 'timer ', run: () => {} },
   { id: 'downloads', label: 'launcher.cmd.downloads', words: 'download downloads unduhan dl file terbaru', icon: Download, query: 'dl ', run: () => {} },
@@ -191,6 +195,8 @@ const COMMANDS: Command[] = [
 /** Usage keys only allow a few characters (see `windland launcher used`). */
 const usageName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 80) || 'x';
 const loose = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** No row at all, or one that is only similar to the text (see GOOD_FIT). */
+const onlySimilar = (row: Ranked<Item> | undefined) => !row || (row.fit !== undefined && row.fit < GOOD_FIT);
 
 export function Launcher() {
   const { t } = useLang();
@@ -309,7 +315,9 @@ export function Launcher() {
   );
 
   const { locale } = useLang();
-  const extra = useExtraModes(query, mode === 'all' && !portMode && !noteMode, { t, locale, close, setQuery, notify });
+  const lists = useExtraModes(query, mode === 'all' && !portMode && !noteMode, { t, locale, close, setQuery, notify });
+  const files = useFiles(query, mode === 'all' && !portMode && !noteMode && !lists, { t, close });
+  const extra = files.mode ?? lists;
 
   const show = useCallback(async () => {
     const focused = glazewm?.focusedContainer;
@@ -402,7 +410,7 @@ export function Launcher() {
     if (portMode) {
       return [{ title: t('launcher.ports'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
     }
-    if (extra) return [{ title: extra.title, rows: items.map(item => ({ item, score: 0, hits: [] })) }];
+    if (extra) return [{ title: extra.title, rows: extra.rows.map(item => ({ item, score: 0, hits: item.hits ?? [] })) }];
     if (noteMode) {
       return [{ title: t('launcher.notes'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
     }
@@ -412,7 +420,20 @@ export function Launcher() {
         : items.slice(0, MAX_CLIPS).map(item => ({ item, score: 0, hits: [] }));
       return [{ title: t('launcher.clips'), rows }];
     }
-    if (query.trim()) return [{ title: null, rows: rank(items, query, usage, MAX_RESULTS) }];
+    if (query.trim()) {
+      const best = rank(items, query, usage, MAX_RESULTS);
+      // A recent project is a file or folder too (same id): list it once.
+      const listed = new Set(best.map(row => row.item.key.replace(/^proj:/, 'file:')));
+      const found = files.rows.filter(row => !listed.has(row.key)).map(item => ({ item, score: 0, hits: item.hits ?? [] }));
+      if (found.length === 0) return [{ title: null, rows: best }];
+      // Files have the words in their name, so what is only similar goes below them.
+      const good = best.filter(row => (row.fit ?? 0) >= GOOD_FIT);
+      return [
+        { title: null, rows: good },
+        { title: t('launcher.files'), rows: found },
+        { title: t('launcher.similar'), rows: best.filter(row => !good.includes(row)) },
+      ].filter(section => section.rows.length > 0);
+    }
     const recent = items
       .filter(item => item.kind !== 'window' && item.kind !== 'project' && (usage[item.key] ?? 0) > 0)
       .sort((a, b) => (usage[b.key] ?? 0) - (usage[a.key] ?? 0))
@@ -432,11 +453,22 @@ export function Launcher() {
       { title: t('launcher.projects'), rows: latest },
       { title: t('launcher.windows'), rows: open },
     ].filter(section => section.rows.length > 0);
-  }, [items, query, usage, mode, portMode, noteMode, extra, t]);
+  }, [items, query, usage, mode, portMode, noteMode, extra, files.rows, t]);
 
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
 
-  useEffect(() => setSelected(0), [query]);
+  // Enter that came before the files did (see onKeyDown). Typing on or closing drops it.
+  const early = useRef<{ shift: boolean } | null>(null);
+  useEffect(() => {
+    setSelected(0);
+    early.current = null;
+  }, [query]);
+  useEffect(() => {
+    if (!early.current || files.searching) return;
+    const { shift } = early.current;
+    early.current = null;
+    if (!onlySimilar(rows[0])) enter(rows[0], shift);
+  }, [files.searching, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
@@ -544,6 +576,17 @@ export function Launcher() {
       .catch(() => {});
   }
 
+  /** Enter on a row; with shift its other action, when it has one. */
+  function enter(row: Ranked<Item> | undefined, shift: boolean) {
+    if (!row) return;
+    if (shift && row.item.kind === 'extra') (row.item.alt ?? row.item.run)();
+    else pick(row.item);
+  }
+
+  const picked = rows[selected]?.item;
+  // Files under the results of a plain text bring their own keys.
+  const hints = extra?.hints ?? (picked?.kind === 'extra' ? files.hints : []);
+
   function onKeyDown(event: KeyboardEvent) {
     const move = (by: number) => {
       event.preventDefault();
@@ -562,14 +605,12 @@ export function Launcher() {
       event.preventDefault();
       const item = rows[selected]?.item;
       if (item?.kind === 'extra') item.remove?.();
-    } else if (event.key === 'Enter' && event.shiftKey && extra) {
-      event.preventDefault();
-      const item = rows[selected]?.item;
-      if (item?.kind === 'extra') (item.alt ?? item.run)();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const row = rows[selected];
-      if (row) pick(row.item);
+      // Still looking for files, and what is on top only looks a bit like the text: the first
+      // file is what you mean, so wait for it instead of opening something else.
+      if (files.searching && selected === 0 && onlySimilar(rows[0])) early.current = { shift: event.shiftKey };
+      else enter(rows[selected], event.shiftKey);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       if (query) setQuery('');
@@ -612,12 +653,12 @@ export function Launcher() {
               {notice && <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`}>{notice.text}</div>}
               {rows.length === 0 && (
                 <div className="launcher-empty">
-                  {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? t('launcher.empty') : t('launcher.start')}
+                  {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? files.empty : t('launcher.start')}
                 </div>
               )}
               {sections.map(section => (
                 <div key={section.title ?? 'results'} className="launcher-section">
-                  {section.title && <div className="launcher-section-title">{section.title}</div>}
+                  {section.title && section.rows.length > 0 && <div className="launcher-section-title">{section.title}</div>}
                   {section.rows.map(row => {
                     index += 1;
                     const i = index;
@@ -650,7 +691,7 @@ export function Launcher() {
               <span>
                 <kbd>↵</kbd> {t('launcher.pick')}
               </span>
-              {extra?.hints.map(hint => (
+              {hints.map(hint => (
                 <span key={hint.label}>
                   {hint.keys.map(key => (
                     <kbd key={key}>{key}</kbd>

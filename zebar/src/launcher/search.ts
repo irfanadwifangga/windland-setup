@@ -76,8 +76,16 @@ export interface Rankable {
 export interface Ranked<T> {
   item: T;
   score: number;
+  /** How well the words fit, without the usage bonus (see GOOD_FIT). */
+  fit?: number;
   hits: number[];
 }
+
+/**
+ * From here on a match is meant: words as typed score 42 or more, short forms like "vsc" or "ppt"
+ * around 30. Letters that only happen to be there ("report" in "repo git project") stay under 20.
+ */
+export const GOOD_FIT = 25;
 
 /** Bonus for usage: grows slowly, so a perfect name match still beats a much-used app. */
 export function usageBonus(usage: number) {
@@ -92,7 +100,7 @@ export function rank<T extends Rankable>(items: T[], query: string, usage: Recor
     const inKeywords = item.keywords ? match(item.keywords, query) : null;
     if (!inTitle && !inKeywords) continue;
     const base = Math.max(inTitle?.score ?? 0, (inKeywords?.score ?? 0) / 2);
-    ranked.push({ item, score: base + usageBonus(usage[item.key] ?? 0), hits: inTitle?.hits ?? [] });
+    ranked.push({ item, score: base + usageBonus(usage[item.key] ?? 0), fit: base, hits: inTitle?.hits ?? [] });
   }
   return ranked.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title)).slice(0, limit);
 }

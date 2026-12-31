@@ -13,7 +13,7 @@ const FILE: &str = "windland.log";
 /// When the log grows past this, it becomes windland.old.log and a new one starts.
 const MAX_BYTES: u64 = 256 * 1024;
 /// `{ ok: false }` answers that only describe the situation, not a failure.
-const NOT_ERRORS: [&str; 2] = ["no-session", "not-configured"];
+const NOT_ERRORS: [&str; 5] = ["no-session", "not-configured", "arke-missing", "arke-too-old", "arke-not-ready"];
 
 static COMMAND: OnceLock<String> = OnceLock::new();
 static LAST: Mutex<Option<String>> = Mutex::new(None);

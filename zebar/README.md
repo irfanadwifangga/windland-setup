@@ -7,7 +7,7 @@ Top bar, dropdown panels, toasts and launcher for GlazeWM. Every Windows call go
 |---|---|
 | `bar` | Workspaces, active window, media chip with visualizer, CPU/RAM/network/battery, clock with the pinned event. Opens the panels: dashboard (overview with Today card, calendar, focus), media, system |
 | `toast` | Bottom-right toasts: notifications, track changes, calendar reminders, timers, eye breaks, colors picked |
-| `launcher` | `alt+space`: apps, recent projects, windows, commands, and the lists you type (`note`, `timer`, `git`, `dev`, ...) |
+| `launcher` | `alt+space`: apps, files, recent projects, windows, commands, and the lists you type (`.pdf`, `/music`, `note`, `timer`, `git`, `dev`, ...) |
 
 ## Develop
 

@@ -24,6 +24,7 @@ pub fn run() {
         ("AIMP cover", aimp_cover()),
         ("Calendar", calendar()),
         ("Settings", settings()),
+        ("File search", crate::files::status()),
         ("Terminal tools", terminal_tools()),
         ("WezTerm config", wezterm_config()),
         ("Error log", error_log()),
