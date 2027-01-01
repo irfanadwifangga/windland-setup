@@ -11,8 +11,8 @@
 //! While the game window is in front, GlazeWM is paused, so alt+q, alt+f and the like reach the
 //! game instead of closing or zooming it. Alt+Tab away and GlazeWM works again.
 //!
-//! What counts as a game: an exe under a store's game folder (Steam, Epic, Riot, ...), or one
-//! named in settings.json `game.apps`. `game.ignore` and `game.background` change the lists.
+//! What counts as a game: an exe under a store's game folder (Steam, Epic, Riot, ...), Roblox, or
+//! one named in settings.json `game.apps`. `game.ignore` and `game.background` change the lists.
 //! What was changed is kept in game.json, so a restarted bar (alt+shift+r) undoes it correctly.
 
 use std::os::windows::process::CommandExt;
@@ -40,6 +40,9 @@ const GAME_FOLDERS: &[&str] = &[
     r"\ea games\",
     r"\ubisoft game launcher\games\",
 ];
+/// Games that install somewhere else, by exe. Roblox has its own folder, but shares it with Roblox
+/// Studio, and other starters (Bloxstrap) keep it in theirs.
+const GAMES: &[&str] = &["robloxplayerbeta"];
 /// Programs in those folders that are not games.
 const NOT_GAMES: &[&str] = &[
     "wallpaper32",
@@ -92,7 +95,7 @@ pub fn is_game(path: &str, extra: &[String], ignore: &[String]) -> bool {
     if named(ignore) {
         return false;
     }
-    if named(extra) {
+    if named(extra) || GAMES.contains(&stem.as_str()) {
         return true;
     }
     let lower = path.to_lowercase();
@@ -220,6 +223,8 @@ fn powercfg(args: &[&str]) -> Option<String> {
 
 /// Windows calls: the window in front, running processes, efficiency mode.
 pub mod system {
+    use std::collections::HashMap;
+
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -247,6 +252,16 @@ pub mod system {
 
     /// (pid, exe name) of every process.
     pub fn processes() -> Vec<(u32, String)> {
+        snapshot().into_iter().map(|(pid, _, name)| (pid, name)).collect()
+    }
+
+    /// Who started whom: pid -> pid of its parent. The parent may be gone by now.
+    pub fn parents() -> HashMap<u32, u32> {
+        snapshot().into_iter().map(|(pid, parent, _)| (pid, parent)).collect()
+    }
+
+    /// (pid, parent pid, exe name) of every process.
+    fn snapshot() -> Vec<(u32, u32, String)> {
         let mut list = Vec::new();
         unsafe {
             let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -258,7 +273,7 @@ pub mod system {
             let mut ok = Process32FirstW(snapshot, &mut entry);
             while ok != 0 {
                 let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
-                list.push((entry.th32ProcessID, String::from_utf16_lossy(&entry.szExeFile[..len])));
+                list.push((entry.th32ProcessID, entry.th32ParentProcessID, String::from_utf16_lossy(&entry.szExeFile[..len])));
                 ok = Process32NextW(snapshot, &mut entry);
             }
             CloseHandle(snapshot);
@@ -328,6 +343,16 @@ mod tests {
         assert!(!is_game(r"D:\Program\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe", &none, &none));
         assert!(!is_game(r"D:\Program\Steam\steam.exe", &none, &none));
         assert!(!is_game(r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe", &none, &none));
+    }
+
+    #[test]
+    fn roblox_is_a_game_wherever_it_lives_and_its_studio_is_not() {
+        let roblox = |path: &str| is_game(path, &[], &[]);
+        assert!(roblox(r"C:\Users\me\AppData\Local\Roblox\Versions\version-1\RobloxPlayerBeta.exe"));
+        assert!(roblox(r"C:\Users\me\AppData\Local\Bloxstrap\Versions\version-1\RobloxPlayerBeta.exe"));
+        assert!(!roblox(r"C:\Users\me\AppData\Local\Roblox\Versions\version-1\RobloxStudioBeta.exe"));
+        assert!(!roblox(r"C:\Users\me\AppData\Local\Roblox\Versions\version-1\RobloxCrashHandler.exe"));
+        assert!(!is_game(r"C:\x\RobloxPlayerBeta.exe", &[], &["RobloxPlayerBeta".to_string()]));
     }
 
     #[test]

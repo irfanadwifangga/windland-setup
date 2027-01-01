@@ -12,19 +12,16 @@ export function Card({
   title,
   children,
   className = '',
-  background,
   action,
 }: {
   title: string;
   children: ReactNode;
   className?: string;
-  background?: ReactNode;
   /** Small control shown at the right of the title (e.g. "Bersihkan"). */
   action?: ReactNode;
 }) {
   return (
     <motion.section className={`card ${className}`} variants={cardVariants}>
-      {background}
       <div className="card-title-row">
         <h2 className="card-title">{title}</h2>
         {action}

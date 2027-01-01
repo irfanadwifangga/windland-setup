@@ -1,23 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, CalendarClock, Eye, Music2, Timer, X } from 'lucide-react';
-import * as zebar from 'zebar';
-import type { MediaSession } from 'zebar';
+import { Bell, CalendarClock, Check, Eye, Hourglass, Timer, X } from 'lucide-react';
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
-import { shownSession, useAlbumArt } from '../shared/media';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
 import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
-import type { WinNotification } from '../shared/notifications';
-import { snappy } from '../shared/motion';
-import { useQuietMode } from '../shared/quiet';
+import { notificationText, type WinNotification } from '../shared/notifications';
+import { AttachedBody, Curves } from '../shared/Attached';
+import { drawerOut } from '../shared/motion';
+import { useQuietMode, type QuietReason } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
 import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
 import { formatDuration } from '../shared/duration';
 
 type Toast =
   | { id: string; kind: 'notification'; notification: WinNotification }
-  | { id: string; kind: 'media'; session: MediaSession }
   | { id: string; kind: 'break' }
   | { id: string; kind: 'meeting'; event: CalendarEvent }
   /** `windland pick color`: the hex code just copied. */
@@ -42,7 +39,9 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, media: 4000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000 } as const;
+const SHOW_MS = { notification: 6000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000 } as const;
+/** Claude Code stands still until you answer, so that card stays longer than a message. */
+const WAITING_MS = 15_000;
 /** App name of the color picker's notifications (helper/src/picker.rs). */
 const COLOR_APP = 'Color picker';
 const HEX = /^#[0-9A-F]{6}$/;
@@ -50,23 +49,21 @@ const HEX = /^#[0-9A-F]{6}$/;
 const MEETING_CHECK_MS = 30 * 1000;
 /** Older than this = Windows catching up after a restart, not a new message. */
 const MAX_AGE_MS = 2 * 60 * 1000;
-const PADDING = 12;
-
-const providers = zebar.createProviderGroup({ media: { type: 'media' } });
-
 /**
- * Bottom-right toasts, in place of Windows' own banners: new notifications (read live from
- * the notification database by `windland notifications watch`), track changes, eye breaks and
- * calendar events about to start. In quiet mode (fullscreen app or Pomodoro focus, see
- * shared/quiet.ts) only calendar reminders show; the notifications that came in meanwhile
- * show as one summary toast when it ends.
+ * Toasts, in place of Windows' own banners: new notifications (read live from the notification
+ * database by `windland notifications watch`), eye breaks and calendar events about to start.
+ * They come out of the bar below the clock as one drawer, like the bar's panels (see
+ * shared/Attached.tsx): a new one pushes the others down, a closed one goes back up. (A track
+ * change shows in the bar's island instead: it comes every few minutes and would cover the window
+ * below.) In quiet mode (fullscreen app or Pomodoro focus, see shared/quiet.ts) only calendar
+ * reminders show; the notifications that came in meanwhile show as one summary toast when it ends.
  */
 export function Toasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [hovered, setHovered] = useState(false);
-  const stackRef = useRef<HTMLDivElement>(null);
-  const isEmpty = useRef(true);
-  isEmpty.current = toasts.length === 0;
+  /** The window is in place, so the drawer can slide out (see `fit`). */
+  const [placed, setPlaced] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   // Start out of sight until the first toast.
   useEffect(() => void fitToastWindow(0), []);
@@ -81,11 +78,15 @@ export function Toasts() {
   const quietNow = useRef(quiet);
   quietNow.current = quiet;
   const held = useRef<WinNotification[]>([]);
+  /** False when the toast was held back. */
   const pushOrHold = useCallback(
     (toast: Toast) => {
-      // A picked color is an answer to what you just did: never held.
-      if (!quietNow.current || toast.kind === 'meeting' || toast.kind === 'color' || toast.kind === 'timer') return push(toast);
+      if (!quietNow.current || showsAnyway(toast, quietNow.current)) {
+        push(toast);
+        return true;
+      }
       if (toast.kind === 'notification') held.current.push(toast.notification);
+      return false;
     },
     [push],
   );
@@ -97,46 +98,67 @@ export function Toasts() {
     playNotificationSound();
   }, [quiet, push]);
 
-  useNotificationToasts(pushOrHold, quietNow);
-  useTrackToasts(pushOrHold, toasts, dismiss);
+  useNotificationToasts(pushOrHold);
   const snoozeBreaks = useEyeBreak(pushOrHold);
   useMeetingReminders(push);
   useTimers(pushOrHold);
 
-  // Keep the window exactly as tall as the stack.
-  useEffect(() => {
-    const element = stackRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      if (element.offsetHeight > 0) void fitToastWindow(element.offsetHeight + PADDING * 2);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
+  /** Makes the window as tall as the toasts in it, at their full height: a new one is still growing. */
+  const fit = useCallback(async () => {
+    const contents = drawerRef.current?.querySelectorAll<HTMLElement>('.toast-content') ?? [];
+    const height = [...contents].reduce((sum, content) => sum + content.offsetHeight, 0);
+    if (height > 0) await fitToastWindow(height);
   }, []);
+
+  // A toast on its way out still counts here; `fit` runs again when it is gone.
+  useLayoutEffect(() => {
+    if (toasts.length > 0) void fit().then(() => setPlaced(true));
+  }, [toasts, fit]);
+
+  function onDrawerGone() {
+    setPlaced(false);
+    setHovered(false); // the window moves away from under the pointer
+    void fitToastWindow(0);
+  }
 
   return (
     <div className="toast-root" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <div ref={stackRef} className="toast-stack" style={{ width: TOAST_WIDTH }}>
-        <AnimatePresence initial={false} onExitComplete={() => isEmpty.current && void fitToastWindow(0)}>
-          {toasts.map(toast => (
-            <ToastCard key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} onSnooze={snoozeBreaks} />
-          ))}
-        </AnimatePresence>
-      </div>
+      <AnimatePresence onExitComplete={onDrawerGone}>
+        {toasts.length > 0 && (
+          <motion.div key="drawer" className="attached toast-drawer" style={{ width: TOAST_WIDTH }} initial="in" animate={placed ? 'out' : 'in'} exit="in">
+            <Curves />
+            <AttachedBody ref={drawerRef} className="toast-list">
+              <AnimatePresence initial={false} onExitComplete={() => void fit()}>
+                {toasts.toReversed().map(toast => (
+                  <ToastRow key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} onSnooze={snoozeBreaks} />
+                ))}
+              </AnimatePresence>
+            </AttachedBody>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: boolean; dismiss: (id: string) => void; onSnooze: () => void }) {
+/** Shown in quiet mode too: what you set yourself, and Claude Code standing still while you work on a focus period. */
+function showsAnyway(toast: Toast, quiet: QuietReason) {
+  if (toast.kind === 'notification') return quiet === 'focus' && toast.notification.claude === 'waiting';
+  // A picked color is an answer to what you just did.
+  return toast.kind === 'meeting' || toast.kind === 'color' || toast.kind === 'timer';
+}
+
+function ToastRow({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: boolean; dismiss: (id: string) => void; onSnooze: () => void }) {
   const { t } = useLang();
   const onDismiss = () => dismiss(toast.id);
+  const showMs = toast.kind === 'notification' && toast.notification.claude === 'waiting' ? WAITING_MS : SHOW_MS[toast.kind];
 
   // Auto-dismiss; hovering the stack holds every toast (the countdown restarts after).
   useEffect(() => {
     if (paused) return;
-    const id = window.setTimeout(() => dismiss(toast.id), SHOW_MS[toast.kind]);
+    const id = window.setTimeout(() => dismiss(toast.id), showMs);
     return () => window.clearTimeout(id);
-  }, [paused, toast.id, toast.kind, dismiss]);
+  }, [paused, toast.id, showMs, dismiss]);
 
   const onOpen = () => {
     if (toast.kind === 'notification') openNotificationTarget(toast.notification);
@@ -144,56 +166,52 @@ function ToastCard({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused:
   };
 
   return (
-    <motion.div
-      layout
-      className={`toast toast-${toast.kind}`}
-      initial={{ opacity: 0, x: 48 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 48, transition: { duration: 0.16 } }}
-      transition={snappy}
-    >
-      {toast.kind === 'break' ? (
-        <BreakContent
-          onDone={onDismiss}
-          onSnooze={() => {
-            onSnooze();
-            onDismiss();
-          }}
-        />
-      ) : (
-        <button className="toast-body" onClick={onOpen}>
-          {toast.kind === 'notification' ? (
-            <NotificationContent notification={toast.notification} />
-          ) : toast.kind === 'meeting' ? (
-            <MeetingContent event={toast.event} />
-          ) : toast.kind === 'held' ? (
-            <HeldContent notifications={toast.notifications} />
-          ) : toast.kind === 'timer' ? (
-            <TimerContent label={toast.label} seconds={toast.seconds} />
-          ) : toast.kind === 'color' ? (
-            <ColorContent hex={toast.hex} rgb={toast.rgb} />
-          ) : (
-            <TrackContent session={toast.session} />
-          )}
+    <motion.div className="toast" initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} transition={drawerOut}>
+      <div className="toast-content">
+        {toast.kind === 'break' ? (
+          <BreakContent
+            onDone={onDismiss}
+            onSnooze={() => {
+              onSnooze();
+              onDismiss();
+            }}
+          />
+        ) : (
+          <button className="toast-body" onClick={onOpen}>
+            {toast.kind === 'notification' ? (
+              <NotificationContent notification={toast.notification} />
+            ) : toast.kind === 'meeting' ? (
+              <MeetingContent event={toast.event} />
+            ) : toast.kind === 'held' ? (
+              <HeldContent notifications={toast.notifications} />
+            ) : toast.kind === 'timer' ? (
+              <TimerContent label={toast.label} seconds={toast.seconds} />
+            ) : (
+              <ColorContent hex={toast.hex} rgb={toast.rgb} />
+            )}
+          </button>
+        )}
+        <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
+          <X size={12} />
         </button>
-      )}
-      <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
-        <X size={12} />
-      </button>
+      </div>
     </motion.div>
   );
 }
 
 function NotificationContent({ notification }: { notification: WinNotification }) {
+  const { t } = useLang();
+  const { title, body } = notificationText(notification, t);
+  const Icon = notification.claude === 'waiting' ? Hourglass : notification.claude === 'done' ? Check : Bell;
   return (
     <>
-      <span className="toast-icon">
-        <Bell size={16} />
+      <span className={`toast-icon ${notification.claude === 'waiting' ? 'toast-icon-waiting' : ''}`}>
+        <Icon size={16} />
       </span>
       <span className="toast-text">
         <span className="toast-app">{notification.app}</span>
-        {notification.title && <Marquee className="toast-title">{notification.title}</Marquee>}
-        {notification.body && <span className="toast-message">{notification.body}</span>}
+        {title && <Marquee className="toast-title">{title}</Marquee>}
+        {body && <span className="toast-message">{body}</span>}
       </span>
     </>
   );
@@ -294,22 +312,7 @@ function HeldContent({ notifications }: { notifications: WinNotification[] }) {
       <span className="toast-text">
         <span className="toast-app">{t('toast.heldTitle')}</span>
         <Marquee className="toast-title">{t('toast.heldCount', { count: notifications.length, apps: apps.join(', ') })}</Marquee>
-        {newest?.title && <span className="toast-message">{t('toast.heldNewest', { title: newest.title })}</span>}
-      </span>
-    </>
-  );
-}
-
-function TrackContent({ session }: { session: MediaSession }) {
-  const { t } = useLang();
-  const art = useAlbumArt(session);
-  return (
-    <>
-      <span className="toast-art">{art ? <img src={art} alt="" /> : <Music2 size={18} />}</span>
-      <span className="toast-text">
-        <span className="toast-app">{t('toast.nowPlaying')}</span>
-        <Marquee className="toast-title">{session.title}</Marquee>
-        {session.artist && <span className="toast-message">{session.artist}</span>}
+        {newest?.title && <span className="toast-message">{t('toast.heldNewest', { title: notificationText(newest, t).title })}</span>}
       </span>
     </>
   );
@@ -423,8 +426,8 @@ function useMeetingReminders(push: (toast: Toast) => void) {
   }, [events, push]);
 }
 
-/** New Windows notifications, live from `windland notifications watch`. */
-function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: unknown }) {
+/** New Windows notifications, live from `windland notifications watch`. `push` says whether it showed. */
+function useNotificationToasts(push: (toast: Toast) => boolean) {
   useEffect(() => {
     let seen: Set<string> | null = null;
     let stop: (() => void) | undefined;
@@ -438,19 +441,18 @@ function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: u
       if (!previous) return; // first list: what was already there, no toasts
       const fresh = result.notifications
         .filter(n => !previous.has(n.id) && (!n.time || Date.now() - new Date(n.time).getTime() < MAX_AGE_MS))
-        .reverse(); // oldest first, so the newest ends up at the bottom
+        .reverse(); // oldest first, so the newest ends up on top
       let sound = false;
       for (const notification of fresh) {
         if (notification.app === COLOR_APP && HEX.test(notification.title)) {
           push({ id: `n-${notification.id}`, kind: 'color', hex: notification.title, rgb: notification.body });
-        } else {
-          push({ id: `n-${notification.id}`, kind: 'notification', notification });
+        } else if (push({ id: `n-${notification.id}`, kind: 'notification', notification })) {
           sound = true;
         }
       }
       // One sound per batch, like Windows does for its own banners; none for a picked color.
-      // (no sound in quiet mode: the summary afterwards plays it once)
-      if (sound && !quiet.current) playNotificationSound();
+      // (none for what quiet mode held back either: the summary afterwards plays it once)
+      if (sound) playNotificationSound();
     })
       .then(stopWatching => {
         if (cancelled) stopWatching();
@@ -462,28 +464,5 @@ function useNotificationToasts(push: (toast: Toast) => void, quiet: { current: u
       cancelled = true;
       stop?.();
     };
-  }, [push, quiet]);
-}
-
-/** A toast when the playing track changes (not on start-up, not for pause/resume). */
-function useTrackToasts(push: (toast: Toast) => void, toasts: Toast[], dismiss: (id: string) => void) {
-  const [session, setSession] = useState<MediaSession | null>(shownSession(providers.outputMap.media));
-  const lastTrack = useRef<string | null>(null);
-  const toastsNow = useRef(toasts);
-  toastsNow.current = toasts;
-
-  useEffect(() => {
-    providers.onOutput(() => setSession(shownSession(providers.outputMap.media)));
-  }, []);
-
-  useEffect(() => {
-    if (!session?.title) return;
-    const track = `${session.sessionId}|${session.title}|${session.artist}`;
-    const previous = lastTrack.current;
-    lastTrack.current = track;
-    if (previous === null || previous === track || !session.isPlaying) return;
-    // One track toast at a time: a quick skip replaces the previous one.
-    for (const t of toastsNow.current) if (t.kind === 'media') dismiss(t.id);
-    push({ id: `m-${track}`, kind: 'media', session });
-  }, [session, push, dismiss]);
+  }, [push]);
 }

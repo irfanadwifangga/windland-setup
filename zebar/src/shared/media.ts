@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MediaOutput, MediaSession } from 'zebar';
 import { useMediaWatch } from './mediaWatch';
 import { runScript } from './scripts';
@@ -76,6 +76,34 @@ export function useAlbumArt(session: MediaSession | null) {
   }, [key]);
 
   return art;
+}
+
+const TRACK_CHANGE_MS = 4000;
+
+/**
+ * The session for a few seconds after its track changed, else null. Not on start-up, not for
+ * pause/resume, and not while `hold` (quiet mode).
+ */
+export function useTrackChange(session: MediaSession | null, hold: boolean): MediaSession | null {
+  const track = session?.title ? `${session.sessionId}|${session.title}|${session.artist}` : null;
+  const playing = session?.isPlaying ?? false;
+  const last = useRef<string | null>(null);
+  const [changed, setChanged] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!track) return;
+    const previous = last.current;
+    last.current = track;
+    if (previous !== null && previous !== track && playing && !hold) setChanged(track);
+  }, [track, playing, hold]);
+
+  useEffect(() => {
+    if (!changed) return;
+    const id = window.setTimeout(() => setChanged(null), TRACK_CHANGE_MS);
+    return () => window.clearTimeout(id);
+  }, [changed]);
+
+  return changed !== null && changed === track ? session : null;
 }
 
 const FOLLOW_KEY = 'windland:media:follow';

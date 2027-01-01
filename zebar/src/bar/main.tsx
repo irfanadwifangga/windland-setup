@@ -12,7 +12,8 @@ import { Bar } from './Bar';
 import { hideFromTaskSwitcher } from './panelWindow';
 
 void hideFromTaskSwitcher();
-// The bottom-right toasts are their own widget; starting an already open preset is a no-op.
+// The toasts are their own widget, so that only a window of their size takes clicks. Starting an
+// already open preset is a no-op.
 void zebar.startWidgetPreset('toast', 'default').catch(error => console.warn('[windland] toast widget', error));
 // The Alt+Space launcher waits below the screen until GlazeWM's "launcher" mode turns on.
 void zebar.startWidgetPreset('launcher', 'default').catch(error => console.warn('[windland] launcher widget', error));

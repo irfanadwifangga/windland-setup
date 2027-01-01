@@ -1,6 +1,7 @@
-import { BatteryCharging, BatteryFull, Cpu, HardDrive, MemoryStick } from 'lucide-react';
-import type { BatteryOutput, CpuOutput, DiskOutput, MemoryOutput } from 'zebar';
-import { Graph, Meter, formatBytes } from '../../shared/Metrics';
+import { BatteryCharging, BatteryFull, Cpu, Globe, HardDrive, MemoryStick } from 'lucide-react';
+import type { BatteryOutput, CpuOutput, DiskOutput, MemoryOutput, NetworkOutput } from 'zebar';
+import { Graph, NetSpeed, Tile } from '../../shared/Metrics';
+import { formatDuration } from '../../shared/duration';
 import type { Sample } from '../../shared/history';
 import { LANGS, useLang, type Translate } from '../../shared/i18n';
 
@@ -8,61 +9,62 @@ interface SystemPanelProps {
   cpu: CpuOutput | null | undefined;
   memory: MemoryOutput | null | undefined;
   battery: BatteryOutput | null | undefined;
+  network: NetworkOutput | null | undefined;
   disk: DiskOutput | null | undefined;
   cpuHistory: Sample[];
   memoryHistory: Sample[];
 }
 
-/** CPU/RAM over the last 5 minutes (history recorded by the bar itself), battery and drives. */
-export function SystemPanel({ cpu, memory, battery, disk, cpuHistory, memoryHistory }: SystemPanelProps) {
+/**
+ * CPU/RAM over the last 5 minutes (history recorded by the bar itself), battery, internet speed,
+ * drives and the language. Everything the system chip says is in here too: the chip is empty while
+ * this is open, and the title stands in its place (PanelChip.tsx).
+ */
+export function SystemPanel({ cpu, memory, battery, network, disk, cpuHistory, memoryHistory }: SystemPanelProps) {
   const { t } = useLang();
   return (
     <>
-      <h2 className="card-title">{t('system.title')}</h2>
-      <div className="graphs graphs-stacked">
-        {cpu && (
-          <Graph
-            icon={<Cpu size={14} />}
-            label="CPU"
-            value={cpu.usage}
-            samples={cpuHistory}
-            height={56}
-            detail={cpuDetail(cpu, t)}
-          />
-        )}
+      <div className="tiles">
+        {cpu && <Graph icon={<Cpu size={14} />} label="CPU" note={t('system.last5min')} value={cpu.usage} samples={cpuHistory} />}
         {memory && (
           <Graph
             icon={<MemoryStick size={14} />}
             label="RAM"
+            note={`${gb(memory.usedMemory)} / ${gb(memory.totalMemory)} GB`}
             value={memory.usage}
             samples={memoryHistory}
-            height={56}
-            detail={`${formatBytes(memory.usedMemory)} / ${formatBytes(memory.totalMemory)}`}
           />
         )}
+        {battery && (
+          <Tile icon={battery.isCharging ? <BatteryCharging size={14} /> : <BatteryFull size={14} />} label={t('system.battery')}>
+            <div className={`tile-line ${battery.state === 'discharging' && battery.chargePercent <= 20 ? 'tile-line-warn' : ''}`}>
+              <strong>{Math.round(battery.chargePercent)}%</strong> {batteryState(battery, t)}
+            </div>
+          </Tile>
+        )}
+        {network?.traffic && (
+          <Tile icon={<Globe size={14} />} label={t('system.network')}>
+            <div className="tile-line">
+              <NetSpeed traffic={network.traffic} units />
+            </div>
+          </Tile>
+        )}
       </div>
-      {battery && (
-        <Meter
-          icon={battery.isCharging ? <BatteryCharging size={16} /> : <BatteryFull size={16} />}
-          label={t('system.battery')}
-          value={battery.chargePercent}
-          invert
-        />
-      )}
       {disk && disk.disks.length > 0 && <Drives disks={disk.disks} />}
       <LanguageSwitch />
     </>
   );
 }
 
-function cpuDetail(cpu: CpuOutput, t: Translate) {
-  const parts: string[] = [];
-  if (cpu.physicalCoreCount && cpu.logicalCoreCount) parts.push(t('system.cores', { cores: cpu.physicalCoreCount, threads: cpu.logicalCoreCount }));
-  if (cpu.frequency) parts.push(`${(cpu.frequency / 1000).toFixed(2)} GHz`); // frequency is MHz
-  return parts.join(' · ') || undefined;
+/** "2h 10m left" on battery, "full in 40m" while it charges (when Windows can tell). */
+function batteryState(battery: BatteryOutput, t: Translate) {
+  const time = (ms: number) => formatDuration(Math.round(ms / 60_000) * 60);
+  if (battery.isCharging) return battery.timeTillFull ? t('system.fullIn', { time: time(battery.timeTillFull) }) : t('system.charging');
+  if (battery.state !== 'discharging') return t('system.pluggedIn');
+  return battery.timeTillEmpty ? t('system.timeLeft', { time: time(battery.timeTillEmpty) }) : t('system.onBattery');
 }
 
-/** Space per drive: "free / total GB" and a full-width bar of the used share. Removable drives included. */
+/** Space per drive: how much is free, and a full-width bar of the used share. Removable drives included. */
 function Drives({ disks }: { disks: DiskOutput['disks'] }) {
   const { t } = useLang();
   const drives = [...disks].sort((a, b) => a.mountPoint.localeCompare(b.mountPoint));
@@ -82,8 +84,8 @@ function Drives({ disks }: { disks: DiskOutput['disks'] }) {
                 {letter}
                 {drive.name && <span className="drive-label"> {drive.name}</span>}
               </span>
-              <span className="drive-free" title={t('system.freeOfTotal')}>
-                {gb(free)} / {gb(total)} GB
+              <span className="drive-free">
+                <strong>{gb(free)} GB</strong> {t('system.freeOf', { total: gb(total) })}
               </span>
             </div>
             <span className="drive-meter" aria-hidden>

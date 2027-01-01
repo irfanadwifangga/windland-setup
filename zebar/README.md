@@ -1,12 +1,12 @@
 # windland Zebar pack
 
-Top bar, dropdown panels, toasts and launcher for GlazeWM. Every Windows call goes through the
+Top bar, panels, toasts and launcher for GlazeWM. Every Windows call goes through the
 `windland` helper (`helper/`); the commands each widget may run are listed in `zpack.json`.
 
 | Widget | What |
 |---|---|
-| `bar` | Workspaces, active window, media chip with visualizer, CPU/RAM/network/battery, clock with the pinned event. Opens the panels: dashboard (overview with Today card, calendar, focus), media, system |
-| `toast` | Bottom-right toasts: notifications, track changes, calendar reminders, timers, eye breaks, colors picked |
+| `bar` | Workspaces, active window, media chip with visualizer, CPU/RAM/network/battery, clock with the pinned event. The panels slide out of it: dashboard (overview with Today card, calendar, focus), media, system |
+| `toast` | Toasts that slide out of the bar below the clock: notifications, Claude Code, calendar reminders, timers, eye breaks, colors picked |
 | `launcher` | `alt+space`: apps, files, recent projects, windows, commands, and the lists you type (`.pdf`, `/music`, `note`, `timer`, `git`, `dev`, ...) |
 
 ## Develop

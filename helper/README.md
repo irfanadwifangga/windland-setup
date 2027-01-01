@@ -27,6 +27,8 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `icons <process...>` | bar, dashboard | app icons by process name |
 | `browser <url>` | links everywhere | opens a web address in the installed browser |
 | `notify <title> [body]` / `terminal done ...` | PowerShell profile | toasts from scripts, and when a long command finishes |
+| `claude hook` | Claude Code's hooks | a toast when Claude Code waits for your answer, or is done (see [Claude Code](#claude-code)) |
+| `bar visible` | toasts | whether a window covers the bar; the toasts then hang from the top of the screen |
 | `layout save` / `restore` / `list` / `delete` `[name] [--dry-run]` | you, in a terminal | remember which workspace each app is on (and where floating ones sit) and put them back; tiled order inside a workspace is left to GlazeWM |
 | `doctor` | you, in a terminal | checks every part Windland needs; exit code 1 if something is wrong |
 | `settings` | you, in a terminal | the settings in effect (see below) |
@@ -48,7 +50,7 @@ Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't ch
 
 - `zoom.gap`: space left, right and below a zoomed window (match `outer_gap` in `glazewm/config.yaml`).
 - `zoom.top`: space above it, for the bar.
-- `game.apps`: games outside a store's game folder (Steam, Epic, Riot, HoYoPlay, Xbox, GOG).
+- `game.apps`: games outside a store's game folder (Steam, Epic, Riot, HoYoPlay, Xbox, GOG). Roblox is known already.
 - `game.ignore`: programs in a game folder that should not start game mode.
 - `game.background`: apps put in efficiency mode while a game runs (OneDrive, Google Drive and Dropbox by default).
 - `game.powerPlan`: switch to the fastest power plan while a game runs (default `true`).
@@ -58,6 +60,35 @@ Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't ch
 
 `windland settings` shows what is in effect. A typo is not silently ignored: the defaults are
 used, and `windland settings`, `windland doctor` and `windland log` say what is wrong.
+
+## Claude Code
+
+`windland claude hook` turns two of Claude Code's [hooks](https://code.claude.com/docs/en/hooks) into
+toasts: "Waiting for your answer" when it asks for permission or has a question, and the first line
+of its answer when it is done. Nothing shows while the window it runs in has the focus. The Claude
+desktop app already tells Windows when a session is done, so from there only the waiting is added.
+Put this in `~\.claude\settings.json`, next to what is there:
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+        "hooks": [{ "type": "command", "command": "windland", "args": ["claude", "hook"], "async": true }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "windland", "args": ["claude", "hook"], "async": true }]
+      }
+    ]
+  }
+}
+```
+
+Claude Code runs the first one once a question has waited about 6 seconds, so a quick answer shows
+no toast.
 
 ## Release
 

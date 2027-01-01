@@ -1,7 +1,7 @@
 # Windland
 
-Hyprland-ish setup for Windows: tiling, keyboard-driven, with a floating top bar, dropdown panels and
-bottom-right toasts. Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (debloat,
+Hyprland-ish setup for Windows: tiling, keyboard-driven, with a floating top bar that its panels and
+toasts slide out of. Runs alongside [WinRust](https://github.com/Lemxy/WinRust) (debloat,
 system settings and its floating bottom bar).
 
 | Part | Tool |
@@ -28,6 +28,9 @@ While a focus timer runs, a chip shows the time left:
 
 ![Bar with a running timer](docs/screenshots/bar-timer.png)
 
+Panels and toasts hang from the bar as one piece with it, and slide back into it when they close.
+A chip makes way for its panel: the title stands in the bar, and what the chip said is below it.
+
 **Dashboard** (click the clock). Three pages; swipe or use the dots/arrow keys:
 
 | Overview: weather, workspaces, notifications, time per app | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
@@ -38,15 +41,17 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 
 ![Time per app, last 7 days](docs/screenshots/today-week.png)
 
-**Panels**: now playing (cover, visualizer, seek, volume per app) and system (CPU/RAM graphs, battery, drives, language):
+**Panels**: now playing (cover, visualizer, seek, volume per app) and system (CPU/RAM graphs, battery, network, drives, language):
 
 | Media | System |
 |---|---|
 | ![Media panel](docs/screenshots/media.png) | ![System panel](docs/screenshots/system.png) |
 
-**Toasts** (bottom-right): new notifications, track changes, a reminder 5 minutes before each calendar event, and the eye-break reminder:
+**Toasts** (below the clock): new notifications, Claude Code waiting for your answer (see
+[`helper/README.md`](helper/README.md#claude-code)), a reminder 5 minutes before each calendar event, and
+the eye-break reminder. A new track takes the clock's place for a few seconds instead.
 
-| Notifications and track change | Eye break (20-20-20) |
+| Claude Code and a message | Eye break (20-20-20) |
 |---|---|
 | ![Toasts](docs/screenshots/toasts.png) | ![Eye-break reminder](docs/screenshots/eye-break.png) |
 
@@ -192,7 +197,8 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - No animations or blur like Hyprland; Windows does not expose its compositor.
 - Elevated (admin) windows cannot be managed unless GlazeWM also runs elevated.
 - Game mode pauses GlazeWM while a game is in front; for a game outside Steam, Epic, Riot,
-  HoYoPlay, Xbox or GOG folders, add its exe to `game.apps` in `%APPDATA%\windland\settings.json`.
+  HoYoPlay, Xbox or GOG folders (Roblox is known too), add its exe to `game.apps` in
+  `%APPDATA%\windland\settings.json`.
 - Window borders need Windows 11.
 - WinRust overlaps: do not press `ctrl+alt+t` (WinRust's own tiling) or use
   `win+ctrl+1/2/3` (Windows virtual desktops) while GlazeWM runs; use `alt+1..9` instead.
@@ -206,9 +212,11 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - [x] Google Calendar events in the dashboard (secret iCal address, see `zebar/README.md`)
 - [x] Windows notifications (experiment: read the local notification database)
 - [x] Floating bar (8px from the screen edges)
-- [x] Center "island": clock + the calendar event you pin (none unless you pick one); briefly shows "timer done"
-- [x] Bottom-right toasts: new notifications (live), track changes, calendar events 5 minutes ahead
-- [x] Quiet mode: while a fullscreen app has focus or a Pomodoro focus period runs, toasts wait (calendar reminders still show) and one summary toast follows
+- [x] Center "island": clock + the calendar event you pin (none unless you pick one); briefly shows a new track or "timer done"
+- [x] Toasts below the clock: new notifications (live), calendar events 5 minutes ahead
+- [x] Panels and toasts slide out of the bar and back into it
+- [x] Claude Code: a toast when it waits for your answer, and in a terminal also when it is done
+- [x] Quiet mode: while a fullscreen app has focus or a Pomodoro focus period runs, toasts wait (calendar reminders still show, and during focus also Claude Code waiting for you) and one summary toast follows
 - [x] Quiet mode by hand (`alt+shift+q`), shown as a moon in the bar
 - [x] Media: volume per app in the media panel (AIMP included), a switch on the card when several apps play, AIMP covers from the music file or its folder
 - [x] Calendar: Join button for events with a Meet, Zoom, Teams or Webex link

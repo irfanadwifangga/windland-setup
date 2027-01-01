@@ -127,6 +127,7 @@ fn read_from(path: &Path, limit: usize) -> Result<Vec<Notification>, String> {
             title,
             body,
             time: arrival.and_then(filetime_to_iso),
+            claude: None,
         });
         if notifications.len() == limit {
             break;

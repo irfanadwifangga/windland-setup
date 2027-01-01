@@ -83,13 +83,13 @@ fn processes() -> Vec<Process> {
 }
 
 /// "c:\windows\" (lowercase), from %SystemRoot%.
-fn windows_dir() -> String {
+pub fn windows_dir() -> String {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     format!("{}\\", root.trim_end_matches('\\').to_lowercase())
 }
 
 /// Pids that own a visible window with a title.
-fn windowed_pids() -> HashSet<u32> {
+pub fn windowed_pids() -> HashSet<u32> {
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible};
 

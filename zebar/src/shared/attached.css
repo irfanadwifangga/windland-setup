@@ -1,0 +1,56 @@
+/*
+ * The bar's panels and the toasts hang from the bar: same color, no line in between, and a curve
+ * on both sides where they meet it.
+ *   .attached        stays put at the bar's bottom edge, on top of its 1px border
+ *   .attached-body   slides out of the bar and back in (its parent cuts off what is still inside)
+ *   .attached-curve  the two corners; see Attached.tsx
+ * At a display scale like 150% a 1px border covers half a pixel more than that, so the body and
+ * the curves reach 1px further than they need to. (The parent starts 1px above .attached.)
+ */
+.attached {
+  --curve: 16px;
+}
+
+.attached-body {
+  border: 1px solid var(--outline-variant);
+  border-top: 0;
+  border-radius: 0 0 var(--corner, var(--radius-panel)) var(--corner, var(--radius-panel));
+  background: var(--surface);
+  /* Up: that 1px, between the side borders. Down: 32px, the room both windows leave there
+     (usePanels.ts, toastWindow.ts). */
+  box-shadow: 0 -2px 0 -1px var(--surface), 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+.attached-curve {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: calc(var(--curve) + 1px);
+  height: var(--curve);
+  box-shadow: 0 -1px var(--surface);
+  pointer-events: none;
+}
+
+/* A square in the bar's color with a quarter circle cut out, the border running along the cut.
+   It covers the top of the body's own side border. */
+.attached-curve-left {
+  right: calc(100% - 2px);
+  transform-origin: top right;
+  background: radial-gradient(
+    circle at bottom left,
+    transparent calc(var(--curve) - 1.25px),
+    var(--outline-variant) calc(var(--curve) - 0.75px) calc(var(--curve) - 0.25px),
+    var(--surface) calc(var(--curve) + 0.25px)
+  );
+}
+
+.attached-curve-right {
+  left: calc(100% - 2px);
+  transform-origin: top left;
+  background: radial-gradient(
+    circle at bottom right,
+    transparent calc(var(--curve) - 1.25px),
+    var(--outline-variant) calc(var(--curve) - 0.75px) calc(var(--curve) - 0.25px),
+    var(--surface) calc(var(--curve) + 0.25px)
+  );
+}

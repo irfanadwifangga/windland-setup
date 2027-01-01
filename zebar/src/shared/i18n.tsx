@@ -20,6 +20,7 @@ export const LOCALES: Record<Lang, string> = { en: 'en-GB', id: 'id-ID' };
 const en = {
   // Bar
   'bar.openDashboard': 'Open dashboard',
+  'bar.closeDashboard': 'Close dashboard',
   'bar.systemDetails': 'System details',
   'bar.nowPlaying': 'Now playing',
   'bar.unknownTrack': 'Unknown',
@@ -102,9 +103,15 @@ const en = {
   // System panel
   'system.title': 'System',
   'system.battery': 'Battery',
-  'system.cores': '{cores} cores / {threads} threads',
+  'system.network': 'Internet',
+  'system.last5min': 'last 5 min',
+  'system.pluggedIn': 'plugged in',
+  'system.charging': 'charging',
+  'system.fullIn': 'full in {time}',
+  'system.onBattery': 'on battery',
+  'system.timeLeft': '{time} left',
   'system.storage': 'Storage',
-  'system.freeOfTotal': 'Free / total',
+  'system.freeOf': 'free of {total}',
   'system.language': 'Language',
 
   // Media
@@ -361,7 +368,6 @@ const en = {
   'toast.timer': 'Timer',
   'toast.timerDone': "Time's up",
   'toast.timerAfter': 'After {time}',
-  'toast.nowPlaying': 'Now playing',
   'toast.eyeBreak': 'Eye break',
   'toast.lookAway': 'Look at something far away for {n} s',
   'toast.backToWork': 'Nice, back to it',
@@ -372,12 +378,15 @@ const en = {
   'toast.heldTitle': 'While you were busy',
   'toast.heldCount': '{count} notification(s): {apps}',
   'toast.heldNewest': 'Newest: {title}',
+  'claude.waiting': 'Waiting for your answer',
+  'claude.done': 'Finished',
 };
 
 export type Key = keyof typeof en;
 
 const id: Record<Key, string> = {
   'bar.openDashboard': 'Buka dashboard',
+  'bar.closeDashboard': 'Tutup dashboard',
   'bar.systemDetails': 'Detail sistem',
   'bar.nowPlaying': 'Sedang diputar',
   'bar.unknownTrack': 'Tanpa judul',
@@ -455,9 +464,15 @@ const id: Record<Key, string> = {
 
   'system.title': 'Sistem',
   'system.battery': 'Baterai',
-  'system.cores': '{cores} core / {threads} thread',
+  'system.network': 'Internet',
+  'system.last5min': '5 menit terakhir',
+  'system.pluggedIn': 'dicolok',
+  'system.charging': 'ngecas',
+  'system.fullIn': 'penuh {time} lagi',
+  'system.onBattery': 'pakai baterai',
+  'system.timeLeft': 'sisa {time}',
   'system.storage': 'Penyimpanan',
-  'system.freeOfTotal': 'Sisa / total',
+  'system.freeOf': 'kosong dari {total}',
   'system.language': 'Bahasa',
 
   'media.nowPlaying': 'Sedang diputar',
@@ -710,7 +725,6 @@ const id: Record<Key, string> = {
   'toast.timer': 'Timer',
   'toast.timerDone': 'Waktu habis',
   'toast.timerAfter': 'Udah {time}',
-  'toast.nowPlaying': 'Sedang diputar',
   'toast.eyeBreak': 'Istirahat mata',
   'toast.lookAway': 'Lihat yang jauh selama {n} detik',
   'toast.backToWork': 'Sip, lanjut lagi',
@@ -721,6 +735,8 @@ const id: Record<Key, string> = {
   'toast.heldTitle': 'Selama lu sibuk',
   'toast.heldCount': '{count} notifikasi: {apps}',
   'toast.heldNewest': 'Terbaru: {title}',
+  'claude.waiting': 'Nunggu jawaban lu',
+  'claude.done': 'Selesai',
 };
 
 const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, id };

@@ -28,7 +28,7 @@ use windows_sys::Win32::System::Threading::{
 };
 
 use crate::media::aimp::{self, Aimp};
-use crate::output;
+use crate::{output, running};
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct AppVolume {
@@ -202,14 +202,14 @@ fn list() -> String {
         Ok(sessions) => sessions,
         Err(error) => return output::error_json(&error.message()),
     };
+    let windows = running::windows_dir();
     let mut apps: Vec<Mixed> = Vec::new();
     for session in &sessions {
         let Some(path) = session.process.as_deref() else { continue }; // system sounds
-        let app = path.rsplit('\\').next().unwrap_or(path).to_string();
-        // The visualizer listening (`windland audio watch`) is a session too: not an app to mix.
-        if app_key(&app) == "windland" {
+        if !in_mixer(path, &windows) {
             continue;
         }
+        let app = path.rsplit('\\').next().unwrap_or(path).to_string();
         // SAFETY: plain COM getters on a live interface.
         let Ok((level, muted)) = (unsafe { session.volume.GetMasterVolume().and_then(|l| Ok((l, session.volume.GetMute()?.as_bool()))) }) else {
             continue;
@@ -227,6 +227,12 @@ fn list() -> String {
         apps.push(Mixed { app: "AIMP.exe".into(), volume: player.volume(), muted: player.muted() });
     }
     serde_json::json!({ "ok": true, "apps": apps }).to_string()
+}
+
+/// An app you would mix. The visualizer listening (`windland audio watch`) has a session too, and
+/// so does a part of Windows like the sound driver's service.
+fn in_mixer(path: &str, windows_dir: &str) -> bool {
+    app_key(path) != "windland" && !path.to_lowercase().starts_with(windows_dir)
 }
 
 /// "C:\...\AIMP.exe", "AIMP.exe" and "aimp" all become "aimp"; store apps
@@ -263,5 +269,13 @@ mod tests {
         assert_eq!(app_key("Chrome"), "chrome");
         assert_eq!(app_key(r"C:\Program Files\Google\Chrome\Application\chrome.exe"), "chrome");
         assert_eq!(app_key("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "spotify");
+    }
+
+    #[test]
+    fn the_mixer_has_apps_only() {
+        let listed = |path: &str| in_mixer(path, r"c:\windows\");
+        assert!(listed(r"C:\Users\me\AppData\Local\Discord\app-1.0\Discord.exe"));
+        assert!(!listed(r"C:\Users\me\.cargo\bin\windland.exe"));
+        assert!(!listed(r"C:\WINDOWS\System32\DriverStore\FileRepository\realtekservice.inf_amd64_1\RtkAudUService64.exe"));
     }
 }

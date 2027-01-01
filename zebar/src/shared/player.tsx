@@ -8,8 +8,8 @@ import { runScript } from './scripts';
 import { followApp, shownSession, useAlbumArt, useFollowedApp } from './media';
 import { useMediaWatch } from './mediaWatch';
 import { appLabel, useAppVolume } from './appVolume';
-import { Card } from './Card';
 import { Marquee } from './Marquee';
+import { useExeIcon } from './exeIcons';
 import { Mixer } from './mixer';
 import { hasSound, Spectrum } from './spectrum';
 import { useLang } from './i18n';
@@ -125,13 +125,26 @@ function AppVolumeControl({ app }: { app: ReturnType<typeof useAppVolume> }) {
 }
 
 export function VolumeCard({ audio }: { audio: AudioOutput | null | undefined }) {
-  const { t } = useLang();
   if (!audio?.defaultPlaybackDevice) return null;
   return (
-    <Card title={t('media.volume')}>
+    <section className="card">
       <VolumeControl audio={audio} />
       <Mixer />
-    </Card>
+    </section>
+  );
+}
+
+/** Several apps with media (AIMP and a browser tab): shows the next one. */
+export function MediaSwitch({ media }: { media: MediaOutput | null | undefined }) {
+  const { t } = useLang();
+  const session = shownSession(media, useFollowedApp());
+  const sessions = media?.allSessions ?? [];
+  if (!session || sessions.length < 2) return null;
+  const next = sessions[(sessions.findIndex(item => item.sessionId === session.sessionId) + 1) % sessions.length];
+  return (
+    <Pressable className="card-action media-switch" onClick={() => followApp(next.sessionId)} title={t('media.switchApp', { app: appLabel(next.sessionId) })}>
+      <ArrowLeftRight size={12} /> {appLabel(next.sessionId)}
+    </Pressable>
   );
 }
 
@@ -152,36 +165,17 @@ export function MediaCard({
   const art = useAlbumArt(session);
   // The slider follows the playing app; without one Windows can see, the speakers' volume.
   const appVolume = useAppVolume(session ? `${session.sessionId}|${session.title}` : null);
+  // A file without a cover or an artist (a mix you just exported) shows the player instead.
+  const appIcon = useExeIcon(session ? appLabel(session.sessionId) : null);
   if (!media || !session) return null;
 
-  // Several apps with media (AIMP and a browser tab): a switch to show the next one.
-  const sessions = media.allSessions;
-  const index = sessions.findIndex(item => item.sessionId === session.sessionId);
-  const next = sessions.length > 1 ? sessions[(index + 1) % sessions.length] : null;
-
   return (
-    <Card
-      title={t('media.nowPlaying')}
-      className="media-card"
-      action={
-        next && (
-          <Pressable
-            className="card-action media-switch"
-            onClick={() => followApp(next.sessionId)}
-            title={t('media.switchApp', { app: appLabel(next.sessionId) })}
-          >
-            <ArrowLeftRight size={12} /> {appLabel(next.sessionId)}
-          </Pressable>
-        )
-      }
-      background={
-        <AnimatePresence>
-          {art && (
-            <motion.img key={art.slice(-32)} src={art} alt="" className="media-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} />
-          )}
-        </AnimatePresence>
-      }
-    >
+    <section className="card media-card">
+      <AnimatePresence>
+        {art && (
+          <motion.img key={art.slice(-32)} src={art} alt="" className="media-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} />
+        )}
+      </AnimatePresence>
       <div className="media-head">
         <div className="media-art">
           <AnimatePresence mode="wait">
@@ -189,14 +183,14 @@ export function MediaCard({
               <motion.img key={art.slice(-32)} src={art} alt="" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={bouncy} />
             ) : (
               <motion.span key="placeholder" className="media-art-placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Music2 size={24} />
+                {appIcon ? <img src={appIcon} alt="" className="media-art-app" /> : <Music2 size={24} />}
               </motion.span>
             )}
           </AnimatePresence>
         </div>
         <div className="media-meta">
           <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
-          <Marquee className="card-sub">{session.artist ?? '\u00a0'}</Marquee>
+          <Marquee className="card-sub">{session.artist || appLabel(session.sessionId)}</Marquee>
           {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={24} className="media-spectrum" />}
         </div>
       </div>
@@ -214,7 +208,7 @@ export function MediaCard({
       </div>
       <div className="media-volume">{appVolume.state ? <AppVolumeControl app={appVolume} /> : <VolumeControl audio={audio} />}</div>
       <Mixer exclude={appVolume.state?.app ?? null} />
-    </Card>
+    </section>
   );
 }
 

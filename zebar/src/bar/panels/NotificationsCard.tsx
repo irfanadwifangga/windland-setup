@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bell, BellOff, ExternalLink, X } from 'lucide-react';
 import { Card } from '../../shared/Card';
 import { openNotificationTarget } from '../../shared/scripts';
-import { timeAgo, type NotificationsState, type WinNotification } from '../../shared/notifications';
+import { notificationText, timeAgo, type NotificationsState, type WinNotification } from '../../shared/notifications';
 import { useLang, type Key } from '../../shared/i18n';
 
 const REASONS: Record<string, Key> = {
@@ -71,11 +71,7 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
                   <span className="notification-time">{timeAgo(item.time, t, locale)}</span>
                 </span>
                 {/* One line: title in bold, body after it, so the card stays compact. */}
-                <span className="notification-line">
-                  {item.title && <strong>{item.title}</strong>}
-                  {item.title && item.body && ' · '}
-                  {item.body}
-                </span>
+                <NotificationLine item={item} />
               </button>
               <button className="notification-hide" onClick={() => onHide(item.id)} aria-label={t('notifications.hide')} title={t('notifications.hideHint')}>
                 <X size={12} />
@@ -90,5 +86,17 @@ export function NotificationsCard({ state, limit = 3, onHide, onHideAll, onOpene
         </button>
       )}
     </Card>
+  );
+}
+
+function NotificationLine({ item }: { item: WinNotification }) {
+  const { t } = useLang();
+  const { title, body } = notificationText(item, t);
+  return (
+    <span className="notification-line">
+      {title && <strong>{title}</strong>}
+      {title && body && ' · '}
+      {body}
+    </span>
   );
 }

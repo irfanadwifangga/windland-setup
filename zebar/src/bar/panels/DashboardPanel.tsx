@@ -78,6 +78,20 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
 
   useEffect(() => settle(), [page]);
 
+  // Pressing the strip stops it where it is, so you can catch it on its way. Let go without a
+  // drag (a click while it still slides) and it goes on; after a drag, onDragEnd decides.
+  useEffect(() => {
+    const onRelease = () => {
+      if (!dragging) settle();
+    };
+    window.addEventListener('pointerup', onRelease);
+    window.addEventListener('pointercancel', onRelease);
+    return () => {
+      window.removeEventListener('pointerup', onRelease);
+      window.removeEventListener('pointercancel', onRelease);
+    };
+  });
+
   function goTo(next: number) {
     if (next < 0 || next >= PAGES.length || next === page) return settle();
     onPageChange(next);

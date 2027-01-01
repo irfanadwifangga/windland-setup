@@ -56,5 +56,12 @@ export const enterOffset = active.enterOffset;
  */
 export const pageGlide: Transition = { type: 'spring', stiffness: 220, damping: 30 };
 
+/**
+ * Panels and toasts coming out of the bar, and going back in. Critically damped: any overshoot
+ * would tear them off the bar for a moment. Going back speeds up, as if the bar pulls them in.
+ */
+export const drawerOut: Transition = { type: 'spring', stiffness: 260, damping: 33 };
+export const drawerIn = { duration: 0.22, ease: [0.5, 0, 0.9, 0.6] } satisfies Transition;
+
 /** Scale for elements that should react a bit more than plain buttons. */
 export const emphasisScale = 1 + (hoverScale - 1) * 1.5;

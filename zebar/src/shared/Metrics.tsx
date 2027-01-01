@@ -1,42 +1,52 @@
 import type { ReactNode } from 'react';
-import { motion } from 'motion/react';
-import { bouncy } from './motion';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import type { NetworkOutput } from 'zebar';
+import { useLang } from './i18n';
 import { Sparkline } from './Sparkline';
 import type { Sample } from './history';
 
-/** Metric with its last 5 minutes drawn as an area chart. */
-export function Graph({ icon, label, value, samples, detail, height = 40 }: { icon: ReactNode; label: string; value: number; samples: Sample[]; detail?: string; height?: number }) {
+/** A small card: what it is about on top (`note` at the right), what it says below. */
+export function Tile({ icon, label, note, className = '', children }: { icon: ReactNode; label: string; note?: string; className?: string; children: ReactNode }) {
   return (
-    <div className={`graph ${value > 85 ? 'graph-warn' : ''}`}>
-      <div className="graph-head">
-        <span className="graph-label">
-          {icon}
-          {label}
-        </span>
-        <span className="graph-value">{Math.round(value)}%</span>
+    <div className={`tile ${className}`}>
+      <div className="tile-head">
+        {icon}
+        {label}
+        {note && <span className="tile-note">{note}</span>}
       </div>
-      <Sparkline samples={samples} width={150} height={height} area className="graph-chart" />
-      {detail && <div className="graph-detail">{detail}</div>}
+      {children}
     </div>
   );
 }
 
-export function formatBytes(bytes: number) {
-  const gb = bytes / 1024 ** 3;
-  return `${gb >= 10 ? gb.toFixed(0) : gb.toFixed(1)} GB`;
+/** A percentage, with its last 5 minutes drawn as an area chart. */
+export function Graph({ icon, label, note, value, samples }: { icon: ReactNode; label: string; note?: string; value: number; samples: Sample[] }) {
+  return (
+    <Tile icon={icon} label={label} note={note} className={value > 85 ? 'tile-warn' : ''}>
+      <div className="tile-value">
+        {Math.round(value)}
+        <small>%</small>
+      </div>
+      <Sparkline samples={samples} width={150} height={36} area className="tile-graph" />
+    </Tile>
+  );
 }
 
-/** A bar that springs to its value. `invert` marks low values (battery) as the warning state. */
-export function Meter({ icon, label, value, invert = false }: { icon: ReactNode; label: string; value: number; invert?: boolean }) {
-  const warn = invert ? value <= 20 : value > 85;
+/** Download/upload speed per second: compact in the bar ("1.2M"), or with its unit ("1.2 MB/s"). */
+export function NetSpeed({ traffic, units = false }: { traffic: NonNullable<NetworkOutput['traffic']>; units?: boolean }) {
+  const { t } = useLang();
   return (
-    <div className="meter">
-      <span className="meter-icon">{icon}</span>
-      <span className="meter-label">{label}</span>
-      <div className="meter-track">
-        <motion.div className={`meter-fill ${warn ? 'meter-fill-warn' : ''}`} animate={{ width: `${value}%` }} transition={bouncy} />
-      </div>
-      <span className="meter-value">{Math.round(value)}%</span>
-    </div>
+    <span className="net-speed" title={t('bar.netSpeed')}>
+      <ArrowDown size={12} />
+      {formatRate(traffic.received.bytes, units)}
+      <ArrowUp size={12} />
+      {formatRate(traffic.transmitted.bytes, units)}
+    </span>
   );
+}
+
+function formatRate(bytes: number, units: boolean) {
+  const [value, unit] = bytes < 1000 ? [bytes, ''] : bytes < 1e6 ? [bytes / 1e3, 'K'] : [bytes / 1e6, 'M'];
+  const digits = unit && value < 10 ? value.toFixed(1) : Math.round(value);
+  return units ? `${digits} ${unit}B/s` : `${digits}${unit || 'B'}`;
 }

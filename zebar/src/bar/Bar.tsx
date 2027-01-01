@@ -1,19 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause } from 'lucide-react';
+import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { Marquee } from '../shared/Marquee';
+import { NetSpeed } from '../shared/Metrics';
 import { bouncy } from '../shared/motion';
 import { windowsIn } from '../shared/apps';
 import { AppIcon } from '../shared/exeIcons';
-import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp } from '../shared/media';
+import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp, useTrackChange } from '../shared/media';
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
-import { MediaCard, VolumeCard } from '../shared/player';
+import { MediaCard, MediaSwitch, VolumeCard } from '../shared/player';
 import { usePanels, type PanelId } from './usePanels';
-import { PanelLayer } from './PanelLayer';
+import { PanelLayer, placePanel } from './PanelLayer';
+import { PanelChip, PanelTitle } from './PanelChip';
 import { setWindowHeight } from './panelWindow';
 import { SystemPanel } from './panels/SystemPanel';
 import { Cheatsheet, preloadCheatsheet } from './panels/Cheatsheet';
@@ -46,6 +48,8 @@ const providers = zebar.createProviderGroup({
 
 /** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
 const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard'>, number> = { system: 380, media: 380, cheatsheet: 1040 };
+/** The dashboard page with the big clock. */
+const OVERVIEW = 0;
 /** GlazeWM binding mode that alt+/ turns on; while it is active the cheatsheet is open. */
 const CHEATSHEET_MODE = 'cheatsheet';
 
@@ -77,6 +81,7 @@ export function Bar() {
   // The visualizer: one `windland audio watch <app>` while the shown music plays.
   const shownMedia = shownSession(output.media, followed);
   const bands = useSpectrum(shownMedia?.isPlaying ? shownMedia.sessionId : null);
+  const newTrack = useTrackChange(shownMedia, quiet !== null);
   useEffect(syncFollowedApp, []);
   // Recomputed whenever the clock output changes (each minute).
   // Only an event picked in the dashboard shows next to the clock (none is picked for you);
@@ -106,6 +111,8 @@ export function Bar() {
     : panels.open.id === 'dashboard'
       ? dashboardWidth(dashboardPage)
       : Math.min(PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
+  const place = placePanel(panels.open, panelWidth);
+  const panelTitle = isOpen('system') ? t('system.title') : isOpen('media') ? t(shownMedia ? 'media.nowPlaying' : 'media.volume') : null;
 
   // Cheatsheet: GlazeWM's alt+/ turns on the "cheatsheet" binding mode (which also pauses the
   // other shortcuts); the bar follows it. Closing the panel any other way turns the mode off.
@@ -129,7 +136,7 @@ export function Bar() {
 
   return (
     <div className="bar-root">
-      <div className="bar">
+      <div className={`bar ${place.flush ? 'bar-flush' : ''}`}>
         <div className="bar-side bar-left">
           {output.glazewm && <Workspaces glazewm={output.glazewm} />}
           {output.glazewm && <ActiveWindow glazewm={output.glazewm} />}
@@ -139,15 +146,24 @@ export function Bar() {
           <Island
             clock={output.clock?.formatted}
             open={isOpen('dashboard')}
+            clockInPanel={isOpen('dashboard') && dashboardPage === OVERVIEW}
             timerDone={timers.done}
+            track={newTrack}
             event={upcoming}
             pinned={pinned !== null}
-            onToggle={anchor => toggleDashboard(anchor, 0)}
+            onToggle={anchor => toggleDashboard(anchor, isOpen('dashboard') ? dashboardPage : OVERVIEW)}
           />
         </div>
 
         <div className="bar-side bar-right">
-          <MediaChip media={output.media} followed={followed} bands={bands} open={isOpen('media')} onOpen={anchor => panels.toggle('media', anchor)} />
+          <MediaChip
+            media={output.media}
+            followed={followed}
+            bands={bands}
+            open={isOpen('media')}
+            openWidth={place.chipWidth}
+            onToggle={chip => panels.toggle('media', chip)}
+          />
           {quiet && <QuietChip reason={quiet} game={game} onTurnOff={manualQuiet.toggle} />}
           {otherModes.length > 0 && (
             <Pressable
@@ -176,19 +192,22 @@ export function Bar() {
             </Pressable>
           )}
 
-          <Pressable
-            className={`chip chip-button ${isOpen('system') ? 'chip-open' : ''}`}
-            onClick={event => panels.toggle('system', event.currentTarget)}
-            aria-expanded={isOpen('system')}
-            aria-label={t('bar.systemDetails')}
-          >
+          <PanelChip open={isOpen('system')} openWidth={place.chipWidth} label={t('bar.systemDetails')} onToggle={chip => panels.toggle('system', chip)}>
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
             {output.network?.traffic && <NetSpeed traffic={output.network.traffic} />}
             {output.battery && <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />}
-          </Pressable>
+          </PanelChip>
         </div>
       </div>
+
+      <AnimatePresence>
+        {panels.open && panelTitle && (
+          <PanelTitle key={panels.open.id} left={place.left} width={panelWidth} action={isOpen('media') && <MediaSwitch media={output.media} />}>
+            {panelTitle}
+          </PanelTitle>
+        )}
+      </AnimatePresence>
 
       <PanelLayer panels={panels} width={panelWidth}>
         {isOpen('cheatsheet') && <Cheatsheet />}
@@ -197,13 +216,14 @@ export function Bar() {
             cpu={output.cpu}
             memory={output.memory}
             battery={output.battery}
+            network={output.network}
             disk={output.disk}
             cpuHistory={cpuHistory}
             memoryHistory={memoryHistory}
           />
         )}
         {isOpen('media') &&
-          (shownSession(output.media, followed) ? <MediaCard media={output.media} audio={output.audio} bands={bands} /> : <VolumeCard audio={output.audio} />)}
+          (shownMedia ? <MediaCard media={output.media} audio={output.audio} bands={bands} /> : <VolumeCard audio={output.audio} />)}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}
@@ -320,13 +340,15 @@ function MediaChip({
   followed,
   bands,
   open,
-  onOpen,
+  openWidth,
+  onToggle,
 }: {
   media: Media;
   followed: string | null;
   bands: number[] | null;
   open: boolean;
-  onOpen: (anchor: HTMLElement) => void;
+  openWidth: number;
+  onToggle: (chip: HTMLElement) => void;
 }) {
   const session = shownSession(media, followed);
   const art = useAlbumArt(session);
@@ -343,43 +365,18 @@ function MediaChip({
           exit={{ opacity: 0, x: -16, scale: 0.96 }}
           transition={bouncy}
         >
-          <Pressable
-            className={`chip chip-button media-chip ${open ? 'chip-open' : ''}`}
-            onClick={event => onOpen(event.currentTarget)}
-            aria-expanded={open}
-            title={t('bar.nowPlaying')}
-          >
+          <PanelChip open={open} openWidth={openWidth} label={t('bar.nowPlaying')} title={t('bar.nowPlaying')} className="media-chip" onToggle={onToggle}>
             {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
             {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={4} className="chip-spectrum" />}
             <Marquee className="media-text">
               {session.title ?? t('bar.unknownTrack')}
               {session.artist && <span className="media-artist"> · {session.artist}</span>}
             </Marquee>
-          </Pressable>
+          </PanelChip>
         </motion.div>
       )}
     </AnimatePresence>
   );
-}
-
-
-/** Download/upload speed per second, compact ("1.2M", "340K"). */
-function NetSpeed({ traffic }: { traffic: NonNullable<NonNullable<Output['network']>['traffic']> }) {
-  const { t } = useLang();
-  return (
-    <span className="stat net-speed" title={t('bar.netSpeed')}>
-      <ArrowDown size={12} />
-      {formatRate(traffic.received.bytes)}
-      <ArrowUp size={12} />
-      {formatRate(traffic.transmitted.bytes)}
-    </span>
-  );
-}
-
-function formatRate(bytes: number) {
-  if (bytes < 1000) return `${Math.round(bytes)}B`;
-  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, 'K'] : [bytes / 1e6, 'M'];
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)}${unit}`;
 }
 
 function BatteryStat({ percent, charging }: { percent: number; charging: boolean }) {

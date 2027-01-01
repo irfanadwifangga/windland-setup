@@ -14,6 +14,8 @@ const SWAP_DELAY_MS = 250;
 const SWAP_MS = 1100;
 /** How far (px) the fresh set rises while it fades in. */
 const SWAP_RISE = 28;
+/** They fade out over this many px below the bar, instead of being cut off at its edge. */
+const TOP_FADE = 56;
 
 const easeOut = (k: number) => 1 - (1 - k) ** 3;
 
@@ -98,13 +100,15 @@ export function Triangles({ page = 0 }: { page?: number }) {
       for (const t of triangles) {
         const h = (t.size * Math.sqrt(3)) / 2;
         const y = t.y + rise;
+        const fade = Math.min(Math.max((y - h / 2) / TOP_FADE, 0), 1);
+        if (fade === 0) continue;
         ctx!.beginPath();
         ctx!.moveTo(t.x, y - h / 2);
         ctx!.lineTo(t.x + t.size / 2, y + h / 2);
         ctx!.lineTo(t.x - t.size / 2, y + h / 2);
         ctx!.closePath();
-        ctx!.strokeStyle = `rgba(208, 188, 255, ${t.alpha * 2})`;
-        ctx!.fillStyle = `rgba(208, 188, 255, ${t.alpha})`;
+        ctx!.strokeStyle = `rgba(208, 188, 255, ${t.alpha * 2 * fade})`;
+        ctx!.fillStyle = `rgba(208, 188, 255, ${t.alpha * fade})`;
         ctx!.lineWidth = 1.5;
         ctx!.fill();
         ctx!.stroke();

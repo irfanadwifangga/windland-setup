@@ -13,6 +13,14 @@ export interface WinNotification {
   body: string;
   /** ISO time it arrived, or null if Windows did not record it. */
   time: string | null;
+  /** Only Windland's own about a Claude Code session (helper/src/claude.rs); `title` is its project. */
+  claude?: 'waiting' | 'done';
+}
+
+/** The words to show. The helper does not know the UI language, so a Claude Code state is worded here. */
+export function notificationText({ claude, title, body }: WinNotification, t: Translate) {
+  if (!claude) return { title, body };
+  return { title: t(claude === 'done' ? 'claude.done' : 'claude.waiting'), body: [title, body].filter(Boolean).join(' · ') };
 }
 
 export type NotificationsState =

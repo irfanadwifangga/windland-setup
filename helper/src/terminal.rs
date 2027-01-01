@@ -69,14 +69,18 @@ fn duration(seconds: u64) -> String {
     }
 }
 
-fn terminal_has_focus() -> bool {
+/// The process whose window has the focus; 0 when no window has it.
+pub fn foreground_pid() -> u32 {
     // SAFETY: two plain Win32 calls; a null window gives pid 0, which matches nothing.
-    let pid = unsafe {
+    unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
         pid
-    };
-    let Some(path) = crate::volume::process_name(pid) else { return false };
+    }
+}
+
+fn terminal_has_focus() -> bool {
+    let Some(path) = crate::volume::process_name(foreground_pid()) else { return false };
     let exe = path.rsplit('\\').next().unwrap_or(&path).to_ascii_lowercase();
     TERMINALS.contains(&exe.as_str())
 }

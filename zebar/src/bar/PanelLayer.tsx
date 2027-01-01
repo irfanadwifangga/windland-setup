@@ -1,10 +1,16 @@
 import { useCallback, type ReactNode } from 'react';
 import { setWindowHeight } from './panelWindow';
 import { AnimatePresence, motion } from 'motion/react';
-import { pageGlide, snappy } from '../shared/motion';
-import type { usePanels } from './usePanels';
+import { AttachedBody, Curves } from '../shared/Attached';
+import { pageGlide } from '../shared/motion';
+import type { OpenPanel, usePanels } from './usePanels';
 
-const EDGE = 8;
+/** The bar's side margin; then its rounded corner (14px) and the curve next to a panel (16px). */
+const BAR_MARGIN = 8;
+const CORNER = 14 + 16;
+/** A chip's place is this much wider than its panel on both sides: with the gap between chips,
+ * the next chip stands clear of the curve. */
+const CHIP_ROOM = 10;
 /** Panels shown as a centred pop-up over the whole screen instead of a dropdown. */
 const MODALS = new Set(['cheatsheet']);
 /**
@@ -14,14 +20,30 @@ const MODALS = new Set(['cheatsheet']);
 const MODAL_IN = { duration: 0.16, ease: [0.2, 0, 0, 1] } as const;
 
 /**
- * Area below the bar. Clicking its empty part closes the panel (the window is taller
- * than the bar while a panel is open, so these clicks land here, not on the app below).
+ * Where a panel hangs: centred under the clock, or to the left of its chip's right edge, always
+ * on the straight part of the bar's bottom edge. One that would reach the bar's right corner
+ * lines up with the end of the bar (`flush`). `chipWidth`: how wide the chip's place in the bar
+ * is meanwhile.
+ */
+export function placePanel(open: OpenPanel | null, width: number) {
+  if (!open || MODALS.has(open.id)) return { left: 0, flush: false, chipWidth: 0 };
+  const end = window.innerWidth - BAR_MARGIN;
+  const right = 'chipRight' in open.from ? open.from.chipRight - CHIP_ROOM : open.from.middle + width / 2;
+  const flush = right > end - CORNER;
+  const left = flush ? end - width : Math.max(BAR_MARGIN + CORNER, right - width);
+  return { left, flush, chipWidth: 'chipRight' in open.from ? open.from.chipRight - left + CHIP_ROOM : 0 };
+}
+
+/**
+ * Area below the bar; the panels slide out of its top edge (see shared/Attached.tsx). Clicking
+ * its empty part closes the panel (the window is taller than the bar while a panel is open, so
+ * these clicks land here, not on the app below).
  */
 export function PanelLayer({ panels, width, children }: { panels: ReturnType<typeof usePanels>; width: number; children: ReactNode }) {
-  const { open, close, measureRef, onClosed } = panels;
-  // Centred under its anchor, kept inside the screen. Computed while rendering so the
-  // first frame is already in place; later width changes (dashboard pages) animate.
-  const left = open ? Math.min(window.innerWidth - width - EDGE, Math.max(EDGE, open.anchorX - width / 2)) : EDGE;
+  const { open, close, fitted, measureRef, onClosed } = panels;
+  // Computed while rendering so the first frame is already in place; later width changes
+  // (dashboard pages) animate.
+  const { left, flush } = placePanel(open, width);
   const modal = open ? MODALS.has(open.id) : false;
   // A pop-up needs the window to cover the whole screen so it can sit in the middle.
   const modalRef = useCallback((element: HTMLElement | null) => {
@@ -69,17 +91,21 @@ export function PanelLayer({ panels, width, children }: { panels: ReturnType<typ
           </motion.div>
         )}
         {open && !modal && (
-          <motion.section
+          <motion.div
             key={open.id}
-            ref={measureRef}
-            className={`dropdown dropdown-${open.id}`}
-            initial={{ opacity: 0, y: -10, scale: 0.98, left, width }}
-            animate={{ opacity: 1, y: 0, scale: 1, left, width }}
-            exit={{ opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.14 } }}
-            transition={{ ...snappy, left: pageGlide, width: pageGlide }}
+            className="attached dropdown-slot"
+            variants={{ in: { left, width }, out: { left, width } }}
+            initial="in"
+            // Waits for the window to be tall enough, or the first part of the slide is lost.
+            animate={fitted ? 'out' : 'in'}
+            exit="in"
+            transition={pageGlide}
           >
-            {children}
-          </motion.section>
+            <Curves flush={flush} />
+            <AttachedBody ref={measureRef} className={`dropdown dropdown-${open.id}`}>
+              {children}
+            </AttachedBody>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

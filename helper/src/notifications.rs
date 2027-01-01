@@ -1,4 +1,4 @@
-//! Windows notifications for the dashboard and the bottom-right toasts.
+//! Windows notifications for the dashboard and the toasts.
 //!
 //! The official API (UserNotificationListener) needs a packaged app identity, which Zebar
 //! scripts do not have. Windows also keeps the notification center in a local SQLite file:
@@ -22,6 +22,7 @@ mod watch;
 
 pub use inbox::add as notify;
 pub use inbox::add_from as notify_from;
+pub use inbox::{ClaudeItem, add_claude, forget_claude};
 
 use serde::Serialize;
 
@@ -41,6 +42,9 @@ pub struct Notification {
     pub body: String,
     /// ISO instant, like JavaScript's toISOString().
     pub time: Option<String>,
+    /// Only Windland's own about a Claude Code session: "waiting" or "done" (see claude.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claude: Option<String>,
 }
 
 #[derive(Serialize)]

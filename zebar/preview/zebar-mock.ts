@@ -153,7 +153,7 @@ export function createProviderGroup(config: Record<string, { type: string; forma
           };
           break;
         case 'battery':
-          outputMap[key] = { chargePercent: 64, isCharging: false };
+          outputMap[key] = { chargePercent: 64, isCharging: false, state: 'discharging', timeTillEmpty: 7_800_000, timeTillFull: null };
           break;
         case 'date':
           outputMap[key] = {
@@ -181,8 +181,15 @@ export function startWidgetPreset(widget: string) {
 // Fake media.ps1: the song is already 1:40 in when the sidebar opens.
 let mockPosition = 100;
 let mockAt = Date.now();
-/** Preview helpers: `__mockNotify()` adds a fresh notification, `__mockVolume(40)` changes the volume. */
+/**
+ * Preview helpers: `__mockNotify()` adds a fresh notification, `__mockClaude('waiting')` (or 'done')
+ * one about a Claude Code session, `__mockVolume(40)` changes the volume.
+ */
 const extraNotifications: object[] = [];
+(window as any).__mockClaude = (claude = 'waiting', body = '') => {
+  extraNotifications.unshift({ id: `c${Date.now()}`, app: 'Claude Code', appId: null, launch: null, title: 'portfolio-site', body, time: new Date().toISOString(), claude });
+  void (window as any).__mockWatchEmit?.();
+};
 (window as any).__mockNotify = () => {
   extraNotifications.unshift({ id: `n${Date.now()}`, app: 'WhatsApp', appId: 'WhatsApp', launch: null, title: 'Alex', body: 'Sent you the files, could you check them before Monday?', time: new Date().toISOString() });
   void (window as any).__mockWatchEmit?.();
@@ -224,7 +231,7 @@ export async function shellExec(_program: string, args: string[] | string) {
     };
     const events = [
       { id: 'a', title: 'Review PR Windland', start: at(0, 10), end: at(0, 23, 30), allDay: false, location: null, calendar: 'Personal' },
-      { id: 'b', title: 'Family dinner', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Home', calendar: 'Personal' },
+      { id: 'b', title: 'Family dinner at the new place downtown (bring the cake)', start: at(0, 19), end: at(0, 21), allDay: false, location: 'Home', calendar: 'Personal' },
       { id: 'c', title: 'Christmas holiday', start: date(6), end: date(7), allDay: true, location: null, calendar: 'Holidays' },
       { id: 'd', title: 'Daily standup', start: at(2, 9), end: at(2, 9, 15), allDay: false, location: 'Teams', calendar: 'Work' },
       { id: 'e', title: 'Sprint planning', start: at(2, 13), end: at(2, 14), allDay: false, location: 'Teams', calendar: 'Work' },

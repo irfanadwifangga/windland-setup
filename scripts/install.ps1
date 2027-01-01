@@ -218,7 +218,7 @@ Write-Host '  1. Sign out / sign in (or restart Explorer) so the env var is pick
 Write-Host '  2. Start GlazeWM from the Start menu (it starts Zebar).'
 Write-Host '  3. Optional: Google Calendar in the dashboard, see zebar\README.md (secret iCal address).'
 Write-Host '  4. Optional: turn off Windows notification banners per app (Settings > System >'
-Write-Host '     Notifications) so the bottom-right toasts are not doubled.'
+Write-Host '     Notifications) so the toasts are not doubled.'
 Write-Host '  Reload config and restart the bar any time with alt+shift+r.'
 if (-not $SkipTerminal) {
     Write-Host '  New terminals use terminal/ from the repo; `windland doctor` lists any missing terminal tool.'

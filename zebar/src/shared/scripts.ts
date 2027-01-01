@@ -6,10 +6,29 @@ import * as zebar from 'zebar';
  * It prints one JSON result per call. Allowed subcommands and arguments are locked down in
  * zpack.json (privileges.shellCommands), so keep the two in step.
  */
-type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons' | 'timer';
+type Script = 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons' | 'timer' | 'bar';
+
+const RETRY_MS = 100;
+const MAX_RETRIES = 50;
+
+/**
+ * Zebar opens a widget's page just before it puts the widget on its list, and runs no programs
+ * for a widget that is not on it. A page that is quick to load asks too early, and a watch that
+ * never started would stay silent until the next reload: so ask again for a few seconds.
+ */
+async function onceListed<T>(run: () => Promise<T>): Promise<T> {
+  for (let retries = 0; ; retries++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (retries === MAX_RETRIES || !/Widget with ID .+ not found/.test(String(error))) throw error;
+      await new Promise(resolve => window.setTimeout(resolve, RETRY_MS));
+    }
+  }
+}
 
 export async function runScript<T>(script: Script, args: string[]): Promise<T> {
-  const result = await zebar.shellExec('windland', [script, ...args]);
+  const result = await onceListed(() => zebar.shellExec('windland', [script, ...args]));
   return JSON.parse(result.stdout.trim()) as T;
 }
 
@@ -31,7 +50,7 @@ export async function watchScript<T>(
   onResult: (result: T) => void,
   extra: string[] = [],
 ) {
-  const child = await zebar.shellSpawn('windland', [script, 'watch', ...extra]);
+  const child = await onceListed(() => zebar.shellSpawn('windland', [script, 'watch', ...extra]));
   child.onStdout(line => {
     const text = String(line).trim();
     if (!text) return;

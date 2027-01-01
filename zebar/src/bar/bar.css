@@ -10,6 +10,14 @@
   background: var(--surface);
   border: 1px solid var(--outline-variant);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  /* Round again only once the panel below the corner is back in the bar. */
+  transition: border-radius 0.1s ease 0.2s;
+}
+
+/* A panel hangs from the right end of the bar: that corner goes straight down. */
+.bar-flush {
+  border-bottom-right-radius: 0;
+  transition-delay: 0s;
 }
 
 .bar-side {
@@ -57,6 +65,60 @@
   background: var(--surface-container-high);
   color: var(--on-surface);
   white-space: nowrap;
+}
+
+/* A chip that opens a panel (PanelChip.tsx): its place in the bar grows with the panel. */
+.panel-chip {
+  min-width: 0;
+}
+
+.panel-chip > .chip {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.chip-info {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+}
+
+.chip.chip-empty,
+.chip.chip-empty:hover {
+  max-width: none;
+  background: transparent;
+}
+
+/* The open panel's title, lined up with what is in the panel below it. */
+.panel-title {
+  position: absolute;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 17px;
+  pointer-events: none;
+}
+
+.panel-title > .card-title {
+  flex: 1;
+  margin: 0;
+}
+
+.panel-title > button {
+  pointer-events: auto;
+}
+
+.panel-title-close {
+  flex: none;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease;
+}
+
+.bar-root:has(.chip-empty:hover) .panel-title-close {
+  color: var(--primary);
 }
 
 .chip-accent {
@@ -207,6 +269,7 @@
 
 /* Root: the window is just the bar (48px with its margin) until a panel opens and it grows. */
 .bar-root {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -277,6 +340,27 @@
   color: var(--primary);
 }
 
+.island-art {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: -6px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.island-track {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.island-track strong {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
 .island-event-title {
   max-width: 150px;
   overflow: hidden;
@@ -326,23 +410,17 @@
   color: var(--primary);
 }
 
-.net-speed {
-  gap: 2px;
-}
-
-.net-speed svg {
-  opacity: 0.7;
-}
-
-.chip-button:hover,
-.chip-open {
+.chip-button:hover {
   background: var(--surface-container-highest);
 }
 
-/* Dropdown panels */
+/* Dropdown panels: they hang from the bar's bottom border (shared/attached.css). The layer starts
+   1px above it and cuts off the part of a panel that is still inside the bar. */
 .panel-layer {
   position: relative;
   flex: 1;
+  margin-top: -2px;
+  overflow: hidden;
 }
 
 /* Centred pop-up (cheatsheet): the window covers the screen while it is open. */
@@ -369,19 +447,19 @@
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.55);
 }
 
-.dropdown {
+.dropdown-slot {
   position: absolute;
-  top: 8px;
-  padding: 16px;
-  border-radius: var(--radius-panel);
-  background: var(--surface-container-low);
-  border: 1px solid var(--outline-variant);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
-  transform-origin: top center;
+  top: 1px;
 }
 
-.graphs-stacked {
-  grid-template-columns: 1fr;
+.dropdown {
+  position: relative;
+  padding: 16px;
+}
+
+/* Their title is in the bar. */
+.dropdown-system {
+  padding-top: 6px;
 }
 
 .workspace:not(.workspace-active):hover {

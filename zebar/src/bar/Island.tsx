@@ -1,16 +1,22 @@
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Pin } from 'lucide-react';
+import { Bell, ChevronUp, Music2, Pin } from 'lucide-react';
+import type { MediaSession } from 'zebar';
 import { Pressable } from '../shared/Pressable';
 import type { TimerDone } from '../shared/timer';
 import { useLang } from '../shared/i18n';
+import { useAlbumArt } from '../shared/media';
 import type { CalendarEvent } from '../shared/calendar';
 
 interface IslandProps {
   clock: string | undefined;
   open: boolean;
+  /** The dashboard shows its big clock: a close icon here, or the time would be there twice. */
+  clockInPanel: boolean;
   /** Set for a moment when a focus/break period or the countdown ends. */
   timerDone: TimerDone | null;
+  /** Set for a moment when another track starts. */
+  track: MediaSession | null;
   event: { event: CalendarEvent; label: string } | null;
   /** The event was picked in the dashboard (shows a pin). */
   pinned: boolean;
@@ -20,15 +26,20 @@ interface IslandProps {
 
 /**
  * The clock in the middle of the bar, which briefly turns into something else:
- *   "timer done"  >  clock (+ the event picked in the dashboard, or else the one on now or soon)
- * (New notifications pop up bottom-right, from the toast widget.)
- * The width animates between states, like a dynamic island.
+ *   "timer done"  >  the track that just started  >  clock (+ the event picked in the dashboard),
+ *   or a close icon while the dashboard shows the time itself
+ * The width animates between states, like a dynamic island. (Notifications slide out of the bar
+ * right below it, in a window of their own: toast/Toasts.tsx.)
  */
-export function Island({ clock, open, timerDone, event, pinned, onToggle }: IslandProps) {
+export function Island({ clock, open, clockInPanel, timerDone, track, event, pinned, onToggle }: IslandProps) {
   const { t } = useLang();
   const view: { key: string; pill: boolean; content: ReactNode } = timerDone
     ? { key: 'done', pill: true, content: <DoneView done={timerDone} /> }
-    : { key: 'clock', pill: false, content: <ClockView clock={clock} event={event} pinned={pinned} /> };
+    : track
+      ? { key: `track-${track.title}`, pill: true, content: <TrackView session={track} /> }
+      : clockInPanel
+        ? { key: 'close', pill: false, content: <ChevronUp size={18} className="island-icon" /> }
+        : { key: 'clock', pill: false, content: <ClockView clock={clock} event={event} pinned={pinned} /> };
 
   return (
     <Pressable
@@ -36,7 +47,7 @@ export function Island({ clock, open, timerDone, event, pinned, onToggle }: Isla
       className={`island ${view.pill ? 'island-pill' : ''} ${open ? 'island-open' : ''}`}
       onClick={e => onToggle(e.currentTarget)}
       aria-expanded={open}
-      aria-label={t('bar.openDashboard')}
+      aria-label={t(open ? 'bar.closeDashboard' : 'bar.openDashboard')}
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
@@ -66,6 +77,19 @@ function ClockView({ clock, event, pinned }: { clock: string | undefined; event:
           <span className="island-event-when">· {event.label}</span>
         </span>
       )}
+    </>
+  );
+}
+
+function TrackView({ session }: { session: MediaSession }) {
+  const art = useAlbumArt(session);
+  return (
+    <>
+      {art ? <img src={art} alt="" className="island-art" /> : <Music2 size={14} className="island-icon" />}
+      <span className="island-track">
+        <strong>{session.title}</strong>
+        {session.artist && ` · ${session.artist}`}
+      </span>
     </>
   );
 }
