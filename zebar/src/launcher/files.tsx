@@ -3,6 +3,7 @@ import { File } from 'lucide-react';
 import { runScript } from '../shared/scripts';
 import type { Key, useLang } from '../shared/i18n';
 import { FILE_ICONS, size, toHex, type ExtraMode, type ExtraRow } from './extras';
+import type { Filter } from './filters';
 import { match } from './search';
 
 type Translate = ReturnType<typeof useLang>['t'];
@@ -97,7 +98,17 @@ export interface FileSearch {
   hints: ExtraMode['hints'];
 }
 
-export function useFiles(query: string, enabled: boolean, { t, close }: { t: Translate; close: (refocus: boolean) => void }): FileSearch {
+interface Context {
+  t: Translate;
+  close: (refocus: boolean) => void;
+  /**
+   * The launcher's filter. "files": show all that were found, and say what to type. "tools":
+   * ".pdf ..." and "/..." only, as a plain text looks for a tool there.
+   */
+  filter: Filter;
+}
+
+export function useFiles(query: string, enabled: boolean, { t, close, filter }: Context): FileSearch {
   const [found, setFound] = useState<Found>(NOTHING);
   const [starting, setStarting] = useState(false);
   // Goes up when Arke has started: search again for what is typed by then.
@@ -106,7 +117,9 @@ export function useFiles(query: string, enabled: boolean, { t, close }: { t: Tra
 
   const typed = query.trim();
   const wanted = useMemo(() => parse(typed), [typed]);
-  const text = enabled && isReady(wanted) && toHex(typed).length <= MAX_HEX ? typed : '';
+  const isAsked = enabled && !(filter === 'tools' && wanted.kind === 'any');
+  const text = isAsked && isReady(wanted) && toHex(typed).length <= MAX_HEX ? typed : '';
+  const onlyFiles = filter === 'files';
   const current = useRef(text);
   current.current = text;
 
@@ -160,11 +173,12 @@ export function useFiles(query: string, enabled: boolean, { t, close }: { t: Tra
 
     const empty = () => {
       if (!enabled) return t('launcher.empty'); // another list, like the clipboard history
+      if (!text && onlyFiles && wanted.kind === 'any') return t('launcher.filesType');
       if (!text) return t(wanted.kind === 'any' ? 'launcher.empty' : wanted.kind === 'folder' ? 'launcher.foldersHint' : 'launcher.filesHint');
       if (starting) return t('launcher.arkeStarting');
       if (!answered) return t('launcher.loading');
       // Arke is optional: without it, speak up only to someone who is looking for a file.
-      if (found.error === 'arke-missing' && wanted.kind === 'any') return t('launcher.empty');
+      if (found.error === 'arke-missing' && wanted.kind === 'any' && !onlyFiles) return t('launcher.empty');
       if (found.error !== null) return found.error in PROBLEMS ? t(PROBLEMS[found.error]) : t('launcher.filesFailed', { reason: found.error });
       return t(wanted.kind === 'any' ? 'launcher.empty' : wanted.kind === 'folder' ? 'launcher.noFolders' : 'launcher.noFiles');
     };
@@ -175,10 +189,10 @@ export function useFiles(query: string, enabled: boolean, { t, close }: { t: Tra
     const hints = [{ keys: ['⇧', '↵'], label: t('launcher.showInFolder') }];
     return {
       mode: enabled && wanted.kind !== 'any' ? { title: title(), rows, empty: empty(), hints } : null,
-      rows: wanted.kind === 'any' ? rows.slice(0, MAX_UNDER_RESULTS) : [],
+      rows: wanted.kind === 'any' ? rows.slice(0, onlyFiles ? undefined : MAX_UNDER_RESULTS) : [],
       searching: text !== '' && !answered,
       empty: empty(),
       hints,
     };
-  }, [text, enabled, wanted, found, starting, t, close]);
+  }, [text, enabled, wanted, found, starting, t, close, onlyFiles]);
 }

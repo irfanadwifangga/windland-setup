@@ -90,6 +90,9 @@ function mockFiles(hex: string) {
     .filter(file => !text.startsWith('/') || file.kind === 'folder');
 }
 
+/** Ids of the pinned clipboard texts. */
+let mockPins = ['c5'];
+
 /** `windland launcher ...`: the launcher's lists. */
 function launcher(args: string[]): object {
   const ago = (minutes: number) => now() - minutes * 60;
@@ -113,9 +116,26 @@ function launcher(args: string[]): object {
         ok: true,
         clips: [
           { id: 'c1', preview: 'bun run build && bun run preview', secret: false, at: ago(2) },
-          { id: 'c2', preview: '••••••••••••', secret: true, at: ago(9) },
+          { id: 'c2', preview: '•••• 7f3c', secret: true, at: ago(9) },
           { id: 'c3', preview: '#CBA6F7', secret: false, at: ago(25) },
           { id: 'c4', preview: 'https://example.com/docs/getting-started', secret: false, at: ago(70) },
+          { id: 'c5', preview: 'Example Street 12, Jakarta', secret: false, at: ago(60 * 24 * 9) },
+        ]
+          .map(clip => ({ ...clip, pinned: mockPins.includes(clip.id) }))
+          .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+      };
+    case 'clip':
+      if (args[1] === 'newest') return { ok: true, text: 'https://example.com/docs/getting-started' };
+      if (args[2] === 'c2') return { ok: false, error: 'clip-secret' };
+      mockPins = args[1] === 'pin' ? [...mockPins, args[2]] : mockPins.filter(id => id !== args[2]);
+      return { ok: true };
+    case 'lan':
+      return {
+        ok: true,
+        reach: { 3000: 'network', 5173: 'this-pc' }[args[1]] ?? 'nobody',
+        addresses: [
+          { ip: '192.168.137.1', kind: 'hotspot' },
+          { ip: '192.168.1.20', kind: 'ethernet' },
         ],
       };
     case 'ports':

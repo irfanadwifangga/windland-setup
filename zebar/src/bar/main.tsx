@@ -6,6 +6,7 @@ import '@fontsource-variable/inter/opsz.css';
 import '../shared/theme.css';
 import '../shared/pressable.css';
 import '../shared/panel.css';
+import '../shared/segmented.css';
 import './bar.css';
 import './panels/panels.css';
 import { Bar } from './Bar';

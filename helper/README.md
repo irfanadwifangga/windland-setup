@@ -15,7 +15,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `sound notification` / `which` | toasts | play (or show) the notification sound picked in Windows |
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
-| `launcher ...` | launcher (`alt+space`) | apps, recent projects, files (from Arke's index, see [`src/files.rs`](src/files.rs)), and every list you type in the launcher (notes, timers, clipboard, ports, dev servers, repos, downloads, CI, winget updates, web search); see [`src/launcher.rs`](src/launcher.rs) |
+| `launcher ...` | launcher (`alt+space`) | apps, recent projects, files (from Arke's index, see [`src/files.rs`](src/files.rs)), and every list you type in the launcher (notes, timers, clipboard and its pins, ports, dev servers, this PC's addresses for a QR code, repos, downloads, CI, winget updates, web search); see [`src/launcher.rs`](src/launcher.rs) |
 | `quiet` / `on` / `off` / `toggle` / `watch` | `alt+shift+q`, moon chip | quiet mode switched by hand |
 | `game` / `watch` | bar | game mode: GlazeWM paused while a game is in front, fastest power plan, sync apps in efficiency mode |
 | `apptime` / `watch` | Today card | time per app (only with keyboard or mouse use), today and the last 7 days |

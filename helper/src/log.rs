@@ -13,14 +13,22 @@ const FILE: &str = "windland.log";
 /// When the log grows past this, it becomes windland.old.log and a new one starts.
 const MAX_BYTES: u64 = 256 * 1024;
 /// `{ ok: false }` answers that only describe the situation, not a failure.
-const NOT_ERRORS: [&str; 5] = ["no-session", "not-configured", "arke-missing", "arke-too-old", "arke-not-ready"];
+const NOT_ERRORS: [&str; 8] =
+    ["no-session", "not-configured", "arke-missing", "arke-too-old", "arke-not-ready", "clip-secret", "clip-gone", "clip-pins-full"];
 
 static COMMAND: OnceLock<String> = OnceLock::new();
 static LAST: Mutex<Option<String>> = Mutex::new(None);
 
 /// Called once in main, so every line says which command failed.
 pub fn set_command(args: &[&str]) {
-    let _ = COMMAND.set(args.join(" "));
+    let _ = COMMAND.set(describe(args));
+}
+
+/// Long hex is a text of the person's own (a note, a search, something to copy) or an id, which
+/// says nothing here: both stay out of the log.
+fn describe(args: &[&str]) -> String {
+    let is_hex = |arg: &str| arg.len() >= 8 && arg.bytes().all(|byte| byte.is_ascii_hexdigit());
+    args.iter().map(|arg| if is_hex(arg) { "…" } else { arg }).collect::<Vec<_>>().join(" ")
 }
 
 pub fn error(message: &str) {
@@ -84,6 +92,15 @@ fn append(line: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_in_the_arguments_stays_out() {
+        // "Hunter2!x" as hex, and the id of a clip.
+        assert_eq!(describe(&["launcher", "copy-text", "48756e746572322178"]), "launcher copy-text …");
+        assert_eq!(describe(&["launcher", "clip", "pin", "0123456789abcdef"]), "launcher clip pin …");
+        assert_eq!(describe(&["launcher", "kill", "12345", "3000"]), "launcher kill 12345 3000");
+        assert_eq!(describe(&["launcher", "timer", "add", "600"]), "launcher timer add 600");
+    }
 
     #[test]
     fn one_entry_per_line() {

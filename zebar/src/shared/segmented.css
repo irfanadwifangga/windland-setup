@@ -1,0 +1,37 @@
+/* A row of tabs with a pill that slides to the picked one: the Focus page, the launcher's filter. */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-container-high);
+}
+
+.segment {
+  position: relative;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease;
+}
+
+.segment-active {
+  color: var(--on-primary);
+}
+
+.segment-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--primary);
+}
+
+.segment-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

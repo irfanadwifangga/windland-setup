@@ -44,6 +44,30 @@ pub fn is_protected(process: &str, pid: u32) -> bool {
     pid <= 4 || PROTECTED.contains(&process.to_lowercase().as_str())
 }
 
+/// Who can open a port.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reach {
+    /// Other devices on the network too, if Windows Firewall lets them.
+    Network,
+    /// The server takes connections from this PC only (127.0.0.1 or ::1).
+    ThisPc,
+    /// Nothing listens on it.
+    Nobody,
+}
+
+pub fn reach(listeners: &[Listener], port: u16) -> Reach {
+    let on_port: Vec<_> = listeners.iter().filter(|listener| listener.port == port).collect();
+    let is_loopback = |address: &str| address.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    if on_port.is_empty() {
+        Reach::Nobody
+    } else if on_port.iter().all(|listener| is_loopback(&listener.address)) {
+        Reach::ThisPc
+    } else {
+        Reach::Network
+    }
+}
+
 /// One row per port and process (a server often listens on IPv4 and IPv6), by port.
 pub fn tidy(mut list: Vec<Listener>) -> Vec<Listener> {
     list.sort_by(|a, b| a.port.cmp(&b.port).then(a.pid.cmp(&b.pid)).then(a.address.cmp(&b.address)));
@@ -66,6 +90,11 @@ pub fn listeners() -> Vec<Listener> {
         .into_iter()
         .filter(|l| !is_protected(&l.process, l.pid) && !l.process.starts_with("pid "))
         .collect()
+}
+
+/// `reach` for the port as it is now.
+pub fn reach_now(port: u16) -> Reach {
+    reach(&table::listeners(), port)
 }
 
 /// Who listens on this port, whoever it is. The name is "pid 123" when that process is gone: a port
@@ -208,5 +237,15 @@ mod tests {
         let row = |port, pid, address: &str| Listener { port, pid, process: "node.exe".into(), address: address.into() };
         let list = tidy(vec![row(5173, 7, "::1"), row(3000, 9, "0.0.0.0"), row(5173, 7, "127.0.0.1")]);
         assert_eq!(list.iter().map(|l| l.port).collect::<Vec<_>>(), [3000, 5173]);
+    }
+
+    #[test]
+    fn tells_who_can_open_a_port() {
+        let row = |port, address: &str| Listener { port, pid: 7, process: "node.exe".into(), address: address.into() };
+        let list = [row(5173, "127.0.0.1"), row(5173, "::1"), row(3000, "::"), row(8080, "127.0.0.1"), row(8080, "192.168.1.20")];
+        assert_eq!(reach(&list, 5173), Reach::ThisPc);
+        assert_eq!(reach(&list, 3000), Reach::Network);
+        assert_eq!(reach(&list, 8080), Reach::Network);
+        assert_eq!(reach(&list, 4321), Reach::Nobody);
     }
 }

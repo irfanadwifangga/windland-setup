@@ -1,18 +1,6 @@
 import { useEffect, useState } from 'react';
-import { runScript } from '../../shared/scripts';
 import { hasKey, useLang, type Key, type Translate } from '../../shared/i18n';
-
-interface KeyItem {
-  keys: string[];
-  commands: string[];
-}
-
-interface KeySection {
-  title: string;
-  items: KeyItem[];
-}
-
-type KeysResult = { ok: true; sections: KeySection[] } | { ok: false; error: string };
+import { cachedKeys, keyNames, loadKeys, type KeyItem, type KeySection, type KeysResult } from '../../shared/keys';
 
 const DIRECTIONS: Record<string, Key> = { left: 'keys.dir.left', right: 'keys.dir.right', up: 'keys.dir.up', down: 'keys.dir.down' };
 
@@ -105,21 +93,9 @@ function balance(sections: KeySection[], count: number, t: Translate): KeySectio
 }
 
 /**
- * The list is read ahead of time (when the bar starts) and kept here, so the pop-up opens
- * with its final size instead of growing from "Memuat…" while it animates.
+ * Call once when the bar starts: with the list read ahead of time, the pop-up opens with its
+ * final size instead of growing from "Memuat…" while it animates.
  */
-let cached: KeysResult | null = null;
-
-async function loadKeys(): Promise<KeysResult> {
-  try {
-    cached = await runScript<KeysResult>('keys', ['list']);
-  } catch (error) {
-    cached ??= { ok: false, error: String(error) };
-  }
-  return cached;
-}
-
-/** Call once when the bar starts. */
 export function preloadCheatsheet() {
   void loadKeys();
 }
@@ -127,7 +103,7 @@ export function preloadCheatsheet() {
 /** Keybindings read live from the GlazeWM config (scripts/keys.js). Opened with alt+/. */
 export function Cheatsheet() {
   const { t } = useLang();
-  const [result, setResult] = useState<KeysResult | null>(cached);
+  const [result, setResult] = useState<KeysResult | null>(cachedKeys);
 
   // Re-read after opening (the config may have changed); only re-render if it did.
   useEffect(() => {
@@ -169,24 +145,14 @@ export function Cheatsheet() {
   );
 }
 
-const KEY_NAMES: Record<string, string> = {
-  left: '←',
-  right: '→',
-  up: '↑',
-  down: '↓',
-  enter: '↵',
-  oem_question: '/',
-  escape: 'esc',
-};
-
 function KeyCap({ k }: { k: string }) {
-  const parts = k.split('+');
+  const names = keyNames(k);
   return (
     <span className="kbd-combo">
-      {parts.map((part, i) => (
+      {k.split('+').map((part, i) => (
         <span key={i} className="kbd-part">
           {i > 0 && <span className="kbd-plus">+</span>}
-          <kbd className={part.length > 3 ? 'kbd-wide' : undefined}>{KEY_NAMES[part] ?? part}</kbd>
+          <kbd className={part.length > 3 ? 'kbd-wide' : undefined}>{names[i]}</kbd>
         </span>
       ))}
     </span>

@@ -9,10 +9,10 @@ import { watchScript } from './scripts';
 export function useSpectrum(app: string | null): number[] | null {
   const [bands, setBands] = useState<number[] | null>(null);
   useEffect(() => {
-    if (!app) {
-      setBands(null);
-      return;
-    }
+    // The bars of the app before are not this one's, and an app that Windows cannot hear (ASIO
+    // output) would never replace them.
+    setBands(null);
+    if (!app) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
     watchScript<{ ok: boolean; bands?: number[] }>('audio', result => {

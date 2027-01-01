@@ -1,53 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import {
-  AudioLines,
-  ClipboardList,
-  ClipboardX,
-  CornerDownLeft,
-  FileSearch,
-  FolderGit2,
-  History,
-  KeyRound,
-  Keyboard,
-  LayoutGrid,
-  Maximize2,
-  Moon,
-  Download,
-  Gauge,
-  OctagonX,
-  PackageCheck,
-  Globe,
-  GitBranch,
-  Server,
-  Timer,
-  Volume2,
-  Pipette,
-  Plug,
-  RefreshCw,
-  Save,
-  Search,
-  StickyNote,
-  Trash2,
-  Type,
-  type LucideIcon,
-} from 'lucide-react';
+import { AudioLines, CornerDownLeft, FolderGit2, KeyRound, Pin, PinOff, Search, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { Window } from 'glazewm';
 import { useProviders } from '../shared/useProviders';
 import { appIcon, windowsIn } from '../shared/apps';
 import { runScript } from '../shared/scripts';
 import { useLang, type Key } from '../shared/i18n';
+import { keyNames, loadKeys, type KeyItem } from '../shared/keys';
 import { snappy } from '../shared/motion';
 import { GOOD_FIT, highlight, rank, type Ranked } from './search';
 import { AppIcon } from '../shared/exeIcons';
+import { useAnswers } from './answers';
+import { COMMANDS, examples, type Command } from './commands';
+import { Filters, nextFilter, type Filter } from './filters';
 import { ago, useExtraModes, type ExtraRow } from './extras';
 import { useFiles } from './files';
+import { useQr } from './qr';
 import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
 
 /** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
 const MODE = 'launcher';
 const MAX_RESULTS = 9;
+/** With a filter on: everything of that kind, within reason. */
+const MAX_FILTERED = 50;
 const MAX_RECENT = 6;
 const MAX_WINDOWS = 5;
 const MAX_PROJECTS = 4;
@@ -88,6 +64,8 @@ interface ClipEntry {
   preview: string;
   secret: boolean;
   at: number;
+  /** Kept until it is unpinned; the helper sends these first. */
+  pinned?: boolean;
 }
 
 interface ClipsResult {
@@ -95,7 +73,14 @@ interface ClipsResult {
   clips?: ClipEntry[];
 }
 
+/** Pinned ones not counted. */
 const MAX_CLIPS = 30;
+/** Why the helper did not pin a text. */
+const PIN_PROBLEMS: Record<string, Key> = {
+  'clip-secret': 'launcher.pinSecret',
+  'clip-pins-full': 'launcher.pinFull',
+  'clip-gone': 'launcher.pinGone',
+};
 
 /** A process listening on a TCP port (`windland launcher ports`). */
 interface PortEntry {
@@ -146,60 +131,28 @@ type Item =
   | { kind: 'note'; key: string; title: string; keywords: string; note: NoteEntry }
   | ExtraRow
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
-  | { kind: 'command'; key: string; title: string; keywords: string; command: Command };
+  | { kind: 'command'; key: string; title: string; keywords: string; deletes?: boolean; command: Command };
 
-interface Command {
-  id: string;
-  label: Key;
-  words: string;
-  icon: LucideIcon;
-  /** Set: the command only types this into the search box, to open one of the lists. */
-  query?: string;
-  /** Runs after the launcher has closed and the previous window has the focus again. */
-  run: (glazewm: (command: string) => void) => void;
-}
-
-const windland = (...args: string[]) => void zebar.shellExec('windland', args).catch(() => {});
-
-const COMMANDS: Command[] = [
-  { id: 'quiet', label: 'launcher.cmd.quiet', words: 'quiet tenang dnd focus mute', icon: Moon, run: () => windland('quiet', 'toggle') },
-  { id: 'zoom', label: 'launcher.cmd.zoom', words: 'zoom maximize besar fullscreen', icon: Maximize2, run: () => windland('zoom') },
-  { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, run: () => windland('retile') },
-  { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
-  { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
-  // Types the "." of ".pdf report" (see files.tsx).
-  { id: 'files', label: 'launcher.cmd.files', words: 'file files folder cari find search dokumen document extension ekstensi pdf arke explorer', icon: FileSearch, query: '.', run: () => {} },
-  // These type a word that opens one of the launcher's lists (see extras.tsx).
-  { id: 'timer', label: 'launcher.cmd.timer', words: 'timer alarm countdown pengingat reminder', icon: Timer, query: 'timer ', run: () => {} },
-  { id: 'downloads', label: 'launcher.cmd.downloads', words: 'download downloads unduhan dl file terbaru', icon: Download, query: 'dl ', run: () => {} },
-  { id: 'kill', label: 'launcher.cmd.kill', words: 'kill tutup paksa force close hang macet not responding', icon: OctagonX, query: 'kill ', run: () => {} },
-  { id: 'output', label: 'launcher.cmd.output', words: 'output audio speaker headphone sound suara device', icon: Volume2, query: 'output ', run: () => {} },
-  { id: 'updates', label: 'launcher.cmd.updates', words: 'update upgrade winget versi baru app install', icon: PackageCheck, query: 'update ', run: () => {} },
-  { id: 'repos', label: 'launcher.cmd.repos', words: 'git repo push commit belum github status unpushed', icon: GitBranch, query: 'git ', run: () => {} },
-  { id: 'dev', label: 'launcher.cmd.dev', words: 'dev server localhost vite next bun port jalan running', icon: Server, query: 'dev ', run: () => {} },
-  { id: 'web', label: 'launcher.cmd.web', words: 'google search cari web youtube yt github gh npm browser', icon: Globe, query: 'g ', run: () => {} },
-  { id: 'ci', label: 'launcher.cmd.ci', words: 'ci github actions build workflow status', icon: Gauge, query: 'ci ', run: () => {} },
-  // Both open a list inside the launcher (handled in pick).
-  { id: 'notes', label: 'launcher.cmd.notes', words: 'note notes catatan catat memo quick', icon: StickyNote, run: () => {} },
-  // After the launcher has faded out, so the picker's copy of the screen does not show it.
-  { id: 'color', label: 'launcher.cmd.color', words: 'color colour warna picker pipet eyedropper hex', icon: Pipette, run: () => window.setTimeout(() => windland('pick', 'color'), 200) },
-  // Lists ports in use inside the launcher (handled in pick).
-  { id: 'ports', label: 'launcher.cmd.ports', words: 'port ports kill matiin listen server dev localhost', icon: Plug, run: () => {} },
-  // Opens the clipboard list inside the launcher (handled in pick), so it has no run of its own.
-  { id: 'clipboard', label: 'launcher.cmd.clipboard', words: 'clipboard clip paste tempel copy riwayat history', icon: ClipboardList, run: () => {} },
-  { id: 'clipboard-clear', label: 'launcher.cmd.clipboardClear', words: 'clipboard clear hapus bersihkan riwayat', icon: ClipboardX, run: () => windland('launcher', 'clips', 'clear') },
-  { id: 'cheatsheet', label: 'launcher.cmd.cheatsheet', words: 'shortcut keys keybindings cheatsheet', icon: Keyboard, run: glazewm => glazewm('wm-enable-binding-mode --name cheatsheet') },
-  { id: 'reload', label: 'launcher.cmd.reload', words: 'reload restart muat ulang glazewm zebar bar', icon: RefreshCw, run: glazewm => glazewm('wm-reload-config') },
-];
+/** The filters that list one kind of thing. */
+const FILTER_KINDS: Partial<Record<Filter, Item['kind']>> = { apps: 'app', files: 'project', windows: 'window', tools: 'command' };
+const PLACEHOLDERS: Record<Filter, Key> = {
+  all: 'launcher.placeholder',
+  apps: 'launcher.appsPlaceholder',
+  files: 'launcher.filesPlaceholder',
+  windows: 'launcher.windowsPlaceholder',
+  clips: 'launcher.clipsPlaceholder',
+  tools: 'launcher.toolsPlaceholder',
+};
 
 /** Usage keys only allow a few characters (see `windland launcher used`). */
 const usageName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 80) || 'x';
 const loose = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 /** No row at all, or one that is only similar to the text (see GOOD_FIT). */
 const onlySimilar = (row: Ranked<Item> | undefined) => !row || (row.fit !== undefined && row.fit < GOOD_FIT);
+const unranked = (item: Item): Ranked<Item> => ({ item, score: 0, hits: [] });
 
 export function Launcher() {
-  const { t } = useLang();
+  const { t, lang, locale } = useLang();
   const output = useProviders(providers);
   const glazewm = output.glazewm;
   const [open, setOpen] = useState(false);
@@ -209,19 +162,26 @@ export function Launcher() {
   const [usage, setUsage] = useState<Record<string, number>>({});
   const [projects, setProjects] = useState<ProjectEntry[]>([]);
   const [clips, setClips] = useState<ClipEntry[]>([]);
-  // 'clips': the list shows the clipboard history only.
-  const [mode, setMode] = useState<'all' | 'clips'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [ports, setPorts] = useState<PortEntry[]>([]);
   // One line about the last kill (done, or why not).
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  // Words that open a list of their own ("timer", "port 3000") work here only: in "Apps" they are a name.
+  const takesWords = filter === 'all' || filter === 'tools';
   const portQuery = query.match(PORT_QUERY);
-  const portMode = mode === 'all' && portQuery !== null;
+  const portMode = takesWords && portQuery !== null;
   const [notes, setNotes] = useState<NoteEntry[]>([]);
   const noteQuery = portMode ? null : query.match(NOTE_QUERY);
-  const noteMode = mode === 'all' && noteQuery !== null;
+  const noteMode = takesWords && noteQuery !== null;
   const noteText = noteQuery?.[1].trim() ?? '';
   const notify = useCallback((text: string, ok: boolean) => setNotice({ text, ok }), []);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** How much of the next text in the search box to select, from its start. */
+  const select = useRef(0);
+  useLayoutEffect(() => {
+    if (select.current > 0) inputRef.current?.setSelectionRange(0, select.current);
+    select.current = 0;
+  }, [query]);
   const listRef = useRef<HTMLDivElement>(null);
   // The window that had the focus before Alt+Space: it gets it back on Esc.
   const previous = useRef<string | null>(null);
@@ -257,6 +217,10 @@ export function Launcher() {
     }
   }, []);
 
+  useEffect(() => {
+    if (filter === 'clips') void loadClips();
+  }, [filter, loadClips]);
+
   // Fresh list each time the launcher switches to ports.
   useEffect(() => {
     if (portMode) void loadPorts();
@@ -284,10 +248,14 @@ export function Launcher() {
     }
   }, []);
 
+  // For the shortcuts next to the commands. A change to the config restarts the launcher anyway.
+  const [bindings, setBindings] = useState<KeyItem[]>([]);
+
   useEffect(() => {
     void placeLauncher(false);
     void loadApps();
     void loadProjects();
+    void loadKeys().then(result => result.ok && setBindings(result.sections.flatMap(section => section.items)));
   }, [loadApps, loadProjects]);
 
   const runGlaze = useCallback(
@@ -304,7 +272,7 @@ export function Launcher() {
       setOpen(false);
       setQuery('');
       setSelected(0);
-      setMode('all');
+      setFilter('all');
       if (refocus && previous.current) runGlaze(`focus --container-id ${previous.current}`);
       // Let the card fade out before the window leaves the screen.
       window.setTimeout(() => {
@@ -314,10 +282,12 @@ export function Launcher() {
     [runGlaze],
   );
 
-  const { locale } = useLang();
-  const lists = useExtraModes(query, mode === 'all' && !portMode && !noteMode, { t, locale, close, setQuery, notify });
-  const files = useFiles(query, mode === 'all' && !portMode && !noteMode && !lists, { t, close });
-  const extra = files.mode ?? lists;
+  const isFree = takesWords && !portMode && !noteMode;
+  const lists = useExtraModes(query, isFree, { t, locale, close, setQuery, notify });
+  const qr = useQr(query, isFree && !lists, { t, close });
+  const answers = useAnswers(query, isFree && !lists && !qr, { t, locale, close });
+  const files = useFiles(query, filter === 'files' || (isFree && !lists && !qr && !answers.mode), { t, close, filter });
+  const extra = lists ?? qr ?? answers.mode ?? files.mode;
 
   const show = useCallback(async () => {
     const focused = glazewm?.focusedContainer;
@@ -372,7 +342,7 @@ export function Launcher() {
         .map<Item>(note => ({ kind: 'note', key: `note:${note.id}`, title: note.text, keywords: '', note }));
       return noteText ? [{ kind: 'note-new', key: 'note-new', title: noteText, keywords: '' }, ...saved] : saved;
     }
-    if (mode === 'clips') {
+    if (filter === 'clips') {
       return clips.map<Item>(clip => ({
         kind: 'clip',
         key: `clip:${clip.id}`,
@@ -382,8 +352,8 @@ export function Launcher() {
       }));
     }
     const iconFor = (process: string) => apps.find(app => loose(app.name).startsWith(loose(process)) && loose(process).length > 2)?.icon ?? null;
-    return [
-      ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, command })),
+    const everything = [
+      ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, deletes: command.deletes, command })),
       ...windows.map<Item>(({ window, workspace }) => ({
         kind: 'window',
         key: `win:${usageName(window.processName ?? '')}`,
@@ -402,67 +372,93 @@ export function Launcher() {
       })),
       ...apps.map<Item>(app => ({ kind: 'app', key: `app:${app.id}`, title: app.name, app })),
     ];
-  }, [apps, projects, windows, clips, mode, portMode, portQuery?.[1], ports, noteMode, noteText, notes, extra, t]);
+    const kind = FILTER_KINDS[filter];
+    return kind ? everything.filter(item => item.kind === kind) : everything;
+  }, [apps, projects, windows, clips, filter, portMode, portQuery?.[1], ports, noteMode, noteText, notes, extra, t]);
 
-  // Empty query: what was used most lately, the newest projects, then the open windows.
-  // Otherwise: best matches.
+  // What the list shows, by heading.
   const sections = useMemo<{ title: string | null; rows: Ranked<Item>[] }[]>(() => {
-    if (portMode) {
-      return [{ title: t('launcher.ports'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
-    }
-    if (extra) return [{ title: extra.title, rows: extra.rows.map(item => ({ item, score: 0, hits: item.hits ?? [] })) }];
-    if (noteMode) {
-      return [{ title: t('launcher.notes'), rows: items.map(item => ({ item, score: 0, hits: [] })) }];
-    }
-    if (mode === 'clips') {
-      const rows = query.trim()
-        ? rank(items, query, {}, MAX_CLIPS)
-        : items.slice(0, MAX_CLIPS).map(item => ({ item, score: 0, hits: [] }));
-      return [{ title: t('launcher.clips'), rows }];
-    }
+    if (portMode) return [{ title: t('launcher.ports'), rows: items.map(unranked) }];
+    if (extra) return [{ title: extra.title, rows: extra.rows.map(item => ({ ...unranked(item), hits: item.hits ?? [] })) }];
+    if (noteMode) return [{ title: t('launcher.notes'), rows: items.map(unranked) }];
+    const filled = (list: { title: string | null; rows: Ranked<Item>[] }[]) => list.filter(section => section.rows.length > 0);
+
     if (query.trim()) {
-      const best = rank(items, query, usage, MAX_RESULTS);
+      if (filter === 'clips') return [{ title: t('launcher.clips'), rows: rank(items, query, {}, MAX_CLIPS) }];
+      const best = rank(items, query, usage, filter === 'all' ? MAX_RESULTS : MAX_FILTERED);
       // A recent project is a file or folder too (same id): list it once.
       const listed = new Set(best.map(row => row.item.key.replace(/^proj:/, 'file:')));
-      const found = files.rows.filter(row => !listed.has(row.key)).map(item => ({ item, score: 0, hits: item.hits ?? [] }));
-      if (found.length === 0) return [{ title: null, rows: best }];
+      const found = files.rows.filter(row => !listed.has(row.key)).map(item => ({ ...unranked(item), hits: item.hits ?? [] }));
+      const answered = answers.rows.map(unranked);
+      if (found.length === 0 && answered.length === 0) return [{ title: null, rows: best }];
       // Files have the words in their name, so what is only similar goes below them.
       const good = best.filter(row => (row.fit ?? 0) >= GOOD_FIT);
-      return [
-        { title: null, rows: good },
+      const others = answered.length > 0 ? t('launcher.otherResults') : null;
+      return filled([
+        { title: answers.title, rows: answered },
+        { title: filter === 'files' ? t('launcher.projects') : others, rows: good },
         { title: t('launcher.files'), rows: found },
         { title: t('launcher.similar'), rows: best.filter(row => !good.includes(row)) },
-      ].filter(section => section.rows.length > 0);
+      ]);
     }
-    const recent = items
-      .filter(item => item.kind !== 'window' && item.kind !== 'project' && (usage[item.key] ?? 0) > 0)
+
+    // Nothing typed: what was used most lately, the newest projects, then the open windows.
+    // With a filter on, everything of that kind.
+    const used = items
+      .filter(item => item.kind !== 'window' && item.kind !== 'project' && !(item.kind === 'command' && item.deletes) && (usage[item.key] ?? 0) > 0)
       .sort((a, b) => (usage[b.key] ?? 0) - (usage[a.key] ?? 0))
-      .slice(0, MAX_RECENT)
-      .map(item => ({ item, score: 0, hits: [] }));
-    // The helper sends them newest first: last save or last commit.
-    const latest = items
-      .filter(item => item.kind === 'project')
-      .slice(0, MAX_PROJECTS)
-      .map(item => ({ item, score: 0, hits: [] }));
-    const open = items
-      .filter(item => item.kind === 'window')
-      .slice(0, MAX_WINDOWS)
-      .map(item => ({ item, score: 0, hits: [] }));
-    return [
-      { title: t('launcher.recent'), rows: recent },
-      { title: t('launcher.projects'), rows: latest },
-      { title: t('launcher.windows'), rows: open },
-    ].filter(section => section.rows.length > 0);
-  }, [items, query, usage, mode, portMode, noteMode, extra, files.rows, t]);
+      .slice(0, MAX_RECENT);
+    const only = (kind: Item['kind']) => items.filter(item => item.kind === kind);
+    switch (filter) {
+      case 'apps':
+        return filled([
+          { title: t('launcher.recent'), rows: used.map(unranked) },
+          { title: t('launcher.allApps'), rows: items.filter(item => !used.includes(item)).sort((a, b) => a.title.localeCompare(b.title)).map(unranked) },
+        ]);
+      case 'files':
+        return filled([{ title: t('launcher.projects'), rows: items.map(unranked) }]);
+      case 'windows':
+        return filled([{ title: t('launcher.windows'), rows: items.map(unranked) }]);
+      case 'tools': {
+        const isTyped = (item: Item) => item.kind === 'command' && item.command.says !== undefined;
+        return [
+          { title: t('launcher.toolsTyped'), rows: items.filter(isTyped).map(unranked) },
+          { title: t('launcher.toolsOther'), rows: items.filter(item => !isTyped(item)).map(unranked) },
+        ];
+      }
+      case 'clips': {
+        const isPinned = (item: Item) => item.kind === 'clip' && item.clip.pinned === true;
+        return filled([
+          { title: t('launcher.pinned'), rows: items.filter(isPinned).map(unranked) },
+          { title: t('launcher.clips'), rows: items.filter(item => !isPinned(item)).slice(0, MAX_CLIPS).map(unranked) },
+        ]);
+      }
+      case 'all':
+        return filled([
+          { title: t('launcher.recent'), rows: used.map(unranked) },
+          // The helper sends them newest first: last save or last commit.
+          { title: t('launcher.projects'), rows: only('project').slice(0, MAX_PROJECTS).map(unranked) },
+          { title: t('launcher.windows'), rows: only('window').slice(0, MAX_WINDOWS).map(unranked) },
+        ]);
+    }
+  }, [items, query, usage, filter, portMode, noteMode, extra, answers, files.rows, t]);
 
   const rows = useMemo(() => sections.flatMap(section => section.rows), [sections]);
+
+  // A text that was just pinned moves to another place: the selection goes with it.
+  const follow = useRef<string | null>(null);
+  useEffect(() => {
+    const index = rows.findIndex(row => row.item.key === follow.current);
+    follow.current = null;
+    if (index !== -1) setSelected(index);
+  }, [clips]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enter that came before the files did (see onKeyDown). Typing on or closing drops it.
   const early = useRef<{ shift: boolean } | null>(null);
   useEffect(() => {
     setSelected(0);
     early.current = null;
-  }, [query]);
+  }, [query, filter]);
   useEffect(() => {
     if (!early.current || files.searching) return;
     const { shift } = early.current;
@@ -470,8 +466,10 @@ export function Launcher() {
     if (!onlySimilar(rows[0])) enter(rows[0], shift);
   }, [files.searching, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
+    // All the way up for the first row: its heading is above it.
+    if (selected === 0) listRef.current?.scrollTo({ top: 0 });
+    else listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selected, query, filter]);
 
   function pick(item: Item) {
     switch (item.kind) {
@@ -532,38 +530,26 @@ export function Launcher() {
         runGlaze(`focus --container-id ${item.window.id}`);
         void runScript('launcher', ['used', item.key]).catch(() => {});
         break;
-      case 'command':
-        if (item.command.query) {
-          setQuery(item.command.query);
-          setSelected(0);
-          void runScript('launcher', ['used', item.key]).catch(() => {});
-          break;
-        }
-        if (item.command.id === 'notes') {
-          setQuery('note ');
-          setSelected(0);
-          void runScript('launcher', ['used', item.key]).catch(() => {});
-          break;
-        }
-        if (item.command.id === 'ports') {
-          setQuery('port ');
-          setSelected(0);
-          void runScript('launcher', ['used', item.key]).catch(() => {});
-          break;
-        }
-        if (item.command.id === 'clipboard') {
-          setMode('clips');
-          setQuery('');
-          setSelected(0);
-          void loadClips();
-          void runScript('launcher', ['used', item.key]).catch(() => {});
-          break;
-        }
-        close(true);
+      case 'command': {
+        const { command } = item;
         void runScript('launcher', ['used', item.key]).catch(() => {});
-        // After GlazeWM has given the focus back: zoom and retile act on the focused window.
-        window.setTimeout(() => item.command.run(runGlaze), 120);
+        const [example = ''] = examples(command, lang);
+        if (command.fill) {
+          setQuery(example);
+          // Selected, to type your own over it: all of it, or only the number.
+          select.current = command.fill === 'all' ? example.length : (example.match(/^[\d.,]+/)?.[0].length ?? 0);
+        } else if (command.query) {
+          setQuery(command.query);
+        } else if (command.filter) {
+          setQuery('');
+          setFilter(command.filter);
+        } else {
+          close(true);
+          // After GlazeWM has given the focus back: zoom and retile act on the focused window.
+          window.setTimeout(() => command.run?.(runGlaze), 120);
+        }
         break;
+      }
     }
   }
 
@@ -576,16 +562,40 @@ export function Launcher() {
       .catch(() => {});
   }
 
+  function togglePin(clip: ClipEntry) {
+    void runScript<{ ok: boolean; error?: string }>('launcher', ['clip', clip.pinned ? 'unpin' : 'pin', clip.id])
+      .then(result => {
+        if (result.ok) follow.current = `clip:${clip.id}`;
+        setNotice(result.ok ? null : { text: t(PIN_PROBLEMS[result.error ?? ''] ?? 'launcher.pinGone'), ok: false });
+        void loadClips();
+      })
+      .catch(() => {});
+  }
+
   /** Enter on a row; with shift its other action, when it has one. */
   function enter(row: Ranked<Item> | undefined, shift: boolean) {
     if (!row) return;
     if (shift && row.item.kind === 'extra') (row.item.alt ?? row.item.run)();
+    else if (shift && row.item.kind === 'clip') togglePin(row.item.clip);
     else pick(row.item);
   }
 
+  /** The small button on the selected row. */
+  function rowButton(item: Item): RowButton | undefined {
+    if (item.kind === 'note') return { icon: Trash2, label: t('launcher.deleteNote'), isDelete: true, run: () => deleteNote(item.note) };
+    if (item.kind === 'extra' && item.remove) return { icon: Trash2, label: t('launcher.deleteNote'), isDelete: true, run: item.remove };
+    if (item.kind === 'clip' && !item.clip.secret) {
+      const isPinned = item.clip.pinned === true;
+      return { icon: isPinned ? PinOff : Pin, label: t(isPinned ? 'launcher.unpin' : 'launcher.pin'), run: () => togglePin(item.clip) };
+    }
+    return undefined;
+  }
+
   const picked = rows[selected]?.item;
+  const pinHints =
+    picked?.kind === 'clip' && !picked.clip.secret ? [{ keys: ['⇧', '↵'], label: t(picked.clip.pinned ? 'launcher.unpin' : 'launcher.pin') }] : [];
   // Files under the results of a plain text bring their own keys.
-  const hints = extra?.hints ?? (picked?.kind === 'extra' ? files.hints : []);
+  const hints = extra?.hints ?? (picked?.kind === 'extra' && picked.alt ? files.hints : pinHints);
 
   function onKeyDown(event: KeyboardEvent) {
     const move = (by: number) => {
@@ -594,7 +604,10 @@ export function Launcher() {
     };
     if (event.key === 'ArrowDown' || (event.ctrlKey && event.key === 'n')) move(1);
     else if (event.key === 'ArrowUp' || (event.ctrlKey && event.key === 'p')) move(-1);
-    else if (event.key === 'Tab') move(event.shiftKey ? -1 : 1);
+    else if (event.key === 'Tab') {
+      event.preventDefault();
+      setFilter(current => nextFilter(current, event.shiftKey ? -1 : 1));
+    }
     else if (event.key === 'Delete' && event.shiftKey && noteMode) {
       // Never the text in the search box: in notes, shift+del is for the selected note only.
       event.preventDefault();
@@ -614,7 +627,7 @@ export function Launcher() {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       if (query) setQuery('');
-      else if (mode === 'clips') setMode('all');
+      else if (filter !== 'all') setFilter('all');
       else close(true);
     }
   }
@@ -639,18 +652,23 @@ export function Launcher() {
                 className="launcher-input"
                 value={query}
                 onChange={event => {
-                  setQuery(event.target.value);
+                  const text = event.target.value;
+                  // "?" asks what there is.
+                  if (text === '?') setFilter('tools');
+                  setQuery(text === '?' ? '' : text);
                   setNotice(null);
                 }}
-                placeholder={mode === 'clips' ? t('launcher.clipsPlaceholder') : t('launcher.placeholder')}
+                placeholder={t(PLACEHOLDERS[filter])}
                 spellCheck={false}
                 autoFocus
                 aria-label={t('launcher.placeholder')}
               />
               <kbd className="launcher-kbd">esc</kbd>
             </div>
+            <Filters filter={filter} onPick={setFilter} />
             <div className="launcher-list" ref={listRef} role="listbox">
               {notice && <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`}>{notice.text}</div>}
+              {picked?.kind === 'extra' && picked.preview}
               {rows.length === 0 && (
                 <div className="launcher-empty">
                   {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? files.empty : t('launcher.start')}
@@ -670,13 +688,9 @@ export function Launcher() {
                         selected={i === selected}
                         onHover={() => setSelected(i)}
                         onPick={() => pick(row.item)}
-                        onDelete={
-                          row.item.kind === 'note'
-                            ? (note => () => deleteNote(note))(row.item.note)
-                            : row.item.kind === 'extra'
-                              ? row.item.remove
-                              : undefined
-                        }
+                        button={i === selected ? rowButton(row.item) : undefined}
+                        hint={row.item.kind === 'command' ? <CommandHint command={row.item.command} bindings={bindings} all={filter === 'tools'} /> : undefined}
+                        oneLine={filter === 'tools' && row.item.kind === 'command'}
                       />
                     );
                   })}
@@ -705,6 +719,11 @@ export function Launcher() {
                   <kbd>del</kbd> {t('launcher.delete')}
                 </span>
               )}
+              {filter === 'all' && !query && (
+                <span>
+                  <kbd>?</kbd> {t('launcher.allTools')}
+                </span>
+              )}
               <span className="launcher-foot-brand">Windland</span>
             </div>
           </motion.div>
@@ -714,21 +733,52 @@ export function Launcher() {
   );
 }
 
+/** A second thing to do with a row, for the mouse: delete a note, pin a copied text. */
+interface RowButton {
+  icon: LucideIcon;
+  label: string;
+  isDelete?: boolean;
+  run: () => void;
+}
+
+/** What to type for a command, or its shortcut. The Tools list shows every example, other lists the first. */
+function CommandHint({ command, bindings, all }: { command: Command; bindings: KeyItem[]; all: boolean }) {
+  const { lang } = useLang();
+  const shortcut = command.binding && bindings.find(item => item.commands[0]?.endsWith(command.binding!))?.keys[0];
+  return (
+    <span className="launcher-hint">
+      {examples(command, lang)
+        .slice(0, all ? undefined : 1)
+        .map(example => (
+          <span key={example} className="launcher-say">
+            {example}
+          </span>
+        ))}
+      {shortcut && keyNames(shortcut).map(name => <kbd key={name}>{name}</kbd>)}
+    </span>
+  );
+}
+
 function Row({
   row,
   index,
   selected,
   onHover,
   onPick,
-  onDelete,
+  button,
+  hint,
+  oneLine = false,
 }: {
   row: Ranked<Item>;
   index: number;
   selected: boolean;
   onHover: () => void;
   onPick: () => void;
-  /** Notes only: a delete button on the selected row. */
-  onDelete?: () => void;
+  button?: RowButton;
+  /** Shown at the end of the row. */
+  hint?: ReactNode;
+  /** The title and the hint only. */
+  oneLine?: boolean;
 }) {
   const { t } = useLang();
   const { item } = row;
@@ -756,7 +806,7 @@ function Row({
     subtitle = t('launcher.kindNote', { ago: ago(item.note.at, t) });
     action = t('launcher.copy');
   } else if (item.kind === 'clip') {
-    const Icon = item.clip.secret ? KeyRound : Type;
+    const Icon = item.clip.secret ? KeyRound : item.clip.pinned ? Pin : Type;
     icon = <Icon size={18} />;
     subtitle = item.clip.secret ? t('launcher.kindSecret', { ago: ago(item.clip.at, t) }) : t('launcher.kindClip', { ago: ago(item.clip.at, t) });
     action = t('launcher.copy');
@@ -776,11 +826,11 @@ function Row({
     const Icon = item.command.icon;
     icon = <Icon size={18} />;
     subtitle = 'Windland';
-    action = t('launcher.run');
+    action = t(item.command.run ? 'launcher.run' : 'launcher.open');
   }
   return (
     <div
-      className={`launcher-row ${selected ? 'launcher-row-selected' : ''}`}
+      className={`launcher-row ${oneLine ? 'launcher-row-short' : ''} ${selected ? 'launcher-row-selected' : ''}`}
       data-index={index}
       role="option"
       aria-selected={selected}
@@ -792,22 +842,23 @@ function Row({
         <span className="launcher-title">
           {highlight(item.title, row.hits).map((run, i) => (run.hit ? <mark key={i}>{run.text}</mark> : <span key={i}>{run.text}</span>))}
         </span>
-        <span className="launcher-sub">{subtitle}</span>
+        {!oneLine && <span className="launcher-sub">{subtitle}</span>}
       </span>
-      {selected && onDelete && (
+      {hint}
+      {button && (
         <button
-          className="launcher-row-delete"
+          className={`launcher-row-button ${button.isDelete ? 'launcher-row-delete' : ''}`}
           onClick={event => {
             event.stopPropagation();
-            onDelete();
+            button.run();
           }}
-          aria-label={t('launcher.deleteNote')}
-          title={t('launcher.deleteNote')}
+          aria-label={button.label}
+          title={button.label}
         >
-          <Trash2 size={13} />
+          <button.icon size={13} />
         </button>
       )}
-      {selected && action && (
+      {selected && action && !oneLine && (
         <span className="launcher-action">
           {action} <CornerDownLeft size={12} aria-hidden />
         </span>

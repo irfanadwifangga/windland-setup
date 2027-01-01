@@ -43,7 +43,8 @@ export function playNotificationSound() {
  * prints the timeline or the cover whenever Windows reports a change, `windland quiet watch`
  * prints the quiet-mode switch whenever it changes, `windland game watch` runs game mode and
  * prints the game whenever it starts or ends.
- * Returns a stop function. The helper also exits by itself when Zebar goes away.
+ * Returns a stop function. Told to stop, a helper may still print for about a second; those
+ * lines are dropped. It also exits by itself when Zebar goes away.
  */
 export async function watchScript<T>(
   script: 'notifications' | 'media' | 'quiet' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'timer',
@@ -51,16 +52,20 @@ export async function watchScript<T>(
   extra: string[] = [],
 ) {
   const child = await onceListed(() => zebar.shellSpawn('windland', [script, 'watch', ...extra]));
+  let stopped = false;
   child.onStdout(line => {
     const text = String(line).trim();
-    if (!text) return;
+    if (stopped || !text) return;
     try {
       onResult(JSON.parse(text) as T);
     } catch {
       // a partial or non-JSON line: skip it
     }
   });
-  return () => child.kill();
+  return () => {
+    stopped = true;
+    return child.kill();
+  };
 }
 
 /** Starts (or brings up) an app by its AppUserModelID, the way Start menu tiles do. */

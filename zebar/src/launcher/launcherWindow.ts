@@ -4,7 +4,7 @@ import { hideFromTaskSwitcher } from '../bar/panelWindow';
 
 /** The launcher window: the card plus room for its shadow. */
 export const LAUNCHER_WIDTH = 720;
-export const LAUNCHER_HEIGHT = 560;
+export const LAUNCHER_HEIGHT = 600;
 
 function tauriWindow() {
   try {

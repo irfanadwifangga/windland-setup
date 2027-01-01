@@ -59,10 +59,13 @@ the eye-break reminder. A new track takes the clock's place for a few seconds in
 
 ![Shortcut cheatsheet](docs/screenshots/cheatsheet.png)
 
-**Launcher** (`alt+space`): apps, recent projects, windows and commands; some words open a list
-of their own (see [Launcher](#launcher)), like `git` and `dev`:
+**Launcher** (`alt+space`): apps, files, recent projects, windows and commands, with a filter on
+`tab`. Some words open a list of their own, like `git` and `dev`; Tools shows them all (see
+[Launcher](#launcher)):
 
-![Launcher](docs/screenshots/launcher.png)
+| Everything | Tools, with what to type for each |
+|---|---|
+| ![Launcher](docs/screenshots/launcher.png) | ![Launcher, tools](docs/screenshots/launcher-tools.png) |
 
 | `git`: repos with work not pushed | `dev`: dev servers that are running |
 |---|---|
@@ -71,6 +74,10 @@ of their own (see [Launcher](#launcher)), like `git` and `dev`:
 | `.pdf report`: files by type and name | `.flp`: the newest files of one type |
 |---|---|
 | ![Launcher, files](docs/screenshots/launcher-files.png) | ![Launcher, newest files](docs/screenshots/launcher-newest.png) |
+
+| `15% of 240.000`: sums, units and BPM | `qr :3000`: a dev server on your phone |
+|---|---|
+| ![Launcher, sums](docs/screenshots/launcher-sums.png) | ![Launcher, QR code](docs/screenshots/launcher-qr.png) |
 
 ## Install
 
@@ -162,8 +169,23 @@ them before any app sees them.
 
 `alt+space` opens it. Type to find an app, a recent project (FL Studio projects and git repos), an
 open window or a Windland command; typos and initials match, and what you open often comes first.
-From three letters on, files and folders with that name are listed too. These words open a list of
-their own instead:
+From three letters on, files and folders with that name are listed too.
+
+`tab` switches the filter (`shift+tab` goes back): everything, apps, files, open windows, the
+clipboard history, or the tools. **Tools** lists all that the launcher can do, each with the text
+to type for it or its shortcut; Enter types it for you. `?` takes you there.
+
+It also works things out while you type; Enter copies the answer:
+
+| Type | What you get |
+|---|---|
+| `15% of 240000`, `200000 + 11%`, `(2+3) x 4`, `1.5jt / 12` | Sums. Percentages work like on a calculator, and `10%3` is the remainder. `k`, `rb` and `jt` are thousand, thousand and million. A number that can be read two ways (`1.234`) gets two answers |
+| `5 km mi`, `72 f c`, `24px`, `1.5 gb mb`, `100 mbps` | Units: length, weight, temperature, volume, speed, time, storage, internet speed, and px, pt and rem. One unit alone goes to its usual other one |
+| `120 bpm`, `120 bpm 1/8` | How long the notes are in ms (straight, dotted, triplet), for a delay or reverb that follows the song |
+
+Put `=` in front to get only the answer, also for what looks like a date (`= 2026-12-31`).
+
+These words open a list of their own instead:
 
 | Type | What you get | Enter |
 |---|---|---|
@@ -171,16 +193,21 @@ their own instead:
 | `/music` | Folders | Opens it in Arke, in a new tab; `shift+enter` shows it in the folder above |
 | `g ...`, `yt ...`, `gh ...`, `npm ...` | Search Google, YouTube, GitHub or npm | Opens the search in your browser |
 | `note ...` | Quick notes (plain text in `%LOCALAPPDATA%\windland\notes.json`) | Saves it; on a saved note, copies it. `shift+del` deletes |
-| `timer 10m check render`, `timer 1h30m` | A timer with a toast and a sound when time is up | Starts it. `shift+del` cancels one |
-| `clip`, then pick "Clipboard history" | What you copied lately, encrypted; passwords and keys show hidden and go after 30 minutes | Copies it back |
+| `timer 10m check render`, `timer 1h30m`, `timer 16:00 meeting` | A timer with a toast and a sound when time is up. A time that has passed today is tomorrow | Starts it. `shift+del` cancels one |
+| The Clipboard filter | What you copied lately, encrypted; passwords and keys show hidden and go after 30 minutes | Copies it back. `shift+enter` pins it: it stays on top until you unpin it |
+| `qr`, `qr https://...`, `qr :3000` | A QR code for your phone: of what you copied last, of the text or link you type, or of a dev server on this PC | Copies the text |
 | `dl` | Recent downloads | Opens the file; `shift+enter` shows it in its folder |
 | `kill discord` | Running apps | Force-closes the app (press Enter twice) |
 | `port 3000` or `:3000` | Which process listens on a port | Stops it |
-| `dev` | Dev servers that are running (anything listening on a port that was started from a project folder) | Opens `localhost:<port>` in your browser |
+| `dev` | Dev servers that are running (anything listening on a port that was started from a project folder) | Opens `localhost:<port>` in your browser; `shift+enter` shows its QR code |
 | `git` | Repos with changes, new files, commits not pushed, or a branch not on the remote (no fetch, nothing changes) | Opens WezTerm there; `shift+enter` the editor |
 | `ci` | Latest GitHub Actions run of each recent repo | Opens it on GitHub |
 | `update` | What winget can update | Updates it (or all) in a terminal you can see |
 | `output` | Sound output devices | Makes it the Windows default |
+
+A phone can only open a dev server that listens on the network: start Vite or Astro with `--host`
+(the launcher says so when it is needed), and let the program through Windows Firewall. When this
+PC is on more than one network (a cable and its own hotspot, say), pick the one your phone is on.
 
 Files come from the index of [Arke](https://arke.page), so a search takes about 0.1 second and
 wakes no sleeping hard disk. When Arke is not running, the launcher starts it in the background.
@@ -199,6 +226,8 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - Game mode pauses GlazeWM while a game is in front; for a game outside Steam, Epic, Riot,
   HoYoPlay, Xbox or GOG folders (Roblox is known too), add its exe to `game.apps` in
   `%APPDATA%\windland\settings.json`.
+- The visualizer stays empty for an app that plays through ASIO: its sound goes straight to the
+  audio interface, past Windows.
 - Window borders need Windows 11.
 - WinRust overlaps: do not press `ctrl+alt+t` (WinRust's own tiling) or use
   `win+ctrl+1/2/3` (Windows virtual desktops) while GlazeWM runs; use `alt+1..9` instead.
@@ -244,6 +273,11 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - [x] Time per app over the last 7 days on the dashboard (switch between Today and 7 days)
 - [x] Unpushed repos in the launcher (`git`): repos with changes, new files or commits not on the remote; Enter opens WezTerm there, shift+Enter the editor
 - [x] Running dev servers in the launcher (`dev`): anything listening on a port that was started from a project folder; Enter opens it in the browser
+- [x] Launcher filter on `tab`: everything, apps, files, windows, clipboard, or the tools with what to type for each (`?`)
+- [x] Sums, unit conversions and note lengths from a BPM in the launcher, answered while you type
+- [x] QR codes in the launcher (`qr`): the last copied text, a link, or a dev server for the phone
+- [x] Pinned texts in the clipboard history: `shift+enter` keeps one on top (20 at most, never a password or code)
+- [x] Timers by the clock (`timer 16:00 meeting`)
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
 

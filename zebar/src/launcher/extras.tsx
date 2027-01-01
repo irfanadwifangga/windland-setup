@@ -45,6 +45,8 @@ export interface ExtraRow {
   tone?: string;
   subtitle: string;
   action: string;
+  /** Shown big above the list while this row is selected (a QR code). */
+  preview?: ReactNode;
   /** Enter. */
   run: () => void;
   /** shift+enter. */
@@ -184,6 +186,8 @@ interface Lists {
 
 const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
 export const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
+/** Puts a text of the launcher's own on the clipboard, for you to paste. */
+export const copyText = (text: string) => void runScript('launcher', ['copy-text', toHex(text)]).catch(() => {});
 const plain = (text: string) => text.toLowerCase();
 
 /** "2 min ago" from unix seconds. */
@@ -262,6 +266,7 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
   // Timers count down while they are shown.
   useEffect(() => {
     if (name !== 'timer') return;
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [name]);
@@ -384,26 +389,39 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
               close(false);
               void runScript('launcher', ['dev', 'open', String(server.pid), String(server.port)]).catch(() => {});
             },
+            // See qr.tsx.
+            alt: () => setQuery(`qr :${server.port}`),
           }));
-        return { title: t('launcher.devServers'), rows, empty: loading ? t('launcher.loading') : t('launcher.noDev'), hints: [] };
+        return {
+          title: t('launcher.devServers'),
+          rows,
+          empty: loading ? t('launcher.loading') : t('launcher.noDev'),
+          hints: [{ keys: ['⇧', '↵'], label: t('launcher.openOnPhone') }],
+        };
       }
 
       case 'timer': {
-        const parsed = parseTimer(text);
+        const parsed = parseTimer(text, new Date(now));
         const rows: ExtraRow[] = [];
         if (parsed) {
+          const length = parsed.clock ?? formatDuration(parsed.seconds);
+          // Until a time on the clock, in whole minutes.
+          const left = formatDuration(Math.ceil(parsed.seconds / 60) * 60);
           rows.push({
             kind: 'extra',
             key: 'timer-new',
-            title: parsed.label ? `${formatDuration(parsed.seconds)} · ${parsed.label}` : formatDuration(parsed.seconds),
+            title: parsed.label ? `${length} · ${parsed.label}` : length,
             keywords: '',
             icon: <Timer size={18} />,
-            subtitle: t('launcher.timerNew'),
+            subtitle: parsed.clock ? t(parsed.tomorrow ? 'launcher.timerTomorrow' : 'launcher.timerToday', { left }) : t('launcher.timerNew'),
             action: t('launcher.startTimer'),
             run: () => {
-              const args = ['timer', 'add', String(parsed.seconds), ...(parsed.label ? [toHex(parsed.label)] : [])];
+              // Counted from this moment; the list's own clock is up to a second behind.
+              const { seconds, clock, label } = parseTimer(text) ?? parsed;
+              const name = [clock, label].filter(Boolean).join(' ');
+              const args = ['timer', 'add', String(seconds), ...(name ? [toHex(name)] : [])];
               after(runScript<{ ok: boolean; timer?: TimerEntry; error?: string }>('launcher', args), () => {
-                const ends = new Date(Date.now() + parsed.seconds * 1000);
+                const ends = new Date(Date.now() + seconds * 1000);
                 setQuery('timer ');
                 notify(t('launcher.timerStarted', { time: ends.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }), true);
                 void load('timer');

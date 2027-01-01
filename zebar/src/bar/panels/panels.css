@@ -866,42 +866,6 @@ button.event-pinned:hover {
   min-height: 0;
 }
 
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-container-high);
-}
-
-.segment {
-  position: relative;
-  height: 30px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--on-surface-variant);
-  transition: color 0.15s ease;
-}
-
-.segment-active {
-  color: var(--on-primary);
-}
-
-.segment-pill {
-  position: absolute;
-  inset: 0;
-  border-radius: 9px;
-  background: var(--primary);
-}
-
-.segment-label {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 /* A tool with a run (running or paused) gets a dot on its tab. */
 .segment-dot {
   width: 6px;

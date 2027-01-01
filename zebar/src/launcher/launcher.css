@@ -61,6 +61,33 @@
   font-size: 11px;
 }
 
+/* The filter: the bar's tab style, each tab as wide as its word. */
+.launcher-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 4px;
+}
+
+.launcher-filters .segmented {
+  grid-auto-columns: auto;
+}
+
+.launcher-filters .segment {
+  height: 26px;
+  padding: 0 12px;
+}
+
+.launcher-filters-hint {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.launcher-filters-hint kbd {
+  margin-right: 2px;
+}
+
 .launcher-list {
   flex: 1;
   min-height: 0;
@@ -91,8 +118,34 @@
   cursor: pointer;
 }
 
+.launcher-row-short {
+  height: 42px;
+}
+
 .launcher-row-selected {
   background: var(--secondary-container);
+}
+
+/* What to type for a command, or its shortcut. */
+.launcher-hint {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.launcher-say {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+}
+
+.launcher-row-selected .launcher-say,
+.launcher-row-selected .launcher-hint kbd {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--on-secondary-container);
 }
 
 .launcher-icon {
@@ -153,7 +206,7 @@
   }
 }
 
-.launcher-row-delete {
+.launcher-row-button {
   flex: none;
   display: grid;
   place-items: center;
@@ -167,9 +220,29 @@
   cursor: pointer;
 }
 
+.launcher-row-button:hover {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--on-surface);
+}
+
 .launcher-row-delete:hover {
   background: color-mix(in srgb, var(--error) 22%, transparent);
-  color: var(--on-surface);
+}
+
+/* A note's length ("1/16") where other rows have an icon. */
+.launcher-note-length {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+/* Black on white in every theme: phones do not read it the other way around. */
+.launcher-qr {
+  display: block;
+  margin: 6px auto 8px;
+  border-radius: 12px;
+  background: #fff;
 }
 
 .launcher-icon-port {

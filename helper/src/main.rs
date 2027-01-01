@@ -16,6 +16,7 @@ mod handles;
 mod icons;
 mod idle;
 mod keys;
+mod lan;
 mod layout;
 mod lifetime;
 mod log;

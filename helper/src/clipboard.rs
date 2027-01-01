@@ -3,7 +3,10 @@
 //! `windland clipboard watch`          -> keeps the history while the bar runs (one ok line)
 //! `windland launcher clips`           -> the history for the launcher: previews only
 //! `windland launcher copy <id>`       -> puts an item back on the clipboard
-//! `windland launcher clips clear`     -> empties the history
+//! `windland launcher clips clear`     -> empties the history, except what is pinned
+//! `windland launcher clip pin <id>`   -> keeps an item until `clip unpin <id>`
+//! `windland launcher clip newest`     -> what was copied last, for a QR code
+//! `windland launcher copy-text <hex>` -> copies a text of the launcher's own (a calculation)
 //!
 //! What keeps it safe:
 //! - Text that a password manager marks as private (Bitwarden, KeePass, 1Password set
@@ -11,7 +14,7 @@
 //!   never kept.
 //! - The history file is encrypted with Windows DPAPI: only this Windows account can read it.
 //! - Text that looks like a password, API key, token or one-time code is kept 30 minutes,
-//!   anything else a week, at most 50 items.
+//!   anything else a week, at most 50 items. Pinned text stays; a secret cannot be pinned.
 //! - Zebar only gets a preview; a secret shows as "•••• ab12" and its text never leaves the
 //!   helper. Copying it back marks it private again, so Windows' own history (win+v) skips it.
 //! - No clip text goes to windland.log or the output of an error.
@@ -25,7 +28,9 @@ use crate::{lifetime, output, store};
 const FILE: &str = "clipboard.bin";
 const OWNER_FILE: &str = "clipboard-watch.json";
 const POLL: Duration = Duration::from_millis(400);
+/// Pinned ones not counted.
 const MAX_ITEMS: usize = 50;
+const MAX_PINS: usize = 20;
 const MAX_CHARS: usize = 20_000;
 pub const SECRET_KEEP_SECS: i64 = 30 * 60;
 pub const TEXT_KEEP_SECS: i64 = 7 * 24 * 60 * 60;
@@ -38,6 +43,9 @@ pub struct Item {
     pub secret: bool,
     /// Unix seconds when it was last copied.
     pub at: i64,
+    /// Kept until it is unpinned. The pinned ones are always at the front of the list.
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -93,22 +101,69 @@ pub fn preview(item: &Item) -> String {
     short
 }
 
-/// Adds a copied text at the top; the same text copied again moves up instead of twice.
+/// How many are pinned, which is also where the others start.
+fn pins(items: &[Item]) -> usize {
+    items.iter().take_while(|item| item.pinned).count()
+}
+
+/// Adds a copied text below the pinned ones; the same text copied again moves up instead of
+/// twice, and a pinned one stays where it is.
 pub fn push(items: &mut Vec<Item>, text: String, now: i64) {
     if text.trim().is_empty() || text.chars().count() > MAX_CHARS {
+        return;
+    }
+    if let Some(item) = items.iter_mut().find(|item| item.pinned && item.text == text) {
+        item.at = now;
         return;
     }
     items.retain(|item| item.text != text);
     let id = crate::launcher::app_id(&format!("{now}:{text}"));
     let secret = looks_secret(&text);
-    items.insert(0, Item { id, text, secret, at: now });
-    items.truncate(MAX_ITEMS);
+    let top = pins(items);
+    items.insert(top, Item { id, text, secret, at: now, pinned: false });
+    items.truncate(top + MAX_ITEMS);
+}
+
+/// Pins an item below the other pins, or unpins it. The launcher knows the errors by name.
+pub fn set_pinned(items: &mut Vec<Item>, id: &str, pinned: bool, now: i64) -> Result<(), &'static str> {
+    let index = items.iter().position(|item| item.id == id).ok_or("clip-gone")?;
+    if items[index].pinned == pinned {
+        return Ok(());
+    }
+    if pinned && items[index].secret {
+        return Err("clip-secret");
+    }
+    if pinned && pins(items) >= MAX_PINS {
+        return Err("clip-pins-full");
+    }
+    let mut item = items.remove(index);
+    item.pinned = pinned;
+    if !pinned {
+        item.at = now; // pinned for months, maybe: its week starts now
+    }
+    items.insert(pins(items), item);
+    Ok(())
+}
+
+/// What "clear" leaves.
+fn keep_pinned(items: &mut Vec<Item>) {
+    items.retain(|item| item.pinned);
+}
+
+/// The text that was copied last. Of a secret only that it is one: its text stays in here.
+fn newest(items: &[Item]) -> serde_json::Value {
+    // rev: of two in the same second, the one that is higher in the list.
+    match items.iter().rev().max_by_key(|item| item.at) {
+        Some(item) if item.secret => serde_json::json!({ "ok": true, "secret": true }),
+        Some(item) => serde_json::json!({ "ok": true, "text": item.text }),
+        None => serde_json::json!({ "ok": true }),
+    }
 }
 
 /// Drops what is past its time. True when something went.
 pub fn expire(items: &mut Vec<Item>, now: i64) -> bool {
     let before = items.len();
-    items.retain(|item| now - item.at < if item.secret { SECRET_KEEP_SECS } else { TEXT_KEEP_SECS });
+    items.retain(|item| item.pinned || now - item.at < if item.secret { SECRET_KEEP_SECS } else { TEXT_KEEP_SECS });
     items.len() != before
 }
 
@@ -140,21 +195,56 @@ pub fn run(args: &[&str]) {
     }
 }
 
-/// `launcher clips`: previews, newest first.
-pub fn print_list() {
+/// The history without what is past its time.
+fn load_current() -> Vec<Item> {
     let mut items = load();
     if expire(&mut items, now()) {
         save(&items);
     }
-    let list: Vec<_> = items
+    items
+}
+
+/// `launcher clips`: previews, the pinned ones first, then newest first.
+pub fn print_list() {
+    let list: Vec<_> = load_current()
         .iter()
-        .map(|item| serde_json::json!({ "id": item.id, "preview": preview(item), "secret": item.secret, "at": item.at }))
+        .map(|item| serde_json::json!({ "id": item.id, "preview": preview(item), "secret": item.secret, "at": item.at, "pinned": item.pinned }))
         .collect();
     println!("{}", serde_json::json!({ "ok": true, "clips": list }));
 }
 
 pub fn clear() {
-    save(&[]);
+    let mut items = load();
+    keep_pinned(&mut items);
+    save(&items);
+    println!("{}", serde_json::json!({ "ok": true }));
+}
+
+/// `launcher clip ...`
+pub fn clip(args: &[&str]) {
+    match args {
+        ["pin", id] => pin(id, true),
+        ["unpin", id] => pin(id, false),
+        ["newest"] => println!("{}", newest(&load_current())),
+        _ => output::print_error("unknown action"),
+    }
+}
+
+fn pin(id: &str, pinned: bool) {
+    let mut items = load_current();
+    if let Err(error) = set_pinned(&mut items, id, pinned, now()) {
+        return output::print_error(error);
+    }
+    save(&items);
+    println!("{}", serde_json::json!({ "ok": true }));
+}
+
+/// `launcher copy-text <hex>`: the history keeps it like any other text.
+pub fn copy_text(hex: &str) {
+    let Some(text) = crate::notes::decode(hex) else { return output::print_error("not valid text") };
+    if !set_plain(&text) {
+        return output::print_error("could not set the clipboard");
+    }
     println!("{}", serde_json::json!({ "ok": true }));
 }
 
@@ -414,7 +504,7 @@ mod tests {
 
     #[test]
     fn previews_hide_secrets() {
-        let item = |text: &str, secret| Item { id: "x".into(), text: text.into(), secret, at: 0 };
+        let item = |text: &str, secret| Item { id: "x".into(), text: text.into(), secret, at: 0, pinned: false };
         assert_eq!(preview(&item("sk-proj-abcdefghijklmnop1234", true)), "•••• 1234");
         assert_eq!(preview(&item("two\n  lines", false)), "two lines");
     }
@@ -430,5 +520,92 @@ mod tests {
         assert!(expire(&mut items, 10 + SECRET_KEEP_SECS));
         assert_eq!(items.len(), 1);
         assert!(!expire(&mut items, 20 + SECRET_KEEP_SECS));
+    }
+
+    fn texts(items: &[Item]) -> Vec<&str> {
+        items.iter().map(|item| item.text.as_str()).collect()
+    }
+
+    fn history(copied: &[&str]) -> Vec<Item> {
+        let mut items = Vec::new();
+        for (at, text) in copied.iter().enumerate() {
+            push(&mut items, (*text).into(), at as i64);
+        }
+        items
+    }
+
+    fn pin(items: &mut Vec<Item>, text: &str, now: i64) -> Result<(), &'static str> {
+        let id = items.iter().find(|item| item.text == text).unwrap().id.clone();
+        set_pinned(items, &id, true, now)
+    }
+
+    #[test]
+    fn pins_stay_on_top_in_the_order_they_were_pinned() {
+        let mut items = history(&["one", "two", "three", "four"]);
+        pin(&mut items, "three", 10).unwrap();
+        pin(&mut items, "one", 11).unwrap();
+        pin(&mut items, "one", 12).unwrap(); // again: nothing changes
+        assert_eq!(texts(&items), ["three", "one", "four", "two"]);
+        push(&mut items, "five".into(), 20);
+        push(&mut items, "one".into(), 21); // copied again: keeps its place among the pins
+        assert_eq!(texts(&items), ["three", "one", "five", "four", "two"]);
+        assert_eq!(items[1].at, 21);
+    }
+
+    #[test]
+    fn pins_outlive_the_week_the_limit_and_a_clear() {
+        let mut items = history(&["address", "two"]);
+        pin(&mut items, "address", 5).unwrap();
+        for i in 0..MAX_ITEMS + 5 {
+            push(&mut items, format!("text {i}"), 10);
+        }
+        assert_eq!(items.len(), MAX_ITEMS + 1);
+        assert!(expire(&mut items, 10 + TEXT_KEEP_SECS));
+        assert_eq!(texts(&items), ["address"]);
+        push(&mut items, "later".into(), 20);
+        keep_pinned(&mut items);
+        assert_eq!(texts(&items), ["address"]);
+    }
+
+    #[test]
+    fn an_unpinned_text_gets_its_week_from_now() {
+        let mut items = history(&["address", "two"]);
+        pin(&mut items, "address", 5).unwrap();
+        let id = items[0].id.clone();
+        let later = 3 * TEXT_KEEP_SECS;
+        push(&mut items, "new".into(), later);
+        set_pinned(&mut items, &id, false, later).unwrap();
+        expire(&mut items, later);
+        assert_eq!(texts(&items), ["address", "new"]);
+    }
+
+    #[test]
+    fn secrets_and_too_many_are_not_pinned() {
+        let mut items = history(&["Hunter2!x"]);
+        assert_eq!(pin(&mut items, "Hunter2!x", 5), Err("clip-secret"));
+        assert!(!items[0].pinned);
+        assert_eq!(set_pinned(&mut items, "0000000000000000", true, 5), Err("clip-gone"));
+        for i in 0..MAX_PINS {
+            push(&mut items, format!("pin {i}"), 6);
+            pin(&mut items, &format!("pin {i}"), 6).unwrap();
+        }
+        push(&mut items, "one more".into(), 7);
+        assert_eq!(pin(&mut items, "one more", 7), Err("clip-pins-full"));
+    }
+
+    #[test]
+    fn a_history_from_before_pins_still_loads() {
+        let item: Item = serde_json::from_str(r#"{"id":"x","text":"old","secret":false,"at":1}"#).unwrap();
+        assert!(!item.pinned);
+    }
+
+    #[test]
+    fn the_last_copy_is_told_unless_it_is_secret() {
+        assert_eq!(newest(&[]), serde_json::json!({ "ok": true }));
+        let mut items = history(&["old", "https://example.com"]);
+        pin(&mut items, "old", 5).unwrap();
+        assert_eq!(newest(&items), serde_json::json!({ "ok": true, "text": "https://example.com" }));
+        push(&mut items, "Hunter2!x".into(), 6);
+        assert_eq!(newest(&items), serde_json::json!({ "ok": true, "secret": true }));
     }
 }
