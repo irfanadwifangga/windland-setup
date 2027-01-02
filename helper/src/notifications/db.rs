@@ -31,12 +31,12 @@ impl Drop for TempCopy {
 
 /// Opens the live database read-only. If Windows' lock blocks that, reads a private copy of
 /// db + wal + shm instead (the copy must outlive the connection, hence the returned guard).
-fn open(path: &Path) -> Result<(Connection, Option<TempCopy>), String> {
+fn open(path: &Path) -> Result<(Option<TempCopy>, Connection), String> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     if let Ok(db) = Connection::open_with_flags(path, flags)
         && db.query_row("SELECT 1 FROM Notification LIMIT 1", [], |_| Ok(())).is_ok()
     {
-        return Ok((db, None));
+        return Ok((None, db));
     }
 
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
@@ -53,7 +53,7 @@ fn open(path: &Path) -> Result<(Connection, Option<TempCopy>), String> {
         }
     }
     let db = Connection::open_with_flags(&copy, flags).map_err(|e| e.to_string())?;
-    Ok((db, Some(guard)))
+    Ok((Some(guard), db))
 }
 
 fn columns(db: &Connection, table: &str) -> Result<HashSet<String>, rusqlite::Error> {
@@ -76,8 +76,9 @@ fn read_from(path: &Path, limit: usize) -> Result<Vec<Notification>, String> {
     if !path.exists() {
         return Err("no-database".into());
     }
-    // `_guard` keeps the temp copy alive until the end of this function.
-    let (db, _guard) = open(path)?;
+    // `_guard` deletes the temp copy at the end of this function. It comes first, so it is dropped
+    // last: Windows does not delete a file that the connection still has open.
+    let (_guard, db) = open(path)?;
 
     let notification = columns(&db, "Notification").map_err(|e| e.to_string())?;
     let handler = columns(&db, "NotificationHandler").map_err(|e| e.to_string())?;
@@ -178,10 +179,14 @@ mod tests {
     }
 
     #[test]
-    fn refuses_an_unknown_layout() {
+    fn refuses_an_unknown_layout_and_leaves_no_copy_behind() {
         let path = fake_database("schema", "CREATE TABLE Notification (Id INTEGER); CREATE TABLE NotificationHandler (X INTEGER);");
-        let result = read_from(&path, 20);
+        let result = read_from(&path, 20); // from a copy, as there is nothing in it
         let _ = std::fs::remove_file(&path);
         assert_eq!(result.unwrap_err(), "unsupported-schema");
+
+        let ours = format!("windland-wpn-{}-", std::process::id());
+        let left = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        assert_eq!(left.filter(|entry| entry.file_name().to_string_lossy().starts_with(&ours)).count(), 0);
     }
 }
