@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CloudUpload, Copy, Files, FolderInput, RefreshCcwDot, Smartphone, type LucideIcon } from 'lucide-react';
+import { CloudUpload, Copy, Files, FolderInput, Inbox, RefreshCcwDot, Smartphone, type LucideIcon } from 'lucide-react';
 import { fileIcon } from '../../shared/fileKinds';
 import { startFileTask, type Drive, type FileAbout } from '../../shared/files';
 import { fileSize } from '../../shared/fileSize';
@@ -9,7 +9,8 @@ import { useLang, type Translate } from '../../shared/i18n';
 import { bouncy } from '../../shared/motion';
 import { runScript } from '../../shared/scripts';
 import { startShare } from '../../shared/share';
-import { focusWindow, onFileDrag } from '../panelWindow';
+import type { Shelf } from '../../shared/shelf';
+import { BAR_HEIGHT, focusWindow, onFileDrag } from '../panelWindow';
 import type { usePanels } from '../usePanels';
 
 /** `windland picked ...` (helper/src/picked.rs) */
@@ -51,7 +52,8 @@ const HAND_OVER_MS = 60;
 
 const keyAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop]')?.dataset.drop ?? null;
 
-function tilesFor(about: About | null, t: Translate): Tile[] {
+/** `keep`: puts them on the shelf; missing when they come from there. */
+function tilesFor(about: About | null, t: Translate, keep?: (files: string[]) => void): Tile[] {
   const isFolders = about !== null && about.files.length > 0 && about.files.every(file => file.kind === 'folder');
   const drive = (account: string, title: string, note?: string): Tile => ({
     key: `drive-${account}`,
@@ -71,6 +73,7 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
   });
   const drives = about?.drives ?? [];
   const tiles: Tile[] = [];
+  if (keep) tiles.push({ key: 'shelf', icon: Inbox, move: 'land', title: t('drop.shelf'), note: t('drop.shelfNote'), run: keep });
   if (drives.length > 1) {
     const choices = drives.map(({ id, name }) => drive(id, name));
     tiles.push({ key: 'drive', icon: CloudUpload, move: 'float', title: 'Google Drive', note: t('drop.accounts', { n: drives.length }), choices });
@@ -105,9 +108,9 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
 /**
  * Files dragged over the bar open a panel below the clock, with what can be done with them. Let go
  * over one of those, or anywhere else on the bar and click one afterwards. Some have choices, which
- * show below them.
+ * show below them. Files from the shelf only open it when you bring them to the bar.
  */
-export function useDrop(panels: ReturnType<typeof usePanels>) {
+export function useDrop(panels: ReturnType<typeof usePanels>, shelf: Shelf) {
   const { t } = useLang();
   const [paths, setPaths] = useState<string[]>([]);
   const [about, setAbout] = useState<About | null>(null);
@@ -116,7 +119,7 @@ export function useDrop(panels: ReturnType<typeof usePanels>) {
   const [opened, setOpened] = useState<string | null>(null);
   const [isHeld, setHeld] = useState(false);
   const isOpen = panels.open?.id === 'drop';
-  const tiles = tilesFor(about, t);
+  const tiles = tilesFor(about, t, shelf.carried.length > 0 ? undefined : files => void shelf.add(files, paths.length));
   const leaving = useRef(0);
   const elsewhere = useRef(0);
   const asked = useRef(0);
@@ -145,25 +148,42 @@ export function useDrop(panels: ReturnType<typeof usePanels>) {
     window.setTimeout(() => run(['paths', toHex(paths.join('\n'))]), HAND_OVER_MS);
   }
 
-  const now = useRef({ tiles, use, point, isOpen, panels });
-  now.current = { tiles, use, point, isOpen, panels };
+  function come(paths: string[]) {
+    setPaths(paths);
+    setAbout(null);
+    point(null);
+    setOpened(null);
+    setHeld(false);
+    if (!isOpen) panels.openAt('drop', window.innerWidth / 2);
+    const mine = ++asked.current;
+    void runScript<About & { ok: boolean }>('picked', ['paths', toHex(paths.join('\n'))]).then(
+      answer => answer.ok && mine === asked.current && setAbout(answer),
+      () => {},
+    );
+  }
+
+  const now = useRef({ tiles, use, point, come, panels, shelf });
+  now.current = { tiles, use, point, come, panels, shelf };
+  /** From the shelf, and not at the bar yet. */
+  const passing = useRef<string[] | null>(null);
   useEffect(
     () =>
       onFileDrag(drag => {
         window.clearTimeout(leaving.current);
-        const { tiles, use, point, isOpen, panels } = now.current;
+        const { tiles, use, point, come, panels, shelf } = now.current;
+        const isFromShelf = shelf.isCarrying();
         if (drag.type === 'enter') {
-          setPaths(drag.paths);
-          setAbout(null);
-          point(null);
-          setOpened(null);
-          setHeld(false);
-          if (!isOpen) panels.openAt('drop', window.innerWidth / 2);
-          const mine = ++asked.current;
-          void runScript<About & { ok: boolean }>('picked', ['paths', toHex(drag.paths.join('\n'))]).then(
-            answer => answer.ok && mine === asked.current && setAbout(answer),
-            () => {},
-          );
+          passing.current = isFromShelf ? drag.paths : null;
+          if (!isFromShelf) come(drag.paths);
+          return;
+        }
+        if (passing.current) {
+          if (drag.type === 'over' && drag.y < BAR_HEIGHT) {
+            come(passing.current);
+            passing.current = null;
+          } else if (drag.type === 'drop') {
+            shelf.putBack();
+          }
           return;
         }
         if (drag.type === 'leave') {
@@ -185,6 +205,7 @@ export function useDrop(panels: ReturnType<typeof usePanels>) {
           const tile = tiles.flatMap(tile => [tile, ...(tile.choices ?? [])]).find(tile => tile.key === key);
           if (tile) use(tile);
           if (tile?.run && !tile.isOff) return;
+          if (isFromShelf) shelf.putBack();
           if (!isOurs) return panels.close();
           setHeld(true);
           void focusWindow();

@@ -287,6 +287,39 @@
   }
 }
 
+/* Files on the shelf, on the other side of the clock (ShelfPill.tsx). */
+.shelf-pill-slot {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 2px);
+}
+
+.shelf-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.shelf-pill:hover,
+.shelf-pill-open {
+  background: var(--surface-container-high);
+}
+
+.shelf-pill svg {
+  color: var(--primary);
+}
+
+/* They hang on the mouse. */
+.shelf-pill-away {
+  opacity: 0.5;
+}
+
 /* Active window */
 .active-window {
   display: flex;

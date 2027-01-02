@@ -301,6 +301,14 @@ export async function shellSpawn(_program: string, args: string[]) {
     setTimeout(() => mockShare(args.slice(1)).forEach(print), 60);
     return { processId: 4, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
   }
+  if (args[0] === 'shelf') {
+    // `__mockCarry('dropped')` (or 'back') is where the files that hang on the mouse end.
+    let end = () => {};
+    const print = (state: string) => listeners.forEach(l => l(JSON.stringify({ ok: true, state })));
+    (window as any).__mockCarry = (state: string) => (print(state), end());
+    setTimeout(() => print('carried'), 60);
+    return { processId: 7, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: (l: () => void) => (end = l), write: () => {}, kill: () => {} };
+  }
   if (['drive', 'put', 'convert'].includes(args[0])) {
     // `__mockFile({ ok: true, state: 'uploading', account: '...' })` is what happens next.
     const print = (line: object) => listeners.forEach(l => l(JSON.stringify(line)));

@@ -278,6 +278,17 @@
   }
 }
 
+/* Inbox: something lands in it. */
+[data-move='land'] > svg {
+  animation: move-land 0.5s var(--spring) both;
+}
+
+@keyframes move-land {
+  from {
+    transform: translateY(-7px);
+  }
+}
+
 /* Copy: the second sheet comes out from behind the first. */
 [data-move='copy'] > svg > :first-child {
   animation: move-copy 0.5s var(--spring) both;

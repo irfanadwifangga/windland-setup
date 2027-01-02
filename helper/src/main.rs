@@ -46,6 +46,7 @@ mod running;
 mod sent;
 mod settings;
 mod share;
+mod shelf;
 mod shell;
 mod sound;
 mod store;
@@ -88,6 +89,7 @@ fn main() {
         ["lyrics", rest @ ..] => lyrics::run(rest),
         ["power", rest @ ..] => power::run(rest),
         ["share", rest @ ..] => share::run(rest),
+        ["shelf", rest @ ..] => shelf::run(rest),
         ["picked", rest @ ..] => picked::run(rest),
         ["drive", rest @ ..] => drive::run(rest),
         ["put", rest @ ..] => put::run(rest),

@@ -6,7 +6,7 @@ import * as zebar from 'zebar';
  * It prints one JSON result per call. Allowed subcommands and arguments are locked down in
  * zpack.json (privileges.shellCommands), so keep the two in step.
  */
-type Script = 'rain' | 'devices' | 'picked' | 'drive' | 'put' | 'convert' | 'result' | 'claude' | 'share' | 'lyrics' | 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons' | 'timer' | 'bar' | 'windows';
+type Script = 'shelf' | 'rain' | 'devices' | 'picked' | 'drive' | 'put' | 'convert' | 'result' | 'claude' | 'share' | 'lyrics' | 'media' | 'calendar' | 'notifications' | 'keys' | 'idle' | 'volume' | 'quiet' | 'launcher' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'icons' | 'timer' | 'bar' | 'windows';
 
 const RETRY_MS = 100;
 const MAX_RETRIES = 50;

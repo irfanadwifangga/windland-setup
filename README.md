@@ -51,7 +51,11 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 
 | What to do with it | The link, already copied |
 |---|---|
-| ![Google Drive, phone or another format](docs/screenshots/drop.png) | ![The link to the file](docs/screenshots/drop-drive.png) |
+| ![The shelf, Google Drive, phone or another format](docs/screenshots/drop.png) | ![The link to the file](docs/screenshots/drop-drive.png) |
+
+| The shelf: drag them out again in another window |
+|---|
+| ![Files on the shelf](docs/screenshots/shelf.png) |
 
 **Toasts** (below the clock): new notifications, Claude Code waiting for your answer (see
 [`helper/README.md`](helper/README.md#claude-code)), a reminder 5 minutes before each calendar event, and
@@ -245,6 +249,11 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 Drag files onto the bar and let go over one of these. Let go anywhere else on it, and you can click
 one instead.
 
+- **Shelf**: keeps them while you go somewhere else. A chip left of the clock counts them. Click it,
+  and drag one out again, or all of them: into a folder, a chat, FL Studio. A folder gets a copy;
+  hold shift to move it there. Bring one back to the bar, and you can do any of the things below with
+  it. What you took out leaves the shelf half a minute later. The files themselves stay where they
+  are all the time: the shelf only knows where that is.
 - **Google Drive**: needs [Drive for desktop](https://www.google.com/drive/download/), which starts by
   itself if it has to. The file is copied into My Drive and uploaded, and its link is on the
   clipboard. Several files get a folder, so that they have one link. With more than one account they
@@ -424,6 +433,7 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - [x] Lock, sleep, restart and shut down from the launcher
 - [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese and Korean
 - [x] Files dragged onto the bar: to Google Drive with the link copied, to the phone, or into another format (Filee)
+- [x] A shelf in the bar: put files down on it, and drag them out again in another window
 - [x] What is left of the Claude plan, in the bar and the system panel
 - [x] Claude Code sessions in the bar and the system panel: which ones work, and which ones wait for you
 - [x] Apps open full, and only the ones you tile share the screen

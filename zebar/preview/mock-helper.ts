@@ -249,10 +249,26 @@ function mockPicture(name: string) {
 
 const isPicture = (name: string) => /\.(png|jpg|mp4)$/.test(name);
 
-/** The lines of `windland launcher pictures files <hex text>|downloads|copied`. */
+/** The lines of `windland launcher pictures files <hex text>|downloads|copied|shelf`. */
 export function mockPictures([list, hex = '']: string[]): object[] {
-  const files: { id: string; name: string }[] = list === 'downloads' ? DOWNLOADS : list === 'copied' ? COPIED : mockFiles(hex);
+  const files: { id: string; name: string }[] = list === 'downloads' ? DOWNLOADS : list === 'copied' ? COPIED : list === 'shelf' ? shelf : mockFiles(hex);
   return files.filter(file => isPicture(file.name)).map(({ id, name }) => ({ ok: true, id, url: mockPicture(name) }));
+}
+
+/** What lies on the shelf. `__mockShelf([...])` puts other files on it, `shelf list` tells. */
+const SHELF = [
+  { id: '00000000000000f1', name: 'Night Drive (mix v3).wav', size: 31_700_000, kind: 'audio' },
+  { id: '00000000000000f2', name: 'cover.jpg', size: 412_000, kind: 'image' },
+  { id: '00000000000000f3', name: 'Invoice 014.pdf', size: 94_000, kind: 'document' },
+  { id: '00000000000000f4', name: 'Stems.zip', size: 412_000_000, kind: 'archive' },
+];
+let shelf: typeof SHELF = [];
+if (typeof window !== 'undefined') (window as any).__mockShelf = (files = SHELF) => (shelf = files);
+
+function mockShelf([action, ...ids]: string[]) {
+  if (action === 'add') shelf = [SHELF.find(file => !shelf.includes(file)) ?? SHELF[0], ...shelf];
+  if (action === 'remove') shelf = shelf.filter(file => !ids.includes(file.id));
+  return { ok: true, files: shelf };
 }
 
 const COPIED = [
@@ -386,6 +402,8 @@ export function mockWindland(args: string[]): object | null {
   switch (args[0]) {
     case 'launcher':
       return launcher(args.slice(1));
+    case 'shelf':
+      return mockShelf(args.slice(1));
     case 'icons':
       return { ok: true, icons: Object.fromEntries(args.slice(1).map(name => [name, mockIcon(name)])) };
     case 'volume':

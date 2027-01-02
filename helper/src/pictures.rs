@@ -3,16 +3,17 @@
 //!   windland launcher pictures files <hex text>    of what the launcher found for this text
 //!   windland launcher pictures downloads           of the newest downloads
 //!   windland launcher pictures copied              of the files copied in Explorer
+//!   windland launcher pictures shelf               of the files on the shelf of the bar
 //!     one line each, as soon as it is there: { ok, id, url: "data:image/png;base64,..." }
 //!
-//! The launcher cannot read files itself. It gets pictures only of files it has listed anyway.
+//! The widgets cannot read files themselves. They get pictures only of files they have listed anyway.
 
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde_json::json;
 
-use crate::{downloads, files, launcher, lifetime, output, share};
+use crate::{downloads, files, launcher, lifetime, output, share, shelf};
 
 /// Of the longest side, in pixels: as big as the launcher shows one.
 const SIZE: i32 = 224;
@@ -29,7 +30,8 @@ pub fn run(args: &[&str]) {
         ["files", hex] => files::all_listed(hex),
         ["downloads"] => Ok(downloads::all_listed()),
         ["copied"] => Ok(share::copied().into_iter().map(|path| (launcher::app_id(&path.to_string_lossy()), path)).collect()),
-        _ => return output::print_error("usage: windland launcher pictures files <hex text>|downloads|copied"),
+        ["shelf"] => Ok(shelf::files().into_iter().map(|path| (shelf::id_of(&path), path)).collect()),
+        _ => return output::print_error("usage: windland launcher pictures files <hex text>|downloads|copied|shelf"),
     };
     let wanted = match wanted {
         Ok(wanted) => wanted,
