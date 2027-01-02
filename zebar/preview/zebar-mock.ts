@@ -32,8 +32,15 @@ let mockModes: string[] = [];
   (window as any).__mockEmit?.();
 };
 const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
-/** Preview: `__mockNextTrack()` switches to another song; `__mockNextTrack('Cache #nextjs', 'Sample Channel')` to a video. */
-(window as any).__mockNextTrack = (title = 'Menteri Durmagati', artist = 'Kajawi') => Object.assign(mockTrack, { title, artist });
+let sayCover = () => {};
+/**
+ * Preview: `__mockNextTrack()` switches to another song; `__mockNextTrack('Cache #nextjs', 'Sample Channel')` to a video.
+ * Its cover comes a moment later, like in a browser.
+ */
+(window as any).__mockNextTrack = (title = 'Menteri Durmagati', artist = 'Kajawi', coverMs = 800) => {
+  Object.assign(mockTrack, { title, artist });
+  setTimeout(() => sayCover(), coverMs);
+};
 let muted = false;
 
 function windowsOf(name: string) {
@@ -245,12 +252,13 @@ export async function shellExec(_program: string, args: string[] | string) {
   if (args[args.length - 1] === 'art' && mockTrack.title.includes('#')) {
     // As small as a browser hands it over.
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="84" viewBox="0 0 150 84"><rect width="150" height="84" fill="#101418"/><rect x="45" y="17" width="60" height="50" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2"/><path d="M66 32l22 10-22 10z" fill="#e9f4ff"/></svg>`;
-    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, title: mockTrack.title, dataUrl: `data:image/svg+xml;base64,${btoa(svg)}` }) };
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, ...mockTrack, dataUrl: `data:image/svg+xml;base64,${btoa(svg)}` }) };
   }
   if (args[args.length - 1] === 'art') {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb3"/><stop offset="1" stop-color="#5b3cc4"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></svg>`;
+    const [from, to] = mockTrack.title === 'Night Drive' ? ['#ff7eb3', '#5b3cc4'] : ['#2dd4bf', '#1d4ed8'];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></svg>`;
     const dataUrl = `data:image/svg+xml;base64,${btoa(svg)}`;
-    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, title: 'Night Drive', dataUrl }) };
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, ...mockTrack, dataUrl }) };
   }
   if (_program === 'windland') {
     const answer = mockWindland(args);
@@ -305,13 +313,13 @@ export async function shellSpawn(_program: string, args: string[]) {
     return { processId: 5, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
   }
   if (args[0] === 'media') {
-    // `windland media watch`: one timeline line and one cover line, like a fresh start.
-    setTimeout(async () => {
-      const timeline = JSON.parse((await shellExec('windland', ['media', 'timeline'])).stdout);
-      const art = JSON.parse((await shellExec('windland', ['media', 'art'])).stdout);
-      listeners.forEach(l => l(JSON.stringify({ type: 'timeline', ...timeline })));
-      listeners.forEach(l => l(JSON.stringify({ type: 'art', artist: '', ...art })));
-    }, 300);
+    // `windland media watch`: where it is in the track, and the cover of every track.
+    const say = async (type: string, question: string) => {
+      const answer = JSON.parse((await shellExec('windland', ['media', question])).stdout);
+      listeners.forEach(l => l(JSON.stringify({ type, ...answer })));
+    };
+    sayCover = () => void say('art', 'art');
+    setTimeout(() => void say('timeline', 'timeline').then(sayCover), 300);
     return { processId: 2, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
   }
   if (args[0] === 'devices') {

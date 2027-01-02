@@ -17,6 +17,7 @@
 
 pub mod aimp;
 mod cover;
+mod look;
 mod timeline;
 mod watch;
 
@@ -31,6 +32,7 @@ use windows::Storage::Streams::{DataReader, InputStreamOptions};
 use windows::core::Result;
 
 use crate::{output, store};
+use look::Look;
 
 /// Stop reading a thumbnail after this much (the PowerShell version used the same cap).
 const MAX_ART_BYTES: usize = 5 * 1024 * 1024;
@@ -191,13 +193,7 @@ fn aimp_for(session: &Session) -> Option<aimp::Aimp> {
     if aimp::is_aimp(&app) { aimp::Aimp::find() } else { None }
 }
 
-/// Title + artist of the current track: says which track a cover belongs to.
-fn track(session: &Session) -> Result<(String, String)> {
-    let props = session.TryGetMediaPropertiesAsync()?.join()?;
-    Ok((props.Title()?.to_string_lossy(), props.Artist()?.to_string_lossy()))
-}
-
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Art {
     pub ok: bool,
@@ -208,13 +204,29 @@ pub struct Art {
     /// "no-art" / "empty-art" when there is no picture (yet).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<&'static str>,
+    #[serde(skip)]
+    look: Option<Look>,
+    /// From the file that plays, so it is never the one of the song before.
+    #[serde(skip)]
+    is_from_file: bool,
+}
+
+impl Art {
+    /// The same picture, maybe in another size.
+    fn is_like(&self, other: &Art) -> bool {
+        self.data_url == other.data_url || self.look.as_ref().zip(other.look.as_ref()).is_some_and(|(a, b)| a.is_like(b))
+    }
+
+    fn width(&self) -> u32 {
+        self.look.as_ref().map_or(0, |look| look.width)
+    }
 }
 
 fn read_art(session: &Session) -> Result<Art> {
     let props = session.TryGetMediaPropertiesAsync()?.join()?;
     let title = props.Title()?.to_string_lossy();
     let artist = props.Artist()?.to_string_lossy();
-    let missing = |error| Art { ok: false, title: title.clone(), artist: artist.clone(), data_url: None, error: Some(error) };
+    let missing = |error| Art { title: title.clone(), artist: artist.clone(), error: Some(error), ..Art::default() };
 
     let Ok(thumbnail) = props.Thumbnail() else {
         return Ok(cover_from_file(session, &title, &artist).unwrap_or_else(|| missing("no-art")));
@@ -240,7 +252,7 @@ fn read_art(session: &Session) -> Result<Art> {
     if bytes.is_empty() {
         return Ok(cover_from_file(session, &title, &artist).unwrap_or_else(|| missing("empty-art")));
     }
-    Ok(Art { ok: true, data_url: Some(data_url(&content_type, &bytes)), title, artist, error: None })
+    Ok(Art { ok: true, data_url: Some(data_url(&content_type, &bytes)), title, artist, look: Look::of(&bytes), ..Art::default() })
 }
 
 fn data_url(content_type: &str, bytes: &[u8]) -> String {
@@ -253,7 +265,8 @@ fn cover_from_file(session: &Session, title: &str, artist: &str) -> Option<Art> 
     aimp_for(session)?;
     let file = aimp::file_name()?;
     let (bytes, content_type) = cover::for_file(std::path::Path::new(&file))?;
-    Some(Art { ok: true, title: title.into(), artist: artist.into(), data_url: Some(data_url(&content_type, &bytes)), error: None })
+    let data_url = Some(data_url(&content_type, &bytes));
+    Some(Art { ok: true, title: title.into(), artist: artist.into(), data_url, is_from_file: true, ..Art::default() })
 }
 
 /// For `doctor`: whether AIMP's shared memory gives the file it plays (needed for its cover).

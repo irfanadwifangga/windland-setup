@@ -12,66 +12,49 @@ interface ArtResult {
 /** Covers already fetched this session, keyed by track. Shared by every caller in this widget. */
 const cache = new Map<string, string | null>();
 
+/** The watch has spoken about a new track by then. */
+const COVER_MS = 3000;
+
 /** A bare "data:image/jpeg;base64," means the player sent an empty image. */
 const isPicture = (dataUrl: string | undefined): dataUrl is string => !!dataUrl && !dataUrl.endsWith('base64,');
 
 /**
- * Album art (or video thumbnail) of the current track, as a data: URL.
- * `windland media watch` pushes the cover as soon as the player publishes it. Asking once on
- * a track change (and once more after 1.5 s) stays as a fallback for when the watch is not
- * running or the cover was already there before the watch started.
- * Returns null while loading or when the player has no art.
+ * Album art (or video thumbnail) of the current track, as a data: URL, or null without one.
+ * `windland media watch` pushes it as soon as the player has it, and again when it gets a better
+ * one. Meanwhile the cover of the track before stays. When the watch does not run, `windland media
+ * art` is asked. Not sooner: until then it may give the one of the track before.
  */
 export function useAlbumArt(session: MediaSession | null) {
   const key = session ? `${session.sessionId}|${session.title}|${session.artist}` : '';
   const [art, setArt] = useState<string | null>(() => cache.get(key) ?? null);
   const watch = useMediaWatch();
 
-  // A cover from the watch counts when it belongs to the track this session shows.
+  // What the watch says counts when it is about the track this session shows.
   useEffect(() => {
     const pushed = watch.art;
-    if (!session || !pushed?.ok || !isPicture(pushed.dataUrl)) return;
-    if (pushed.title !== (session.title ?? '') || pushed.artist !== (session.artist ?? '')) return;
-    cache.set(key, pushed.dataUrl);
-    setArt(pushed.dataUrl);
+    if (!session || pushed?.title !== (session.title ?? '') || pushed.artist !== (session.artist ?? '')) return;
+    if (isPicture(pushed.dataUrl) || !cache.has(key)) cache.set(key, isPicture(pushed.dataUrl) ? pushed.dataUrl : null);
+    setArt(cache.get(key) ?? null);
   }, [watch.art, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!key) {
-      setArt(null);
+    const known = cache.get(key);
+    if (!key || known !== undefined) {
+      setArt(known ?? null);
       return;
     }
-    if (cache.has(key)) {
-      setArt(cache.get(key) ?? null);
-      if (cache.get(key)) return;
-    } else {
-      setArt(null);
-    }
-
     let cancelled = false;
-    const timers: number[] = [];
-
-    async function load(attempt: number) {
-      try {
-        const result = await runScript<ArtResult>('media', ['art']);
-        if (cancelled) return;
-        if (result.ok && isPicture(result.dataUrl)) {
-          cache.set(key, result.dataUrl);
-          setArt(result.dataUrl);
-          return;
-        }
-      } catch {
-        // Helper missing or failed: no art, nothing else breaks.
-      }
+    async function ask() {
+      const answer = await runScript<ArtResult>('media', ['art']).catch(() => null);
       if (cancelled) return;
-      if (attempt === 0) timers.push(window.setTimeout(() => void load(1), 1500));
-      else if (!cache.get(key)) cache.set(key, null);
+      // The watch, or the same question from elsewhere in the bar, may have been faster.
+      if (!cache.has(key)) cache.set(key, isPicture(answer?.dataUrl) ? answer.dataUrl : null);
+      setArt(cache.get(key) ?? null);
     }
-
-    void load(0);
+    const id = window.setTimeout(() => void ask(), COVER_MS);
     return () => {
       cancelled = true;
-      timers.forEach(clearTimeout);
+      window.clearTimeout(id);
     };
   }, [key]);
 

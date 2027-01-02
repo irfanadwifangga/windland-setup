@@ -8,13 +8,13 @@
 //! work (and all the printing) happens in one place, in order.
 
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::GlobalSystemMediaTransportControlsSession as Session;
 
-use super::{app_id, pick, read_art, read_timeline, timeline, track};
+use super::{Art, app_id, pick, read_art, read_timeline, timeline};
 use crate::lifetime;
 
 /// Re-send the position this often while playing: browsers update it rarely, and a fresh
@@ -24,6 +24,8 @@ use crate::lifetime;
 const HEARTBEAT: Duration = Duration::from_secs(15);
 /// Players fire several events per change (title, then artist, then thumbnail...).
 const SETTLE: Duration = Duration::from_millis(150);
+/// A browser has the title of a new song about a second before its cover.
+const LATE: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Change {
@@ -69,6 +71,43 @@ impl Drop for Subscription {
         let _ = self.session.RemovePlaybackInfoChanged(playback);
         let _ = self.session.RemoveTimelinePropertiesChanged(timeline);
         let _ = self.session.RemoveMediaPropertiesChanged(media);
+    }
+}
+
+/// Which covers are news. Until a browser has the one of a new song, Windows still hands out the one
+/// of the song before. Then it hands out two: the same once more, but smaller.
+#[derive(Default)]
+struct Covers {
+    sent: Option<Art>,
+    /// A new song that came with the cover of the one before, and until when that is not believed.
+    /// Afterwards it is: they may be from one album.
+    doubted: Option<((String, String), Instant)>,
+}
+
+impl Covers {
+    fn is_news(&mut self, art: &Art, now: Instant) -> bool {
+        let song = |art: &Art| (art.title.clone(), art.artist.clone());
+        let doubted = self.doubted.take();
+        if let Some(sent) = self.sent.as_ref().filter(|sent| sent.is_like(art)) {
+            if song(sent) == song(art) && art.width() <= sent.width() {
+                return false;
+            }
+            if song(sent) != song(art) && art.ok && !art.is_from_file {
+                let until = doubted.filter(|(doubted, _)| *doubted == song(art)).map_or(now + LATE, |(_, until)| until);
+                if now < until {
+                    self.doubted = Some((song(art), until));
+                    return false;
+                }
+            }
+        }
+        self.sent = Some(art.clone());
+        true
+    }
+
+    /// When to look again, if nothing happens until then. Once: a player that is gone by then has
+    /// nothing to show, and that is for the heartbeat to find out.
+    fn patience(&self, now: Instant) -> Option<Duration> {
+        self.doubted.as_ref().and_then(|(_, until)| until.checked_duration_since(now))
     }
 }
 
@@ -132,8 +171,7 @@ pub fn run() {
     // App of the followed session: a different pick (another app started playing) resubscribes.
     let mut followed: Option<String> = None;
     let mut last_timeline = String::new();
-    // The track whose cover we already sent; None = send (or retry) on the next track event.
-    let mut art_sent_for: Option<(String, String)> = None;
+    let mut covers = Covers::default();
     let mut pending = vec![Change::Session];
     let mut started = false;
 
@@ -144,7 +182,6 @@ pub fn run() {
             // Dropping the old subscription unregisters its handlers.
             subscription = picked.and_then(|s| Subscription::new(s, &sender).ok());
             followed = picked_app;
-            art_sent_for = None;
             pending.push(Change::Session); // so the new app's cover is sent below
         }
 
@@ -159,18 +196,14 @@ pub fn run() {
             return;
         }
 
+        let is_due = covers.doubted.is_some() || pending.contains(&Change::Session) || pending.contains(&Change::Track);
         if let Some(sub) = &subscription
-            && (pending.contains(&Change::Session) || pending.contains(&Change::Track))
-            && let Ok(now_playing) = track(&sub.session)
-            && art_sent_for.as_ref() != Some(&now_playing)
+            && is_due
             && let Ok(art) = read_art(&sub.session)
+            && covers.is_news(&art, Instant::now())
+            && !lifetime::print_line(&line("art", art))
         {
-            // Only a real picture counts as sent: players often publish the cover a moment
-            // after the title, and that later event retries.
-            art_sent_for = art.ok.then_some(now_playing);
-            if !lifetime::print_line(&line("art", art)) {
-                return;
-            }
+            return;
         }
 
         if !started {
@@ -179,7 +212,7 @@ pub fn run() {
         }
 
         pending.clear();
-        match changes.recv_timeout(HEARTBEAT) {
+        match changes.recv_timeout(covers.patience(Instant::now()).unwrap_or(HEARTBEAT)) {
             Ok(change) => {
                 pending.push(change);
                 // gather the rest of the burst
@@ -195,12 +228,74 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Look;
     use super::*;
+
+    fn cover(title: &str, picture: &str) -> Art {
+        let ok = !picture.is_empty();
+        Art { ok, title: title.into(), data_url: ok.then(|| picture.into()), ..Art::default() }
+    }
+
+    #[test]
+    fn the_cover_of_the_song_before_is_not_the_one_of_this() {
+        let (mut covers, start) = (Covers::default(), Instant::now());
+        let after = |ms| start + Duration::from_millis(ms);
+        assert!(covers.is_news(&cover("one", "red"), start));
+        assert!(!covers.is_news(&cover("one", "red"), after(10)));
+        // The new title first, then its cover.
+        assert!(!covers.is_news(&cover("two", "red"), after(1000)));
+        assert_eq!(covers.patience(after(1300)), Some(LATE - Duration::from_millis(300)));
+        assert!(covers.is_news(&cover("two", "blue"), after(2300)));
+        assert!(!covers.is_news(&cover("two", "blue"), after(2400)));
+        assert_eq!(covers.patience(after(2400)), None);
+    }
+
+    #[test]
+    fn two_songs_of_one_album_have_the_same_cover() {
+        let (mut covers, start) = (Covers::default(), Instant::now());
+        assert!(covers.is_news(&cover("one", "red"), start));
+        assert!(!covers.is_news(&cover("two", "red"), start));
+        // Skipped: the next song gets its own time.
+        assert!(!covers.is_news(&cover("three", "red"), start + LATE));
+        assert!(!covers.is_news(&cover("three", "red"), start + LATE + LATE / 2));
+        assert!(covers.is_news(&cover("three", "red"), start + LATE + LATE));
+        // A file has its own cover in it, and a song without one says so: no need to wait.
+        assert!(covers.is_news(&Art { is_from_file: true, ..cover("four", "red") }, start + LATE * 2));
+        assert!(covers.is_news(&cover("five", ""), start + LATE * 2));
+        assert!(covers.is_news(&cover("six", ""), start + LATE * 2));
+    }
+
+    #[test]
+    fn keeps_the_larger_one_of_the_same_cover() {
+        let sized = |title: &str, width: u32, color: u8| {
+            let mut png = Vec::new();
+            let mut encoder = png::Encoder::new(&mut png, width, width);
+            encoder.set_color(png::ColorType::Grayscale);
+            encoder.write_header().unwrap().write_image_data(&vec![color; (width * width) as usize]).unwrap();
+            Art { look: Look::of(&png), ..cover(title, &format!("{color} {width}")) }
+        };
+        let (mut covers, start) = (Covers::default(), Instant::now());
+        assert!(covers.is_news(&sized("one", 120, 50), start));
+        assert!(covers.is_news(&sized("one", 150, 50), start));
+        assert!(!covers.is_news(&sized("one", 120, 50), start));
+        // The small one is still the one of the song before.
+        assert!(!covers.is_news(&sized("two", 120, 50), start));
+        assert!(covers.is_news(&sized("two", 120, 200), start));
+    }
+
+    #[test]
+    fn a_player_that_closes_meanwhile_is_not_asked_without_end() {
+        let (mut covers, start) = (Covers::default(), Instant::now());
+        covers.is_news(&cover("one", "red"), start);
+        covers.is_news(&cover("two", "red"), start);
+        assert_eq!(covers.patience(start), Some(LATE));
+        assert_eq!(covers.patience(start + LATE + Duration::from_millis(1)), None);
+    }
 
     #[test]
     fn every_line_starts_with_its_type() {
         assert_eq!(error_line("timeline", "no-session"), r#"{"type":"timeline","ok":false,"error":"no-session"}"#);
-        let art = super::super::Art { ok: false, title: "Lagu".into(), artist: "".into(), data_url: None, error: Some("no-art") };
+        let art = Art { title: "Lagu".into(), error: Some("no-art"), ..Art::default() };
         assert_eq!(line("art", art), r#"{"type":"art","ok":false,"title":"Lagu","artist":"","error":"no-art"}"#);
     }
 }
