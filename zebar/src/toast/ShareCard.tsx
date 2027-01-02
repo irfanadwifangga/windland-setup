@@ -89,7 +89,13 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
   }
 
   const status = describe(sharing, isSlow, t);
-  const arrived = direction === 'receive' ? files.findLast(file => file.id) : undefined;
+  const arrived = direction === 'receive' ? files.findLast(file => file.id)?.id : undefined;
+  /** It was in Downloads, but you have moved it since. */
+  const [movedOn, setMovedOn] = useState<string>();
+  async function show(id: string) {
+    const answer = await runScript<{ ok: boolean }>('launcher', ['download', 'show', id]).catch(() => null);
+    if (!answer?.ok) setMovedOn(id);
+  }
   const total = files.reduce((sum, file) => sum + file.size, 0);
 
   return (
@@ -134,9 +140,9 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
               {status.hint && <small>{status.hint}</small>}
             </span>
           </span>
-          {arrived && (
+          {arrived && arrived !== movedOn && (
             <motion.span initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={pop}>
-              <CardButton onClick={() => void runScript('launcher', ['download', 'show', arrived.id!]).catch(() => {})}>{t('share.show')}</CardButton>
+              <CardButton onClick={() => void show(arrived)}>{t('share.show')}</CardButton>
             </motion.span>
           )}
         </footer>
