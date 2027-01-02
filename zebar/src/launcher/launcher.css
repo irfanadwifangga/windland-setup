@@ -1,7 +1,8 @@
 /* Alt+Space launcher: one card, search on top, results below, keys at the bottom. */
+/* The padding is LAUNCHER_ROOM in launcherWindow.ts: what the shadow needs to fade out. */
 .launcher-root {
   height: 100%;
-  padding: 12px 20px 28px;
+  padding: 20px 40px 44px;
 }
 
 .launcher {
@@ -9,11 +10,9 @@
   flex-direction: column;
   max-height: 100%;
   border-radius: var(--radius-panel);
-  background: rgb(29 27 32 / 0.94);
+  background: var(--surface-container-low);
   border: 1px solid rgb(255 255 255 / 0.08);
-  box-shadow:
-    0 18px 48px rgb(0 0 0 / 0.45),
-    0 2px 8px rgb(0 0 0 / 0.3);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
   overflow: hidden;
   transform-origin: top center;
 }
@@ -88,11 +87,100 @@
   margin-right: 2px;
 }
 
-.launcher-list {
+.launcher-body {
+  display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.launcher-list {
+  flex: 1;
+  min-width: 0;
   overflow-y: auto;
   padding: 6px 8px 8px;
+}
+
+/* The selected file, beside a list of files (Look.tsx). */
+.launcher-look {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 248px;
+  padding: 14px 16px 16px;
+  border-left: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.launcher-look-files {
+  display: grid;
+  gap: 6px;
+  height: 200px;
+  margin-bottom: 6px;
+}
+
+.launcher-look-grid {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+
+/* Two or three files: no empty places. */
+.launcher-look-grid > :first-child:nth-last-child(-n + 3),
+.launcher-look-grid > :last-child:nth-child(2) {
+  grid-row: span 2;
+}
+
+.launcher-look-file {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  overflow: hidden;
+}
+
+.launcher-look-file img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.launcher-look-grid img {
+  object-fit: cover;
+}
+
+/* How many more there are, over the last one. */
+.launcher-look-file b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 16px;
+}
+
+.launcher-look strong,
+.launcher-look small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.launcher-look strong {
+  -webkit-line-clamp: 3;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.launcher-look small {
+  -webkit-line-clamp: 3;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--on-surface-variant);
 }
 
 .launcher-section + .launcher-section {
@@ -162,6 +250,13 @@
   width: 28px;
   height: 28px;
   object-fit: contain;
+}
+
+.launcher-icon .launcher-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
 }
 
 .launcher-icon-command {
@@ -239,10 +334,7 @@
 
 /* Black on white in every theme: phones do not read it the other way around. */
 .launcher-qr {
-  display: block;
   margin: 6px auto 8px;
-  border-radius: 12px;
-  background: #fff;
 }
 
 .launcher-icon-port {
@@ -250,7 +342,8 @@
 }
 
 .launcher-notice {
-  margin: 4px 8px 8px;
+  flex: none;
+  margin: 10px 16px 2px;
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 12px;

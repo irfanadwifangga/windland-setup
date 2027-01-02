@@ -78,6 +78,11 @@ const FILES = [
   { name: 'Reports', where: '~\\Documents', kind: 'folder', size: null },
   { name: 'Mixing', where: 'F:\\', kind: 'folder', size: null },
   { name: 'Mix references', where: 'D:\\…\\Clients\\2026\\Album', kind: 'folder', size: null },
+  { name: 'Band photo 01.jpg', where: '~\\Pictures\\Shoot', kind: 'image', size: 4_800_000 },
+  { name: 'Band photo 02.jpg', where: '~\\Pictures\\Shoot', kind: 'image', size: 5_100_000 },
+  { name: 'Band photo 03 (crop for the cover).jpg', where: '~\\Pictures\\Shoot', kind: 'image', size: 1_200_000 },
+  { name: 'Studio photo.png', where: 'D:\\…\\Clients\\2026\\Album', kind: 'image', size: 2_700_000 },
+  { name: 'photo release form.docx', where: '~\\Documents', kind: 'document', size: 48_000 },
 ].map((file, i) => ({ id: (0xf11e0 + i).toString(16).padStart(16, '0'), ...file }));
 
 /** `windland launcher files <hex text>`: ".flp", ".pdf report", "/mix" or a name. */
@@ -89,6 +94,13 @@ function mockFiles(hex: string) {
     .filter(file => !extension || file.name.endsWith(`.${extension}`))
     .filter(file => !text.startsWith('/') || file.kind === 'folder');
 }
+
+const DOWNLOADS = [
+  { id: 'd1', name: 'drum-samples-vol2.zip', kind: 'archive', size: 48_200_000, minutes: 4 },
+  { id: 'd2', name: 'vocal-take-03.wav', kind: 'audio', size: 31_700_000, minutes: 40 },
+  { id: 'd3', name: 'invoice-template.pdf', kind: 'document', size: 184_000, minutes: 60 * 3 },
+  { id: 'd4', name: 'wallpaper-mountains.png', kind: 'image', size: 4_100_000, minutes: 60 * 27 },
+];
 
 /** Ids of the pinned clipboard texts. */
 let mockPins = ['c5'];
@@ -129,6 +141,8 @@ function launcher(args: string[]): object {
       if (args[2] === 'c2') return { ok: false, error: 'clip-secret' };
       mockPins = args[1] === 'pin' ? [...mockPins, args[2]] : mockPins.filter(id => id !== args[2]);
       return { ok: true };
+    case 'copied':
+      return { ok: true, files: COPIED };
     case 'lan':
       return {
         ok: true,
@@ -159,15 +173,7 @@ function launcher(args: string[]): object {
     case 'timers':
       return { ok: true, timers: [{ id: 't1', label: 'Check the render', ends: Date.now() + 7 * 60_000 + 12_000, seconds: 600 }] };
     case 'downloads':
-      return {
-        ok: true,
-        files: [
-          { id: 'd1', name: 'drum-samples-vol2.zip', kind: 'archive', size: 48_200_000, modified: ago(4) },
-          { id: 'd2', name: 'vocal-take-03.wav', kind: 'audio', size: 31_700_000, modified: ago(40) },
-          { id: 'd3', name: 'invoice-template.pdf', kind: 'document', size: 184_000, modified: ago(60 * 3) },
-          { id: 'd4', name: 'wallpaper-mountains.png', kind: 'image', size: 4_100_000, modified: ago(60 * 27) },
-        ],
-      };
+      return { ok: true, files: DOWNLOADS.map(({ minutes, ...file }) => ({ ...file, modified: ago(minutes) })) };
     case 'files':
       return { ok: true, files: mockFiles(args[1] ?? '') };
     case 'running':
@@ -231,6 +237,119 @@ function launcher(args: string[]): object {
   }
 }
 
+/** A drawn landscape in place of a photo, the same for the same name. */
+function mockPicture(name: string) {
+  const hue = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0) * 7, 0) % 360;
+  const color = (turn: number, light: number) => `hsl(${(hue + turn) % 360} 55% ${light}%)`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 149"><rect width="224" height="149" fill="${color(0, 72)}"/><circle cx="160" cy="48" r="20" fill="${color(40, 88)}"/><path d="M0 110L52 52L96 104L134 66L224 128V149H0Z" fill="${color(20, 42)}"/><path d="M0 130L70 100L150 134L224 112V149H0Z" fill="${color(30, 24)}"/></svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+const isPicture = (name: string) => /\.(png|jpg|mp4)$/.test(name);
+
+/** The lines of `windland launcher pictures files <hex text>|downloads|copied`. */
+export function mockPictures([list, hex = '']: string[]): object[] {
+  const files: { id: string; name: string }[] = list === 'downloads' ? DOWNLOADS : list === 'copied' ? COPIED : mockFiles(hex);
+  return files.filter(file => isPicture(file.name)).map(({ id, name }) => ({ ok: true, id, url: mockPicture(name) }));
+}
+
+const COPIED = [
+  { id: 'e1', name: 'Night Drive (mix v3).wav', size: 31_700_000, kind: 'audio' },
+  { id: 'e2', name: 'cover.jpg', size: 412_000, kind: 'image' },
+  { id: 'e3', name: 'Studio day.jpg', size: 3_900_000, kind: 'image' },
+];
+
+/** The first lines of `windland share ...`. The address leads nowhere. */
+export function mockShare(args: string[]): object[] {
+  const files = args[0] === 'receive' ? [] : args[1] === 'copied' ? COPIED : COPIED.slice(0, 1);
+  const url = (ip: string, port: number) => `http://${ip}:${port}/Sample-0nly-n0t-a-real1`;
+  const addresses = [
+    { ip: '192.168.137.1', kind: 'hotspot', url: url('192.168.137.1', 52814) },
+    { ip: '192.168.1.20', kind: 'ethernet', url: url('192.168.1.20', 52815) },
+  ];
+  return [
+    { ok: true, state: 'ready', files, addresses },
+    { ok: true, state: 'clock', closes: Date.now() + 5 * 60_000 },
+    ...files.filter(file => isPicture(file.name)).map(({ name }) => ({ ok: true, state: 'picture', name, url: mockPicture(name) })),
+  ];
+}
+
+/** Written for this preview: no real song has these lines. Empty ones are pauses. */
+const LYRICS = `The garage door hums, the engine wakes
+Coffee in the holder, one foot on the brakes
+Left at the lights where the bakery sleeps
+The city has secrets the highway keeps
+
+Night drive, no map on the dash
+Tunnels like drumbeats, lamps in a flash
+Night drive, and I sing out of key
+Forty more exits till you and till me
+
+Gas station neon, a moth and a fan
+Nineteen new messages, none of them planned
+The bass from the back seat is louder than rain
+I missed the first exit, I'll miss it again
+
+Night drive, no map on the dash
+Tunnels like drumbeats, lamps in a flash
+Night drive, and I sing out of key
+Ten more small exits till you and till me
+
+The engine ticks slower, the porch light is on`.split('\n');
+
+/** Also written for this preview, with what helper/src/lyrics/romaji.rs makes of it. */
+const JAPANESE: [string, string][] = [
+  ['夜の道を走る', 'yoru no michi o hashiru'],
+  ['窓を開けて風を入れる', 'mado o akete kaze o ireru'],
+  ['遠くの街が光ってる', 'tooku no machi ga hikatteru'],
+  ['君の歌が聞こえる', 'kimi no uta ga kikoeru'],
+  ['', ''],
+  ['地図はもういらない', 'chizu wa mou iranai'],
+  ['Night drive', ''],
+  ['朝が来るまで歌おう', 'asa ga kuru made utaou'],
+  ['僕らの声が届くまで', 'bokura no koe ga todoku made'],
+  ['', ''],
+  ['コーヒーはもう冷めたけど', 'koohii wa mou sameta kedo'],
+  ['隣で君が笑ってる', 'tonari de kimi ga waratteru'],
+  ['この道がどこへ続いても', 'kono michi ga doko e tsuzuite mo'],
+  ['ずっと歌っていられる', 'zutto utatte irareru'],
+];
+
+/** `windland lyrics ...`. A title with a hashtag is a video: it has none. */
+function mockLyrics(args: string[]): object {
+  const bytes = (args[1].match(/../g) ?? []).map(pair => parseInt(pair, 16));
+  const text = new TextDecoder().decode(new Uint8Array(bytes)).toLowerCase();
+  if (text.includes('#')) return { ok: true, matches: [] };
+  const isJapanese = /[ぁ-ヺ]/.test(text);
+  const lines = isJapanese
+    ? JAPANESE.map(([text, romaji], i) => ({ at: 12 + i * 7.5, text, romaji: romaji || undefined }))
+    : LYRICS.map((text, i) => ({ at: 9 + i * 8.5, text }));
+  const match = { title: isJapanese ? '夜のドライブ' : 'Night Drive', artist: 'Sample Artist', duration: 212, sure: true, synced: true, lines };
+  return {
+    ok: true,
+    matches: [
+      { ...match, id: 1 },
+      { ...match, id: 2, title: 'Night Drive (Acoustic)', duration: 236 },
+      { ...match, id: 3, artist: 'Another Band', sure: false, synced: false, lines: lines.map(line => ({ ...line, at: 0 })) },
+    ],
+  };
+}
+
+export const MOCK_FILES = [{ name: 'Night Drive (mix v3).wav', size: 50_540_000, kind: 'audio' }];
+const MOCK_DRIVES = [
+  { id: '0AAsample1', name: 'sample@example.com' },
+  { id: '0AAsample2', name: 'studio@example.com' },
+];
+
+/** A session that will not last, and a week that will. */
+function mockLimits() {
+  const [hour, day] = [3_600_000, 86_400_000];
+  return [
+    { kind: 'session', model: null, used: 68, resets: Date.now() + 2.25 * hour, length: 5 * 3600 },
+    { kind: 'week', model: null, used: 41, resets: Date.now() + 3.4 * day, length: 7 * 86_400 },
+  ];
+}
+
 /** Every `windland ...` call the preview answers; null for the ones zebar-mock.ts handles. */
 export function mockWindland(args: string[]): object | null {
   switch (args[0]) {
@@ -247,9 +366,21 @@ export function mockWindland(args: string[]): object | null {
       return { ok: true, manual: false };
     case 'game':
       return { ok: true, game: null, front: false };
+    case 'lyrics':
+      return mockLyrics(args.slice(1));
+    case 'picked':
+      return { ok: true, files: MOCK_FILES, count: 1, drives: MOCK_DRIVES, formats: ['MP3', 'MP3 128k', 'M4A'], hasFilee: true };
+    case 'convert':
+      return { ok: true, files: MOCK_FILES, formats: [['to-mp3', 'MP3'], ['mp3-128', 'MP3 128k'], ['to-m4a', 'M4A'], ['to-flac', 'FLAC'], ['to-ogg', 'OGG'], ['to-opus', 'OPUS']].map(([id, name]) => ({ id, name })) };
+    case 'result':
+    case 'drive':
+      return { ok: true };
+    case 'claude':
+      return { ok: true, at: Date.now(), limits: mockLimits() };
     case 'timer':
     case 'browser':
     case 'pick':
+    case 'power':
       return { ok: true };
     case 'media':
       return args[1] === 'follow' ? { ok: true } : null;

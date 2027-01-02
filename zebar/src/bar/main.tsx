@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import * as zebar from 'zebar';
 import { MotionConfig } from 'motion/react';
 import { LangProvider } from '../shared/i18n';
+import { keepFocusOnClicks } from '../shared/clickFocus';
 import '@fontsource-variable/inter/opsz.css';
 import '../shared/theme.css';
 import '../shared/pressable.css';
@@ -13,6 +14,7 @@ import { Bar } from './Bar';
 import { hideFromTaskSwitcher } from './panelWindow';
 
 void hideFromTaskSwitcher();
+keepFocusOnClicks();
 // The toasts are their own widget, so that only a window of their size takes clicks. Starting an
 // already open preset is a no-op.
 void zebar.startWidgetPreset('toast', 'default').catch(error => console.warn('[windland] toast widget', error));

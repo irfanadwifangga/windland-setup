@@ -1,12 +1,17 @@
-//! Can you see the bar, or does another window cover it (a fullscreen game behind the window in
-//! front, a maximized app)? The toasts hang from the bar, or else from the top of the screen.
+//! The bar's window and the one the toasts are in.
 //!
-//!   windland bar visible    { ok, visible }
+//!   windland bar visible    { ok, visible }: you can see the bar, no other window covers it (a
+//!                           fullscreen game behind the window in front, a maximized app). The
+//!                           toasts hang from the bar, or else from the top of the screen.
+//!   windland bar behind     { ok }: puts the toasts in front of it. An open panel brings the bar
+//!                           to the front of everything, where it would take their clicks.
 
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GetAncestor, GetSystemMetrics, GetWindowTextW, SM_CXSCREEN, WindowFromPoint,
+    FindWindowW, GA_ROOT, GetAncestor, GetSystemMetrics, GetWindowTextW, HWND_TOPMOST, SM_CXSCREEN, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, WindowFromPoint,
 };
+use windows_sys::w;
 
 use crate::output;
 
@@ -18,6 +23,7 @@ const MIDDLE: i32 = 28;
 pub fn run(args: &[&str]) {
     match args {
         ["visible"] => println!("{}", serde_json::json!({ "ok": true, "visible": visible() })),
+        ["behind"] => println!("{}", serde_json::json!({ "ok": toasts_in_front() })),
         _ => output::print_error("unknown action"),
     }
 }
@@ -31,4 +37,13 @@ fn visible() -> bool {
         GetWindowTextW(GetAncestor(WindowFromPoint(clock), GA_ROOT), title.as_mut_ptr(), title.len() as i32)
     };
     String::from_utf16_lossy(&title[..length.max(0) as usize]) == TITLE
+}
+
+/// They are always on top already; asking again puts them in front of the others that are.
+fn toasts_in_front() -> bool {
+    // SAFETY: the title ends with a zero, and Windows checks the window itself.
+    unsafe {
+        let toasts = FindWindowW(std::ptr::null(), w!("Zebar - windland / toast"));
+        !toasts.is_null() && SetWindowPos(toasts, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS) != 0
+    }
 }

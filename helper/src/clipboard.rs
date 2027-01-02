@@ -263,6 +263,16 @@ pub fn set_plain(text: &str) -> bool {
     win::set_text(text, false)
 }
 
+/// Goes up with everything that is copied.
+pub fn changes() -> u32 {
+    win::sequence()
+}
+
+/// The files that were copied in Explorer, as they are on the clipboard now.
+pub fn copied_files() -> Vec<std::path::PathBuf> {
+    win::read_files()
+}
+
 fn still_newest() -> bool {
     let owner: u32 = store::read(OWNER_FILE);
     owner == std::process::id() || owner == 0
@@ -304,6 +314,11 @@ fn watch() {
 }
 
 mod win {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use std::path::PathBuf;
+
+    use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
     use windows_sys::Win32::Foundation::{GlobalFree, HANDLE};
     use windows_sys::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
@@ -312,6 +327,7 @@ mod win {
     use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 
     const CF_UNICODETEXT: u32 = 13;
+    const CF_HDROP: u32 = 15;
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(Some(0)).collect()
@@ -382,6 +398,34 @@ mod win {
         .flatten()
     }
 
+    pub fn read_files() -> Vec<PathBuf> {
+        with_clipboard(|| unsafe {
+            // SAFETY: the clipboard is open; its handle is only read, and only while it is.
+            if IsClipboardFormatAvailable(CF_HDROP) == 0 {
+                return Vec::new();
+            }
+            let list = HDROP(GetClipboardData(CF_HDROP).cast());
+            if list.0.is_null() { Vec::new() } else { paths_in(list) }
+        })
+        .unwrap_or_default()
+    }
+
+    /// # Safety
+    /// `list` must be a list of files as Windows makes them, and stay there meanwhile.
+    unsafe fn paths_in(list: HDROP) -> Vec<PathBuf> {
+        // SAFETY: without a buffer it only counts: the files, or the letters of a path. With one
+        // it writes as many letters as fit.
+        unsafe {
+            (0..DragQueryFileW(list, u32::MAX, None))
+                .map(|index| {
+                    let mut path = vec![0u16; DragQueryFileW(list, index, None) as usize + 1];
+                    let length = DragQueryFileW(list, index, Some(&mut path)) as usize;
+                    OsString::from_wide(&path[..length]).into()
+                })
+                .collect()
+        }
+    }
+
     fn global_copy(bytes: &[u8]) -> HANDLE {
         // SAFETY: the allocation is sized for `bytes`; the clipboard owns it after SetClipboardData.
         unsafe {
@@ -419,6 +463,25 @@ mod win {
             true
         })
         .unwrap_or(false)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// As Explorer puts copied files on the clipboard: a header of 20 bytes (where the names
+        /// start, a point, two flags), then the names, with an empty one at the end.
+        #[test]
+        fn reads_the_files_that_explorer_copied() {
+            let names = [r"D:\Mixing\Night Drive.wav", r"C:\Photos\夜.jpg"];
+            let mut bytes: Vec<u8> = [20u32, 0, 0, 0, 1].iter().flat_map(|part| part.to_ne_bytes()).collect();
+            bytes.extend(names.iter().flat_map(|name| wide(name)).chain(Some(0)).flat_map(u16::to_ne_bytes));
+            let handle = global_copy(&bytes);
+            // SAFETY: a list as described above, freed after the last use.
+            let paths = unsafe { paths_in(HDROP(handle.cast())) };
+            unsafe { GlobalFree(handle) };
+            assert_eq!(paths, names.map(PathBuf::from));
+        }
     }
 }
 

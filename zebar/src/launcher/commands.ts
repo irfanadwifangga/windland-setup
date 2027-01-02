@@ -4,6 +4,7 @@ import {
   ClipboardList,
   ClipboardX,
   Download,
+  FileDown,
   FileSearch,
   Gauge,
   GitBranch,
@@ -11,17 +12,22 @@ import {
   History,
   Keyboard,
   LayoutGrid,
+  Lock,
   Maximize2,
   Moon,
+  MoonStar,
   Music,
   OctagonX,
   PackageCheck,
   Pipette,
   Plug,
+  Power,
   QrCode,
   RefreshCw,
+  RotateCcw,
   Save,
   Server,
+  Smartphone,
   StickyNote,
   Timer,
   Volume2,
@@ -29,6 +35,7 @@ import {
 } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { Key, Lang } from '../shared/i18n';
+import { startShare } from '../shared/share';
 import type { Filter } from './filters';
 
 /** Something the launcher does itself. Has one of `query`, `fill`, `filter` and `run`. */
@@ -40,7 +47,7 @@ export interface Command {
   /** What you can type instead of picking it, shown next to its name. */
   says?: string[] | Record<Lang, string[]>;
   /** Types this into the search box, to open one of the lists. */
-  query?: string;
+  query?: string | Record<Lang, string>;
   /** Types its first example, with this part selected: type your own over it. */
   fill?: 'all' | 'number';
   /** Goes to this filter. */
@@ -49,8 +56,12 @@ export interface Command {
   run?: (glazewm: (command: string) => void) => void;
   /** How the GlazeWM command ends that does the same: its shortcut is shown next to the name. */
   binding?: string;
+  /** Windows' own shortcut for it. */
+  shortcut?: string;
   /** See Rankable in search.ts. */
-  deletes?: boolean;
+  risky?: boolean;
+  /** Takes Enter twice; this is said after the first. */
+  confirm?: Key;
 }
 
 const windland = (...args: string[]) => void zebar.shellExec('windland', args).catch(() => {});
@@ -64,7 +75,8 @@ export const COMMANDS: Command[] = [
   // These open one of the launcher's lists (see extras.tsx, files.tsx and qr.tsx).
   { id: 'timer', label: 'launcher.cmd.timer', words: 'timer alarm countdown pengingat reminder jam', icon: Timer, says: { en: ['timer 10m', 'timer 16:00 call'], id: ['timer 10m', 'timer 16:00 rapat'] }, query: 'timer ' },
   { id: 'notes', label: 'launcher.cmd.notes', words: 'note notes catatan catat memo quick', icon: StickyNote, says: { en: ['note buy strings'], id: ['note beli senar'] }, query: 'note ' },
-  { id: 'qr', label: 'launcher.cmd.qr', words: 'qr code kode phone hp scan link kirim send', icon: QrCode, says: ['qr', 'qr :3000'], query: 'qr ' },
+  { id: 'qr', label: 'launcher.cmd.qr', words: 'qr code kode phone hp scan link teks text', icon: QrCode, says: ['qr', 'qr :3000'], query: 'qr ' },
+  { id: 'send', label: 'launcher.cmd.send', words: 'send kirim file phone hp share transfer airdrop', icon: Smartphone, says: { en: ['send', 'send mix'], id: ['kirim', 'kirim mix'] }, query: { en: 'send ', id: 'kirim ' } },
   { id: 'files', label: 'launcher.cmd.files', words: 'file files folder cari find search dokumen document extension ekstensi pdf arke explorer', icon: FileSearch, says: { en: ['.pdf report', '/music'], id: ['.pdf laporan', '/musik'] }, query: '.' },
   { id: 'web', label: 'launcher.cmd.web', words: 'google search cari web youtube yt github gh npm browser', icon: Globe, says: ['g …', 'yt …', 'gh …', 'npm …'], query: 'g ' },
   { id: 'dev', label: 'launcher.cmd.dev', words: 'dev server localhost vite next bun port jalan running', icon: Server, says: ['dev'], query: 'dev ' },
@@ -77,18 +89,28 @@ export const COMMANDS: Command[] = [
   { id: 'updates', label: 'launcher.cmd.updates', words: 'update upgrade winget versi baru app install', icon: PackageCheck, says: ['update'], query: 'update ' },
 
   { id: 'clipboard', label: 'launcher.cmd.clipboard', words: 'clipboard clip paste tempel copy riwayat history', icon: ClipboardList, filter: 'clips' },
-  { id: 'clipboard-clear', label: 'launcher.cmd.clipboardClear', words: 'clipboard clear hapus bersihkan riwayat', icon: ClipboardX, deletes: true, run: () => windland('launcher', 'clips', 'clear') },
+  { id: 'clipboard-clear', label: 'launcher.cmd.clipboardClear', words: 'clipboard clear hapus bersihkan riwayat', icon: ClipboardX, risky: true, run: () => windland('launcher', 'clips', 'clear') },
   // After the launcher has faded out, so the picker's copy of the screen does not show it.
   { id: 'color', label: 'launcher.cmd.color', words: 'color colour warna picker pipet eyedropper hex', icon: Pipette, binding: 'windland pick color', run: () => window.setTimeout(() => windland('pick', 'color'), 200) },
+  // The toast widget shows the QR code (see shared/share.ts).
+  { id: 'receive', label: 'launcher.cmd.receive', words: 'receive terima file phone hp upload foto photo airdrop', icon: FileDown, run: () => startShare('receive') },
   { id: 'quiet', label: 'launcher.cmd.quiet', words: 'quiet tenang dnd focus mute', icon: Moon, binding: 'windland quiet toggle', run: () => windland('quiet', 'toggle') },
-  { id: 'zoom', label: 'launcher.cmd.zoom', words: 'zoom maximize besar fullscreen', icon: Maximize2, binding: 'windland zoom', run: () => windland('zoom') },
+  { id: 'zoom', label: 'launcher.cmd.zoom', words: 'zoom maximize besar kecil full small fullscreen', icon: Maximize2, binding: 'windland zoom', run: () => windland('zoom') },
   { id: 'retile', label: 'launcher.cmd.retile', words: 'retile tile rapikan float', icon: LayoutGrid, binding: 'windland retile', run: () => windland('retile') },
   { id: 'layout-save', label: 'launcher.cmd.layoutSave', words: 'layout save simpan', icon: Save, run: () => windland('layout', 'save') },
   { id: 'layout-restore', label: 'launcher.cmd.layoutRestore', words: 'layout restore pulihkan balikin', icon: History, run: () => windland('layout', 'restore') },
   { id: 'cheatsheet', label: 'launcher.cmd.cheatsheet', words: 'shortcut keys keybindings cheatsheet', icon: Keyboard, binding: 'wm-enable-binding-mode --name cheatsheet', run: glazewm => glazewm('wm-enable-binding-mode --name cheatsheet') },
   { id: 'reload', label: 'launcher.cmd.reload', words: 'reload restart muat ulang glazewm zebar bar', icon: RefreshCw, binding: 'wm-reload-config', run: glazewm => glazewm('wm-reload-config') },
+  { id: 'lock', label: 'launcher.cmd.lock', words: 'lock kunci layar screen', icon: Lock, shortcut: 'win+l', run: () => windland('power', 'lock') },
+  { id: 'sleep', label: 'launcher.cmd.sleep', words: 'sleep tidur suspend standby', icon: MoonStar, risky: true, run: () => windland('power', 'sleep') },
+  { id: 'restart', label: 'launcher.cmd.restart', words: 'restart reboot mulai ulang', icon: RotateCcw, risky: true, confirm: 'launcher.restartAgain', run: () => windland('power', 'restart') },
+  { id: 'shutdown', label: 'launcher.cmd.shutdown', words: 'shutdown shut down power off matikan mati', icon: Power, risky: true, confirm: 'launcher.shutdownAgain', run: () => windland('power', 'shutdown') },
 ];
 
 export function examples({ says = [] }: Command, lang: Lang): string[] {
   return Array.isArray(says) ? says : says[lang];
+}
+
+export function queryOf({ query }: Command, lang: Lang): string | undefined {
+  return typeof query === 'object' ? query[lang] : query;
 }

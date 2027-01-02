@@ -1,0 +1,56 @@
+.claude-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.claude-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}
+
+.claude-refresh:not(:disabled):hover {
+  color: var(--on-surface);
+  background: var(--surface-container-high);
+}
+
+.claude-asking svg {
+  animation: claude-asking 1s linear infinite;
+}
+
+@keyframes claude-asking {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claude-asking svg {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* How much of the limit's time has gone: cut out of the meter. */
+.claude-time {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--on-surface);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.claude-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}

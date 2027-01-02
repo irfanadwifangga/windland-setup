@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AudioLines, CornerDownLeft, FolderGit2, KeyRound, Pin, PinOff, Search, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react';
+import { AudioLines, CornerDownLeft, FolderGit2, KeyRound, Pin, PinOff, Search, Smartphone, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { Window } from 'glazewm';
 import { useProviders } from '../shared/useProviders';
@@ -12,11 +12,15 @@ import { snappy } from '../shared/motion';
 import { GOOD_FIT, highlight, rank, type Ranked } from './search';
 import { AppIcon } from '../shared/exeIcons';
 import { useAnswers } from './answers';
-import { COMMANDS, examples, type Command } from './commands';
+import { COMMANDS, examples, queryOf, type Command } from './commands';
+import { useConfirm } from './confirm';
 import { Filters, nextFilter, type Filter } from './filters';
 import { ago, useExtraModes, type ExtraRow } from './extras';
 import { useFiles } from './files';
+import { Look } from './Look';
+import { isPicture, usePictures, type Pictures } from './pictures';
 import { useQr } from './qr';
+import { sendWords, useSend } from './send';
 import { onBlur, placeLauncher, takeFocus } from './launcherWindow';
 
 /** GlazeWM binding mode that Alt+Space turns on; the launcher turns it off at once. */
@@ -131,7 +135,7 @@ type Item =
   | { kind: 'note'; key: string; title: string; keywords: string; note: NoteEntry }
   | ExtraRow
   | { kind: 'window'; key: string; title: string; keywords: string; window: Window; workspace: string; icon: string | null }
-  | { kind: 'command'; key: string; title: string; keywords: string; deletes?: boolean; command: Command };
+  | { kind: 'command'; key: string; title: string; keywords: string; risky?: boolean; command: Command };
 
 /** The filters that list one kind of thing. */
 const FILTER_KINDS: Partial<Record<Filter, Item['kind']>> = { apps: 'app', files: 'project', windows: 'window', tools: 'command' };
@@ -143,6 +147,9 @@ const PLACEHOLDERS: Record<Filter, Key> = {
   clips: 'launcher.clipsPlaceholder',
   tools: 'launcher.toolsPlaceholder',
 };
+
+/** The key held down with Enter. */
+type How = 'plain' | 'shift' | 'ctrl';
 
 /** Usage keys only allow a few characters (see `windland launcher used`). */
 const usageName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 80) || 'x';
@@ -175,6 +182,7 @@ export function Launcher() {
   const noteMode = takesWords && noteQuery !== null;
   const noteText = noteQuery?.[1].trim() ?? '';
   const notify = useCallback((text: string, ok: boolean) => setNotice({ text, ok }), []);
+  const isConfirmed = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   /** How much of the next text in the search box to select, from its start. */
   const select = useRef(0);
@@ -273,6 +281,7 @@ export function Launcher() {
       setQuery('');
       setSelected(0);
       setFilter('all');
+      setNotice(null);
       if (refocus && previous.current) runGlaze(`focus --container-id ${previous.current}`);
       // Let the card fade out before the window leaves the screen.
       window.setTimeout(() => {
@@ -283,11 +292,15 @@ export function Launcher() {
   );
 
   const isFree = takesWords && !portMode && !noteMode;
-  const lists = useExtraModes(query, isFree, { t, locale, close, setQuery, notify });
-  const qr = useQr(query, isFree && !lists, { t, close });
-  const answers = useAnswers(query, isFree && !lists && !qr, { t, locale, close });
-  const files = useFiles(query, filter === 'files' || (isFree && !lists && !qr && !answers.mode), { t, close, filter });
-  const extra = lists ?? qr ?? answers.mode ?? files.mode;
+  const toSend = isFree ? sendWords(query) : null;
+  const lists = useExtraModes(query, isFree && toSend === null, { t, locale, close, setQuery, notify });
+  const qr = useQr(query, isFree && toSend === null && !lists, { t, close });
+  const answers = useAnswers(query, isFree && toSend === null && !lists && !qr, { t, locale, close });
+  const files = useFiles(toSend ?? query, filter === 'files' || (isFree && !lists && !qr && !answers.mode), { t, close, filter: toSend === null ? filter : 'files' });
+  const send = useSend(toSend, files, { t, close });
+  const extra = send ?? lists ?? qr ?? answers.mode ?? files.mode;
+  const wantedPictures = extra ? extra.pictures : files.pictures;
+  const pictures = usePictures(wantedPictures ?? [], open);
 
   const show = useCallback(async () => {
     const focused = glazewm?.focusedContainer;
@@ -353,7 +366,7 @@ export function Launcher() {
     }
     const iconFor = (process: string) => apps.find(app => loose(app.name).startsWith(loose(process)) && loose(process).length > 2)?.icon ?? null;
     const everything = [
-      ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, deletes: command.deletes, command })),
+      ...COMMANDS.map<Item>(command => ({ kind: 'command', key: `cmd:${command.id}`, title: t(command.label), keywords: `windland ${command.words}`, risky: command.risky, command })),
       ...windows.map<Item>(({ window, workspace }) => ({
         kind: 'window',
         key: `win:${usageName(window.processName ?? '')}`,
@@ -405,7 +418,7 @@ export function Launcher() {
     // Nothing typed: what was used most lately, the newest projects, then the open windows.
     // With a filter on, everything of that kind.
     const used = items
-      .filter(item => item.kind !== 'window' && item.kind !== 'project' && !(item.kind === 'command' && item.deletes) && (usage[item.key] ?? 0) > 0)
+      .filter(item => item.kind !== 'window' && item.kind !== 'project' && !(item.kind === 'command' && item.risky) && (usage[item.key] ?? 0) > 0)
       .sort((a, b) => (usage[b.key] ?? 0) - (usage[a.key] ?? 0))
       .slice(0, MAX_RECENT);
     const only = (kind: Item['kind']) => items.filter(item => item.kind === kind);
@@ -454,22 +467,22 @@ export function Launcher() {
   }, [clips]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enter that came before the files did (see onKeyDown). Typing on or closing drops it.
-  const early = useRef<{ shift: boolean } | null>(null);
+  const early = useRef<{ how: How } | null>(null);
   useEffect(() => {
     setSelected(0);
     early.current = null;
   }, [query, filter]);
   useEffect(() => {
     if (!early.current || files.searching) return;
-    const { shift } = early.current;
+    const { how } = early.current;
     early.current = null;
-    if (!onlySimilar(rows[0])) enter(rows[0], shift);
+    if (!onlySimilar(rows[0])) enter(rows[0], how);
   }, [files.searching, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // All the way up for the first row: its heading is above it.
     if (selected === 0) listRef.current?.scrollTo({ top: 0 });
     else listRef.current?.querySelector<HTMLElement>(`[data-index="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [selected, query, filter]);
+  }, [selected, query, filter, notice]); // a notice makes the list shorter
 
   function pick(item: Item) {
     switch (item.kind) {
@@ -532,14 +545,19 @@ export function Launcher() {
         break;
       case 'command': {
         const { command } = item;
+        if (command.confirm && !isConfirmed(item.key)) {
+          setNotice({ text: t(command.confirm), ok: false });
+          break;
+        }
         void runScript('launcher', ['used', item.key]).catch(() => {});
         const [example = ''] = examples(command, lang);
+        const query = queryOf(command, lang);
         if (command.fill) {
           setQuery(example);
           // Selected, to type your own over it: all of it, or only the number.
           select.current = command.fill === 'all' ? example.length : (example.match(/^[\d.,]+/)?.[0].length ?? 0);
-        } else if (command.query) {
-          setQuery(command.query);
+        } else if (query) {
+          setQuery(query);
         } else if (command.filter) {
           setQuery('');
           setFilter(command.filter);
@@ -572,18 +590,20 @@ export function Launcher() {
       .catch(() => {});
   }
 
-  /** Enter on a row; with shift its other action, when it has one. */
-  function enter(row: Ranked<Item> | undefined, shift: boolean) {
+  /** Enter on a row; with shift or ctrl its other actions, when it has them. */
+  function enter(row: Ranked<Item> | undefined, how: How) {
     if (!row) return;
-    if (shift && row.item.kind === 'extra') (row.item.alt ?? row.item.run)();
-    else if (shift && row.item.kind === 'clip') togglePin(row.item.clip);
-    else pick(row.item);
+    const { item } = row;
+    if (item.kind === 'extra') ({ plain: item.run, shift: item.alt ?? item.run, ctrl: item.send ?? item.run })[how]();
+    else if (how === 'shift' && item.kind === 'clip') togglePin(item.clip);
+    else pick(item);
   }
 
   /** The small button on the selected row. */
   function rowButton(item: Item): RowButton | undefined {
     if (item.kind === 'note') return { icon: Trash2, label: t('launcher.deleteNote'), isDelete: true, run: () => deleteNote(item.note) };
     if (item.kind === 'extra' && item.remove) return { icon: Trash2, label: t('launcher.deleteNote'), isDelete: true, run: item.remove };
+    if (item.kind === 'extra' && item.send) return { icon: Smartphone, label: t('launcher.sendToPhone'), run: item.send };
     if (item.kind === 'clip' && !item.clip.secret) {
       const isPinned = item.clip.pinned === true;
       return { icon: isPinned ? PinOff : Pin, label: t(isPinned ? 'launcher.unpin' : 'launcher.pin'), run: () => togglePin(item.clip) };
@@ -592,10 +612,17 @@ export function Launcher() {
   }
 
   const picked = rows[selected]?.item;
+  // The selected file beside the list, where there are pictures to tell them apart by. Always when
+  // something is sent, so the list keeps its width while you type.
+  const showsLook =
+    wantedPictures !== undefined &&
+    rows.length > 0 &&
+    (toSend !== null || rows.some(({ item }) => item.kind === 'extra' && item.files?.some(file => isPicture(file) || pictures[file.id])));
   const pinHints =
     picked?.kind === 'clip' && !picked.clip.secret ? [{ keys: ['⇧', '↵'], label: t(picked.clip.pinned ? 'launcher.unpin' : 'launcher.pin') }] : [];
   // Files under the results of a plain text bring their own keys.
-  const hints = extra?.hints ?? (picked?.kind === 'extra' && picked.alt ? files.hints : pinHints);
+  const sendHints = picked?.kind === 'extra' && picked.send ? [{ keys: ['ctrl', '↵'], label: t('launcher.sendToPhone') }] : [];
+  const hints = [...(extra?.hints ?? (picked?.kind === 'extra' && picked.alt ? files.hints : pinHints)), ...sendHints];
 
   function onKeyDown(event: KeyboardEvent) {
     const move = (by: number) => {
@@ -622,8 +649,9 @@ export function Launcher() {
       event.preventDefault();
       // Still looking for files, and what is on top only looks a bit like the text: the first
       // file is what you mean, so wait for it instead of opening something else.
-      if (files.searching && selected === 0 && onlySimilar(rows[0])) early.current = { shift: event.shiftKey };
-      else enter(rows[selected], event.shiftKey);
+      const how = event.ctrlKey ? 'ctrl' : event.shiftKey ? 'shift' : 'plain';
+      if (files.searching && selected === 0 && onlySimilar(rows[0])) early.current = { how };
+      else enter(rows[selected], how);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       if (query) setQuery('');
@@ -666,36 +694,45 @@ export function Launcher() {
               <kbd className="launcher-kbd">esc</kbd>
             </div>
             <Filters filter={filter} onPick={setFilter} />
-            <div className="launcher-list" ref={listRef} role="listbox">
-              {notice && <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`}>{notice.text}</div>}
-              {picked?.kind === 'extra' && picked.preview}
-              {rows.length === 0 && (
-                <div className="launcher-empty">
-                  {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? files.empty : t('launcher.start')}
-                </div>
-              )}
-              {sections.map(section => (
-                <div key={section.title ?? 'results'} className="launcher-section">
-                  {section.title && section.rows.length > 0 && <div className="launcher-section-title">{section.title}</div>}
-                  {section.rows.map(row => {
-                    index += 1;
-                    const i = index;
-                    return (
-                      <Row
-                        key={row.item.key + (row.item.kind === 'window' ? row.item.window.id : '')}
-                        row={row}
-                        index={i}
-                        selected={i === selected}
-                        onHover={() => setSelected(i)}
-                        onPick={() => pick(row.item)}
-                        button={i === selected ? rowButton(row.item) : undefined}
-                        hint={row.item.kind === 'command' ? <CommandHint command={row.item.command} bindings={bindings} all={filter === 'tools'} /> : undefined}
-                        oneLine={filter === 'tools' && row.item.kind === 'command'}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
+            {/* Above the list, not in it: there it would scroll out of sight. */}
+            {notice && (
+              <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`} role="status">
+                {notice.text}
+              </div>
+            )}
+            <div className="launcher-body">
+              <div className="launcher-list" ref={listRef} role="listbox">
+                {picked?.kind === 'extra' && picked.preview}
+                {rows.length === 0 && (
+                  <div className="launcher-empty">
+                    {extra ? extra.empty : portMode ? t('launcher.noPorts') : noteMode ? t('launcher.noNotes') : query ? files.empty : t('launcher.start')}
+                  </div>
+                )}
+                {sections.map(section => (
+                  <div key={section.title ?? 'results'} className="launcher-section">
+                    {section.title && section.rows.length > 0 && <div className="launcher-section-title">{section.title}</div>}
+                    {section.rows.map(row => {
+                      index += 1;
+                      const i = index;
+                      return (
+                        <Row
+                          key={row.item.key + (row.item.kind === 'window' ? row.item.window.id : '')}
+                          row={row}
+                          index={i}
+                          pictures={pictures}
+                          selected={i === selected}
+                          onHover={() => setSelected(i)}
+                          onPick={() => pick(row.item)}
+                          button={i === selected ? rowButton(row.item) : undefined}
+                          hint={row.item.kind === 'command' ? <CommandHint command={row.item.command} bindings={bindings} all={filter === 'tools'} /> : undefined}
+                          oneLine={filter === 'tools' && row.item.kind === 'command'}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+              {showsLook && <Look row={picked?.kind === 'extra' ? picked : undefined} pictures={pictures} />}
             </div>
             <div className="launcher-foot">
               <span>
@@ -744,7 +781,7 @@ interface RowButton {
 /** What to type for a command, or its shortcut. The Tools list shows every example, other lists the first. */
 function CommandHint({ command, bindings, all }: { command: Command; bindings: KeyItem[]; all: boolean }) {
   const { lang } = useLang();
-  const shortcut = command.binding && bindings.find(item => item.commands[0]?.endsWith(command.binding!))?.keys[0];
+  const shortcut = command.shortcut ?? (command.binding && bindings.find(item => item.commands[0]?.endsWith(command.binding!))?.keys[0]);
   return (
     <span className="launcher-hint">
       {examples(command, lang)
@@ -762,6 +799,7 @@ function CommandHint({ command, bindings, all }: { command: Command; bindings: K
 function Row({
   row,
   index,
+  pictures,
   selected,
   onHover,
   onPick,
@@ -771,6 +809,7 @@ function Row({
 }: {
   row: Ranked<Item>;
   index: number;
+  pictures: Pictures;
   selected: boolean;
   onHover: () => void;
   onPick: () => void;
@@ -794,7 +833,8 @@ function Row({
     subtitle = t('launcher.kindPort', { pid: item.entry.pid, address: item.entry.address });
     action = t('launcher.kill');
   } else if (item.kind === 'extra') {
-    icon = item.icon;
+    const pictured = item.files?.find(file => pictures[file.id]);
+    icon = pictured ? <img className="launcher-thumb" src={pictures[pictured.id]} alt="" /> : item.icon;
     subtitle = item.subtitle;
     action = item.action;
   } else if (item.kind === 'note-new') {

@@ -6,6 +6,11 @@ import base from './vite.config';
 export default mergeConfig(
   base,
   defineConfig({
-    resolve: { alias: { zebar: resolve(import.meta.dirname, 'preview/zebar-mock.ts') } },
+    resolve: {
+      alias: {
+        zebar: resolve(import.meta.dirname, 'preview/zebar-mock.ts'),
+        '@tauri-apps/api/event': resolve(import.meta.dirname, 'preview/events-mock.ts'),
+      },
+    },
   }),
 );

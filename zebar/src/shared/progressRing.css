@@ -1,0 +1,18 @@
+.progress-ring {
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.progress-ring circle {
+  fill: none;
+}
+
+.progress-ring-track {
+  stroke: var(--outline-variant);
+}
+
+.progress-ring-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}

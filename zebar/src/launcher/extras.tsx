@@ -1,19 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Archive,
-  AudioLines,
   CircleCheck,
   CircleDashed,
   CircleMinus,
   CircleX,
-  File,
-  FileText,
-  Film,
-  Folder,
   GitBranch,
-  Image,
   LoaderCircle,
-  Package,
   Speaker,
   Search,
   PackageCheck,
@@ -21,13 +13,18 @@ import {
   Server,
   Timer,
   Volume2,
+  type LucideIcon,
 } from 'lucide-react';
+import { fileIcon } from '../shared/fileKinds';
+import { fileSize } from '../shared/fileSize';
+import { toHex } from '../shared/hex';
 import { runScript } from '../shared/scripts';
 import { formatDuration, formatLeft, parseTimer } from '../shared/duration';
-import type { Key, useLang } from '../shared/i18n';
+import { startShare } from '../shared/share';
+import type { Key, Translate } from '../shared/i18n';
 import { AppIcon } from '../shared/exeIcons';
-
-type Translate = ReturnType<typeof useLang>['t'];
+import { useConfirm } from './confirm';
+import { mayHavePicture, type RowFile } from './pictures';
 
 /**
  * A row of one of the launcher's extra lists (timers, downloads, running apps, sound outputs,
@@ -47,10 +44,14 @@ export interface ExtraRow {
   action: string;
   /** Shown big above the list while this row is selected (a QR code). */
   preview?: ReactNode;
+  /** The files it stands for: what they look like shows in the row, and beside the list (Look.tsx). */
+  files?: RowFile[];
   /** Enter. */
   run: () => void;
   /** shift+enter. */
   alt?: () => void;
+  /** ctrl+enter or the phone button: sends the file to a phone. */
+  send?: () => void;
   /** shift+del or the trash button. */
   remove?: () => void;
 }
@@ -61,6 +62,8 @@ export interface ExtraMode {
   empty: string;
   /** Footer hints besides move / pick. */
   hints: { keys: string[]; label: string }[];
+  /** A list of files: which pictures to ask for (usePictures). */
+  pictures?: string[];
 }
 
 interface Context {
@@ -86,9 +89,6 @@ const WEB: [RegExp, string, string][] = [
   [/^\s*gh\s+([\s\S]+)$/i, 'github', 'GitHub'],
   [/^\s*npm\s+([\s\S]+)$/i, 'npm', 'npm'],
 ];
-/** Seconds a first Enter on "kill" waits for the second one. */
-const KILL_CONFIRM_MS = 4000;
-
 type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci' | 'updates' | 'repos' | 'dev' | 'web';
 
 export function modeOf(query: string): { name: ModeName; text: string; engine?: [string, string] } | null {
@@ -119,7 +119,7 @@ interface TimerEntry {
   ends: number;
   seconds: number;
 }
-interface DownloadEntry {
+export interface DownloadEntry {
   id: string;
   name: string;
   kind: string;
@@ -185,7 +185,6 @@ interface Lists {
 }
 
 const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
-export const toHex = (text: string) => Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
 /** Puts a text of the launcher's own on the clipboard, for you to paste. */
 export const copyText = (text: string) => void runScript('launcher', ['copy-text', toHex(text)]).catch(() => {});
 const plain = (text: string) => text.toLowerCase();
@@ -199,25 +198,7 @@ export function ago(at: number, t: Translate) {
   return t('launcher.agoDay', { n: Math.floor(seconds / 86_400) });
 }
 
-export function size(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-}
-
-export const FILE_ICONS: Record<string, typeof File> = {
-  audio: AudioLines,
-  archive: Archive,
-  image: Image,
-  video: Film,
-  document: FileText,
-  project: AudioLines,
-  program: Package,
-  folder: Folder,
-};
-
-const CI_ICONS: Record<string, typeof File> = {
+const CI_ICONS: Record<string, LucideIcon> = {
   success: CircleCheck,
   failure: CircleX,
   cancelled: CircleMinus,
@@ -232,7 +213,7 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
   const [lists, setLists] = useState<Lists>(EMPTY);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const armed = useRef<{ name: string; at: number } | null>(null);
+  const isConfirmed = useConfirm();
 
   const load = useCallback(async (name: ModeName) => {
     if (name === 'web') return;
@@ -458,14 +439,15 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
         const rows = lists.downloads
           .filter(file => !find || plain(file.name).includes(find))
           .map<ExtraRow>(file => {
-            const Icon = FILE_ICONS[file.kind] ?? File;
+            const Icon = fileIcon(file.kind);
             return {
               kind: 'extra',
               key: `dl:${file.id}`,
               title: file.name,
               keywords: '',
               icon: <Icon size={18} />,
-              subtitle: file.kind === 'folder' ? t('launcher.kindDownloadFolder', { ago: ago(file.modified, t) }) : t('launcher.kindDownload', { size: size(file.size), ago: ago(file.modified, t) }),
+              files: [file],
+              subtitle: file.kind === 'folder' ? t('launcher.kindDownloadFolder', { ago: ago(file.modified, t) }) : t('launcher.kindDownload', { size: fileSize(file.size), ago: ago(file.modified, t) }),
               action: t('launcher.open'),
               run: () => {
                 close(false);
@@ -475,6 +457,13 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
                 close(false);
                 void runScript('launcher', ['download', 'show', file.id]).catch(() => {});
               },
+              send:
+                file.kind === 'folder'
+                  ? undefined
+                  : () => {
+                      close(true);
+                      startShare('send', 'download', file.id);
+                    },
             };
           });
         return {
@@ -482,6 +471,7 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
           rows,
           empty: loading ? t('launcher.loading') : t('launcher.noDownloads'),
           hints: [{ keys: ['⇧', '↵'], label: t('launcher.showInFolder') }],
+          pictures: lists.downloads.some(mayHavePicture) ? ['downloads'] : undefined,
         };
       }
 
@@ -501,13 +491,7 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
               action: t('launcher.forceClose'),
               run: () => {
                 // Two Enters: a typo should not close the wrong app.
-                const last = armed.current;
-                if (!last || last.name !== app.name || Date.now() - last.at > KILL_CONFIRM_MS) {
-                  armed.current = { name: app.name, at: Date.now() };
-                  notify(t('launcher.killConfirm', { name: label }), false);
-                  return;
-                }
-                armed.current = null;
+                if (!isConfirmed(app.name)) return notify(t('launcher.killConfirm', { name: label }), false);
                 after(runScript<{ ok: boolean; error?: string }>('launcher', ['killapp', app.name]), result => {
                   const outcome = result as { ok: boolean; error?: string };
                   notify(outcome.ok ? t('launcher.killedApp', { name: label }) : t('launcher.killAppFailed', { name: label, reason: outcome.error ?? '' }), outcome.ok);
@@ -571,5 +555,5 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
         return { title: t('launcher.ci'), rows, empty: loading ? t('launcher.ciLoading') : t('launcher.noCi'), hints: [] };
       }
     }
-  }, [mode?.name, mode?.text, mode?.engine?.[0], lists, loading, now, t, locale, close, setQuery, notify, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode?.name, mode?.text, mode?.engine?.[0], lists, loading, now, t, locale, close, setQuery, notify, isConfirmed, load]); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -2,9 +2,12 @@ import { LogicalPosition, LogicalSize } from '@tauri-apps/api/dpi';
 import * as zebar from 'zebar';
 import { hideFromTaskSwitcher } from '../bar/panelWindow';
 
-/** The launcher window: the card plus room for its shadow. */
-export const LAUNCHER_WIDTH = 720;
-export const LAUNCHER_HEIGHT = 600;
+/** Around the card, for its shadow: one that reaches the edge of the window is cut off there. */
+const LAUNCHER_ROOM = { top: 20, side: 40, bottom: 44 };
+const LAUNCHER_WIDTH = 680 + LAUNCHER_ROOM.side * 2;
+const LAUNCHER_HEIGHT = 560 + LAUNCHER_ROOM.top + LAUNCHER_ROOM.bottom;
+/** Where the card starts, as a part of the screen's height. */
+const FROM_TOP = 0.17;
 
 function tauriWindow() {
   try {
@@ -15,7 +18,7 @@ function tauriWindow() {
 }
 
 /**
- * Open: centred, a sixth of the way down the screen. Closed: just below the screen, like the
+ * Open: centred, the card a sixth of the way down the screen. Closed: just below the screen, like the
  * toast window with no toasts, so it never takes clicks. Moving is faster than creating the
  * window on every Alt+Space.
  */
@@ -23,7 +26,7 @@ export async function placeLauncher(open: boolean) {
   const win = tauriWindow();
   if (!win) return;
   const x = Math.round((window.screen.width - LAUNCHER_WIDTH) / 2);
-  const y = open ? Math.round(window.screen.height * 0.16) : window.screen.height + 10;
+  const y = open ? Math.round(window.screen.height * FROM_TOP) - LAUNCHER_ROOM.top : window.screen.height + 10;
   try {
     await win.setSize(new LogicalSize(LAUNCHER_WIDTH, LAUNCHER_HEIGHT));
     await win.setPosition(new LogicalPosition(x, y));

@@ -42,7 +42,9 @@ window_effects:
       color: "#313244"
 
 window_behavior:
-  initial_state: "tiling"
+  # Apps open full: alone, filling the screen below the bar (`windland windows watch`, which the bar
+  # starts). alt+v tiles one. With "tiling" here, every app opens as a tile.
+  initial_state: "floating"
   state_defaults:
     floating:
       centered: true
@@ -79,8 +81,8 @@ window_rules:
     match:
       - window_class: { regex: "^(UnityWndClass|UnrealWindow)$" }
 
-  # Open floating instead of tiled: utilities, launchers and apps with their own layout.
-  # They can still be tiled with alt+v, or zoomed below the bar with alt+f.
+  # Open at their own size instead of full: utilities, launchers and apps with their own layout.
+  # They can still be tiled with alt+v, or made full with alt+f.
   # Names are process names without .exe (check with: glazewm query windows).
   - commands: ["set-floating --centered"]
     match:
@@ -88,6 +90,7 @@ window_rules:
       - window_process: { equals: "ApplicationFrameHost" }
         window_title: { regex: "^(Calculator|Kalkulator)$" }
       - window_title: { regex: "^Task Manager$" }
+      - window_process: { equals: "SnippingTool" }
       - window_process: { regex: "^MSPCManager" } # Microsoft PC Manager
       - window_process: { regex: "^(steam|steamwebhelper)$" } # Steam
       - window_process: { regex: "^(HYP|HoYoPlay)$" } # HoYoPlay launcher
@@ -155,13 +158,14 @@ keybindings:
     bindings: ["alt+shift+j", "alt+shift+down"]
 
   # --- Window state ---
+  # Full <-> tiled. Only tiles share the screen; what is not tiled stays behind them, or in front.
   - commands: ["toggle-floating --centered"]
     bindings: ["alt+v"]
-  # Zoom: the focused window alone, below the bar; other windows stay open. Again = back to tiling.
+  # Full <-> small; on a tile: full, and back.
   - commands: ['shell-exec --hide-window windland zoom']
     bindings: ["alt+f"]
-  # Tile every floating window on this workspace (alt+f / alt+v / opened floating); apps floated
-  # by a window rule above (WezTerm, Steam, ...) stay. Press again to float them back.
+  # Tile every app on this workspace; the ones in a window rule above (WezTerm, Steam, ...) and
+  # dialogs stay. Again = back to how they were.
   # prettier-ignore
   - commands: ['shell-exec --hide-window windland retile']
     bindings: ["alt+shift+v"]

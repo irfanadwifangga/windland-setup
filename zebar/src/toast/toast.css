@@ -13,6 +13,8 @@
 .toast-drawer {
   --corner: 22px;
   position: relative;
+  /* A file card that is done gets small; the window follows at the end of this (Toasts.tsx). */
+  transition: width 0.32s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .toast-list {
@@ -25,6 +27,11 @@
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
+}
+
+/* Once it is there, its top stays where it is. */
+.toast-in {
+  justify-content: flex-start;
 }
 
 .toast-content {

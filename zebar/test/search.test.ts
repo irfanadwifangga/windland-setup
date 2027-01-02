@@ -3,13 +3,13 @@ import { rank } from '../src/launcher/search';
 
 const order = (query: string, usage: Record<string, number> = {}) => {
   const items = [
-    { key: 'cmd:clear', title: 'Clear clipboard history', deletes: true },
+    { key: 'cmd:clear', title: 'Clear clipboard history', risky: true },
     { key: 'cmd:list', title: 'Clipboard history' },
   ];
   return rank(items, query, usage).map(row => row.item.key);
 };
 
-describe('a command that deletes something', () => {
+describe('a command that is hard to undo', () => {
   test('comes after one that fits as well', () => {
     expect(order('history')).toEqual(['cmd:list', 'cmd:clear']);
     expect(order('clip')).toEqual(['cmd:list', 'cmd:clear']);

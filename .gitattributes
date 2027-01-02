@@ -12,3 +12,4 @@ zebar/dist/** -diff linguist-generated
 
 *.png binary
 *.ico binary
+*.bin binary

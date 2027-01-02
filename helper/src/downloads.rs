@@ -61,8 +61,19 @@ pub fn run(args: &[&str]) {
     }
 }
 
+/// The one with this id, to send it to a phone (share.rs).
+pub fn listed(id: &str) -> Result<PathBuf, String> {
+    let file = list(&folder()).into_iter().find(|file| file.id == id).ok_or("that file is no longer in Downloads")?;
+    if file.path.is_dir() { Err("share-folder".into()) } else { Ok(file.path) }
+}
+
+/// All of them, with their ids (pictures.rs).
+pub fn all_listed() -> Vec<(String, PathBuf)> {
+    list(&folder()).into_iter().map(|file| (file.id, file.path)).collect()
+}
+
 /// Windows' Downloads folder (it can be moved), else %USERPROFILE%\Downloads.
-fn folder() -> PathBuf {
+pub fn folder() -> PathBuf {
     known_folder().unwrap_or_else(|| PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Downloads"))
 }
 
@@ -105,7 +116,7 @@ fn list(folder: &Path) -> Vec<Download> {
     files
 }
 
-fn id_for(path: &Path) -> String {
+pub fn id_for(path: &Path) -> String {
     let mut hasher = DefaultHasher::new();
     path.to_string_lossy().to_lowercase().hash(&mut hasher);
     format!("{:016x}", hasher.finish())
@@ -125,7 +136,7 @@ pub fn kind_of(name: &str) -> &'static str {
     match extension(name).as_str() {
         "wav" | "mp3" | "flac" | "ogg" | "m4a" | "aif" | "aiff" | "opus" | "aac" | "mid" | "midi" => "audio",
         "zip" | "rar" | "7z" | "tar" | "gz" | "xz" => "archive",
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "psd" | "ico" => "image",
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "psd" | "ico" | "heic" | "avif" | "tif" | "tiff" => "image",
         "mp4" | "mkv" | "mov" | "webm" | "avi" => "video",
         "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "csv" => "document",
         "flp" | "als" | "ptx" | "rpp" => "project",

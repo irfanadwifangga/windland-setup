@@ -26,8 +26,8 @@ struct Adapter {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Address {
-    ip: Ipv4Addr,
-    kind: &'static str,
+    pub ip: Ipv4Addr,
+    pub kind: &'static str,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -56,7 +56,12 @@ fn addresses(mut adapters: Vec<Adapter>) -> Vec<Address> {
 
 pub fn print(port: &str) {
     let Ok(port) = port.parse::<u16>() else { return output::print_error("bad port") };
-    println!("{}", serde_json::json!({ "ok": true, "addresses": addresses(adapters()), "reach": ports::reach_now(port) }));
+    println!("{}", serde_json::json!({ "ok": true, "addresses": here(), "reach": ports::reach_now(port) }));
+}
+
+/// Where a phone finds this PC now.
+pub fn here() -> Vec<Address> {
+    addresses(adapters())
 }
 
 /// Every IPv4 address of a cable or Wi-Fi adapter that is connected; empty when Windows gives none.

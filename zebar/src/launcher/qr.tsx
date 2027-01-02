@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { QrCode } from 'lucide-react';
-import { encode } from 'uqr';
+import { QrPicture } from '../shared/QrPicture';
 import { runScript } from '../shared/scripts';
-import { useLang, type Key } from '../shared/i18n';
+import type { Key, Translate } from '../shared/i18n';
 import { copyText, type ExtraMode, type ExtraRow } from './extras';
-
-type Translate = ReturnType<typeof useLang>['t'];
 
 /**
  * A QR code to open something on the phone:
@@ -82,7 +80,7 @@ export function useQr(query: string, enabled: boolean, { t, close }: { t: Transl
       keywords: '',
       icon: <QrCode size={18} />,
       subtitle,
-      preview: <QrPicture text={content} />,
+      preview: <QrPicture text={content} label={t('launcher.qr')} className="launcher-qr" />,
       // What is on the clipboard already needs no copying.
       action: t(isCopied ? 'launcher.done' : 'launcher.copy'),
       run: () => {
@@ -108,41 +106,4 @@ export function useQr(query: string, enabled: boolean, { t, close }: { t: Transl
     if (!copied.text) return mode([], t('launcher.qrHint'));
     return isTooLong(copied.text) ? mode([], t('launcher.qrTooLong')) : mode([row(copied.text, t('launcher.qrCopied'), true)]);
   }, [text, port, copied, lan, t, close]);
-}
-
-/** Empty squares around the code: scanners need four. */
-const BORDER = 4;
-/** About this wide, in pixels. */
-const WIDTH = 232;
-const MIN_SQUARE = 3;
-
-function QrPicture({ text }: { text: string }) {
-  const { t } = useLang();
-  const { path, squares } = useMemo(() => {
-    const { data, size } = encode(text, { border: 0, boostEcc: true });
-    // One strip for each run of dark squares.
-    const strips = data.flatMap((row, y) =>
-      row.flatMap((dark, x) => {
-        if (!dark || row[x - 1]) return [];
-        const end = row.indexOf(false, x);
-        return `M${x} ${y}h${(end === -1 ? size : end) - x}v1H${x}z`;
-      }),
-    );
-    return { path: strips.join(''), squares: size + 2 * BORDER };
-  }, [text]);
-  // Whole pixels for each square, so they all come out even and sharp.
-  const width = squares * Math.max(MIN_SQUARE, Math.floor(WIDTH / squares));
-  return (
-    <svg
-      className="launcher-qr"
-      width={width}
-      height={width}
-      viewBox={`${-BORDER} ${-BORDER} ${squares} ${squares}`}
-      shapeRendering="crispEdges"
-      role="img"
-      aria-label={t('launcher.qr')}
-    >
-      <path d={path} />
-    </svg>
-  );
 }

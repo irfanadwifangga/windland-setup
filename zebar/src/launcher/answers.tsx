@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import { Calculator } from 'lucide-react';
-import type { useLang } from '../shared/i18n';
+import type { Translate } from '../shared/i18n';
 import { answers, type Answer } from './calc/answers';
 import { formatNumber, readings } from './calc/numbers';
 import { noteLengths, type NoteLength } from './calc/tempo';
 import { copyText, type ExtraMode, type ExtraRow } from './extras';
-
-type Translate = ReturnType<typeof useLang>['t'];
 
 /** Milliseconds, as precise as a delay or a reverb takes them. */
 const MS_DECIMALS = 2;

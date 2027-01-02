@@ -11,6 +11,16 @@ pub struct Rect {
     pub height: i32,
 }
 
+impl Rect {
+    /// Whether it hides most of `area`: also one that was made a little smaller by hand.
+    pub fn covers(&self, area: Rect) -> bool {
+        let width = (self.x + self.width).min(area.x + area.width) - self.x.max(area.x);
+        let height = (self.y + self.height).min(area.y + area.height) - self.y.max(area.y);
+        let hidden = i64::from(width.max(0)) * i64::from(height.max(0));
+        hidden * 10 >= i64::from(area.width) * i64::from(area.height) * 8
+    }
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Node {
@@ -28,9 +38,13 @@ pub struct Node {
     pub process_name: Option<String>,
     pub class_name: Option<String>,
     pub title: Option<String>,
+    /// Windows only: its HWND.
+    pub handle: isize,
     pub has_focus: bool,
     pub state: Option<WindowState>,
     pub children: Vec<Node>,
+    /// Ids of the children, the one used last first.
+    pub child_focus_order: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -65,6 +79,17 @@ impl Node {
             return vec![self];
         }
         self.children.iter().flat_map(|child| child.windows()).collect()
+    }
+
+    /// The same, the one used last first.
+    pub fn windows_by_focus(&self) -> Vec<&Node> {
+        if self.is_window() {
+            return vec![self];
+        }
+        let place = |child: &Node| self.child_focus_order.iter().position(|id| *id == child.id).unwrap_or(usize::MAX);
+        let mut children: Vec<&Node> = self.children.iter().collect();
+        children.sort_by_key(|child| place(child));
+        children.iter().flat_map(|child| child.windows_by_focus()).collect()
     }
 
     /// "WezTerm (1a2b3c4d)", for log lines.
@@ -104,5 +129,33 @@ mod tests {
         assert_eq!(ids, ["a", "b", "c"]);
         assert!(workspace.contains("c"));
         assert!(!workspace.contains("d"));
+    }
+
+    #[test]
+    fn sorts_windows_by_when_they_were_used() {
+        let split = Node {
+            id: "s".into(),
+            kind: "split".into(),
+            children: vec![window("b"), window("c")],
+            child_focus_order: vec!["c".into(), "b".into()],
+            ..Default::default()
+        };
+        let workspace = Node {
+            kind: "workspace".into(),
+            children: vec![window("a"), split],
+            child_focus_order: vec!["s".into(), "a".into()],
+            ..Default::default()
+        };
+        let ids: Vec<&str> = workspace.windows_by_focus().iter().map(|w| w.id.as_str()).collect();
+        assert_eq!(ids, ["c", "b", "a"]);
+    }
+
+    #[test]
+    fn knows_what_covers_an_area() {
+        let area = Rect { x: 8, y: 56, width: 1904, height: 1016 };
+        assert!(area.covers(area));
+        assert!(Rect { x: 100, y: 56, width: 1700, height: 1000 }.covers(area));
+        assert!(!Rect { x: 300, y: 200, width: 1238, height: 834 }.covers(area));
+        assert!(!Rect { x: 8 + 1920, ..area }.covers(area), "on the next monitor");
     }
 }

@@ -92,11 +92,29 @@ fn find(text: &str) -> Result<Vec<Hit>, arke::Error> {
     Ok(useful(hits))
 }
 
+/// The file the launcher listed for this text, to send it to a phone (share.rs).
+pub fn listed(hex: &str, id: &str) -> Result<std::path::PathBuf, String> {
+    let hit = pick(hex, id)?;
+    if hit.is_dir { Err("share-folder".into()) } else { Ok(hit.path.into()) }
+}
+
+/// All the files it listed for this text, with their ids (pictures.rs).
+pub fn all_listed(hex: &str) -> Result<Vec<(String, std::path::PathBuf)>, String> {
+    let text = notes::decode(hex).ok_or("the text is not valid")?;
+    let hits = find(&text).map_err(|error| error.to_string())?;
+    Ok(hits.into_iter().filter(|hit| !hit.is_dir).map(|hit| (app_id(&hit.path), hit.path.into())).collect())
+}
+
 /// The item the launcher listed for this text.
 fn pick(hex: &str, id: &str) -> Result<Hit, String> {
     let text = notes::decode(hex).ok_or("the text is not valid")?;
     let hits = find(&text).map_err(|error| error.to_string())?;
     hits.into_iter().find(|hit| app_id(&hit.path) == id).ok_or_else(|| "that file is no longer there".into())
+}
+
+/// Shows it selected in its folder: in Arke, or in Explorer while there is none.
+pub fn reveal(path: &str) -> Result<(), String> {
+    arke::reveal(path).or_else(|_| crate::shell::execute("explorer.exe", Some(&format!("/select,\"{path}\""))))
 }
 
 fn open(hit: &Hit) -> Result<(), String> {

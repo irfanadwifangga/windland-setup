@@ -71,8 +71,8 @@ export interface Rankable {
   title: string;
   /** Searched too, at half weight (a window's app name, a command's words). */
   keywords?: string;
-  /** Throws something away: Enter must not land on it by accident, so it never wins a tie and gets no usage bonus. */
-  deletes?: boolean;
+  /** Hard to undo: Enter must not land on it by accident, so it never wins a tie and gets no usage bonus. */
+  risky?: boolean;
 }
 
 export interface Ranked<T> {
@@ -102,10 +102,10 @@ export function rank<T extends Rankable>(items: T[], query: string, usage: Recor
     const inKeywords = item.keywords ? match(item.keywords, query) : null;
     if (!inTitle && !inKeywords) continue;
     const base = Math.max(inTitle?.score ?? 0, (inKeywords?.score ?? 0) / 2);
-    ranked.push({ item, score: base + usageBonus(item.deletes ? 0 : (usage[item.key] ?? 0)), fit: base, hits: inTitle?.hits ?? [] });
+    ranked.push({ item, score: base + usageBonus(item.risky ? 0 : (usage[item.key] ?? 0)), fit: base, hits: inTitle?.hits ?? [] });
   }
-  const deletes = ({ item }: Ranked<T>) => Number(item.deletes ?? false);
-  return ranked.sort((a, b) => b.score - a.score || deletes(a) - deletes(b) || a.item.title.localeCompare(b.item.title)).slice(0, limit);
+  const risk = ({ item }: Ranked<T>) => Number(item.risky ?? false);
+  return ranked.sort((a, b) => b.score - a.score || risk(a) - risk(b) || a.item.title.localeCompare(b.item.title)).slice(0, limit);
 }
 
 /** Splits `text` into plain and highlighted runs for the matched characters. */

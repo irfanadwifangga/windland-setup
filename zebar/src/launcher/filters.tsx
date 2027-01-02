@@ -33,8 +33,6 @@ export function Filters({ filter, onPick }: { filter: Filter; onPick: (filter: F
             aria-selected={filter === id}
             tabIndex={-1}
             className={`segment ${filter === id ? 'segment-active' : ''}`}
-            // The search box keeps the focus.
-            onMouseDown={event => event.preventDefault()}
             onClick={() => onPick(id)}
           >
             {filter === id && <motion.span layoutId="launcher-filter" className="segment-pill" transition={snappy} />}

@@ -1,6 +1,7 @@
 //! alt+f: show the focused window alone, filling the screen below the Zebar bar.
 //! Press again to undo: a window zoomed from tiling goes back to tiling, one zoomed from
-//! floating (launchers, PC Manager, ...) goes back to its old floating size and place.
+//! floating (launchers, PC Manager, ...) goes back to its old floating size and place. An app
+//! opens like this already (windows.rs), so there the first press makes it small.
 //! alt+shift+v (retile) undoes all zooms at once.
 //!
 //! Why not GlazeWM's maximized fullscreen: it uses the Windows work area, and WinRust's bottom
@@ -18,6 +19,8 @@ use crate::store;
 pub const FILE: &str = "zoom.json";
 /// Window ids are random and closed windows are never reported, so keep only the newest few.
 const KEEP: usize = 50;
+/// How much of the full width and height a window gets that has no smaller size to go back to.
+const SMALLER: f64 = 0.7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -45,29 +48,44 @@ pub struct Plan {
     pub remember: Option<Zoomed>,
 }
 
-/// `margins` come from settings.json (defaults: 8 around, 56 at the top for the bar).
+/// The place of a full window: all of the monitor but the margins, which come from settings.json
+/// (defaults: 8 around, 56 at the top for the bar).
+pub fn full(monitor: &Node, margins: settings::Zoom) -> Rect {
+    // Margins are in logical pixels, the monitor in physical ones (125% scaling etc.).
+    let scale = monitor.scale_factor.unwrap_or(1.0);
+    let px = |value: i32| (value as f64 * scale).round() as i32;
+    let settings::Zoom { gap, top } = margins;
+    Rect {
+        x: monitor.x + px(gap),
+        y: monitor.y + px(top),
+        width: monitor.width - px(gap * 2),
+        height: monitor.height - px(top + gap),
+    }
+}
+
+/// Smaller than `full`, in its middle.
+fn smaller(full: Rect) -> Rect {
+    let part = |length: i32| (f64::from(length) * SMALLER).round() as i32;
+    let (width, height) = (part(full.width), part(full.height));
+    Rect { x: full.x + (full.width - width) / 2, y: full.y + (full.height - height) / 2, width, height }
+}
+
 pub fn plan(window: &Node, monitor: &Node, saved: Option<&Zoomed>, margins: settings::Zoom) -> Plan {
     let floating = window.state() == "floating";
+    let target = full(monitor, margins);
 
     if let (Some(saved), true) = (saved, floating) {
         // Undo.
         let commands = match saved.from {
             Origin::Tiling => vec!["set-tiling".to_string()],
+            Origin::Floating if saved.rect.covers(target) => size_and_position(smaller(target)),
             Origin::Floating => size_and_position(saved.rect),
         };
         return Plan { commands, remember: None };
     }
-
-    // Zoom. Margins are in logical pixels, the monitor in physical ones (125% scaling etc.).
-    let scale = monitor.scale_factor.unwrap_or(1.0);
-    let px = |value: i32| (value as f64 * scale).round() as i32;
-    let settings::Zoom { gap, top } = margins;
-    let target = Rect {
-        x: monitor.x + px(gap),
-        y: monitor.y + px(top),
-        width: monitor.width - px(gap * 2),
-        height: monitor.height - px(top + gap),
-    };
+    if floating && window.rect() == target {
+        return Plan { commands: size_and_position(smaller(target)), remember: None };
+    }
 
     let mut commands = Vec::new();
     if !floating {
@@ -87,9 +105,26 @@ pub fn size_and_position(rect: Rect) -> Vec<String> {
 }
 
 /// Drops the oldest entries beyond KEEP.
-pub fn trim(state: &mut ZoomState) {
+fn trim(state: &mut ZoomState) {
     let extra = state.len().saturating_sub(KEEP);
     state.drain(..extra);
+}
+
+/// For the next alt+f on this window.
+pub fn remember(window_id: &str, zoomed: Zoomed) {
+    let mut state: ZoomState = store::read(FILE);
+    state.shift_remove(window_id); // re-insert at the end = newest
+    state.insert(window_id.to_string(), zoomed);
+    trim(&mut state);
+    save(&state);
+}
+
+/// A failed write only loses the undo info; the zoom itself already happened.
+fn save(state: &ZoomState) {
+    if let Err(error) = store::write(FILE, state) {
+        eprintln!("zoom: could not save {FILE}: {error}");
+        crate::log::error(&format!("could not save {FILE}: {error}"));
+    }
 }
 
 pub fn run(dry_run: bool) -> Result<(), Error> {
@@ -113,7 +148,7 @@ pub fn run(dry_run: bool) -> Result<(), Error> {
         return Ok(());
     };
 
-    let mut state: ZoomState = store::read(FILE);
+    let state: ZoomState = store::read(FILE);
     let plan = plan(&focused, monitor, state.get(&focused.id), settings::load().zoom);
 
     for command in &plan.commands {
@@ -128,19 +163,12 @@ pub fn run(dry_run: bool) -> Result<(), Error> {
     }
 
     match plan.remember {
-        Some(zoomed) => {
-            state.shift_remove(&focused.id); // re-insert at the end = newest
-            state.insert(focused.id.clone(), zoomed);
-        }
+        Some(zoomed) => remember(&focused.id, zoomed),
         None => {
+            let mut state = state;
             state.shift_remove(&focused.id);
+            save(&state);
         }
-    }
-    trim(&mut state);
-    // A failed write only loses the undo info; the zoom itself already happened.
-    if let Err(error) = store::write(FILE, &state) {
-        eprintln!("zoom: could not save {FILE}: {error}");
-        crate::log::error(&format!("could not save {FILE}: {error}"));
     }
     Ok(())
 }
@@ -208,6 +236,25 @@ mod tests {
         let saved = Zoomed { from: Origin::Floating, rect: SMALL };
         let plan = plan(&window("floating", SMALL), &monitor(1.0), Some(&saved), settings::Zoom::default());
         assert_eq!(plan.commands, size_and_position(SMALL));
+    }
+
+    const FULL: Rect = Rect { x: 8, y: 56, width: 1904, height: 1016 };
+    /// 70% of it, in its middle.
+    const SMALLER_COMMANDS: [&str; 2] = ["size --width 1333px --height 711px", "position --x-pos 293 --y-pos 208"];
+
+    #[test]
+    fn an_app_that_was_almost_full_gets_smaller_anyway() {
+        // opened maximized: GlazeWM makes that 10px less than the workspace
+        let almost = Rect { x: 13, y: 61, width: 1894, height: 1006 };
+        let saved = Zoomed { from: Origin::Floating, rect: almost };
+        let plan = plan(&window("floating", FULL), &monitor(1.0), Some(&saved), settings::Zoom::default());
+        assert_eq!(plan, Plan { commands: SMALLER_COMMANDS.map(String::from).to_vec(), remember: None });
+    }
+
+    #[test]
+    fn a_full_window_without_an_old_size_gets_smaller() {
+        let plan = plan(&window("floating", FULL), &monitor(1.0), None, settings::Zoom::default());
+        assert_eq!(plan, Plan { commands: SMALLER_COMMANDS.map(String::from).to_vec(), remember: None });
     }
 
     #[test]

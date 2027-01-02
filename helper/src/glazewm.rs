@@ -9,6 +9,8 @@ mod tree;
 pub use client::{Client, Error};
 pub use rules::FloatingRules;
 pub use tree::{Node, Rect};
+#[cfg(test)]
+pub use tree::WindowState;
 
 /// Where GlazeWM's config.yaml lives, in the same lookup order as the old Bun scripts:
 /// WINDLAND_GLAZEWM_CONFIG (tests), GLAZEWM_CONFIG_PATH (set by install.ps1), then the default.

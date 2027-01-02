@@ -1,0 +1,246 @@
+/* The sharing card (ShareCard.tsx): a toast that stays, with the QR code on the left and what
+   happens with each file on the right. */
+.share {
+  display: flex;
+  flex: 1;
+  gap: 18px;
+  min-width: 0;
+  padding: 10px 16px 16px;
+}
+
+.share .qr {
+  border-radius: 16px;
+  transition: opacity 0.2s ease;
+}
+
+/* Scanned, so no longer what the card is about; a second phone can still use it. */
+.share-qr-used {
+  opacity: 0.55;
+}
+
+.share-qr-used:hover {
+  opacity: 1;
+}
+
+.share-side {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.share-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.share-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}
+
+.share-clock .progress-ring {
+  color: var(--primary);
+}
+
+.share-total {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.share-files {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 108px;
+  margin: 0 -6px 0 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.share-files::-webkit-scrollbar {
+  width: 4px;
+}
+
+.share-files::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--outline-variant);
+}
+
+.share-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  font-size: 13px;
+}
+
+.share-file-picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  overflow: hidden;
+}
+
+.share-file-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.share-file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-file-state {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}
+
+.share-file-state svg {
+  display: block;
+}
+
+.share-file-done .share-file-state,
+.share-file-playing .share-file-state {
+  color: var(--primary);
+}
+
+.share-file-failed .share-file-state {
+  color: var(--error);
+}
+
+.share-progress {
+  position: absolute;
+  left: 38px;
+  bottom: 1px;
+  max-width: calc(100% - 38px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+  transition: width 0.25s linear;
+}
+
+.share-networks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.share-networks button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: 12px;
+}
+
+.share-networks button:hover {
+  background: var(--surface-container-highest);
+}
+
+.share-networks button[aria-checked='true'] {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+
+.share-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.share-status {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.share-status strong {
+  display: block;
+  font-weight: 600;
+}
+
+.share-status small {
+  display: block;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+/* The dot: grey until a phone is there. */
+.share-status i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--outline);
+}
+
+.share-status-open i {
+  background: #7fd99a;
+}
+
+.share-status-problem {
+  color: var(--error);
+}
+
+.share-status svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.share-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.share-button {
+  flex: none;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.share-button:hover {
+  background: var(--surface-container-highest);
+}

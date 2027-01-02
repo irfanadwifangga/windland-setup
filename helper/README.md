@@ -11,10 +11,21 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `idle seconds` | eye-break reminder | seconds since the last keyboard or mouse input |
 | `notifications list` / `watch` | dashboard, toasts | Windows notifications from the local notification database; `watch` prints again on every change |
 | `calendar events` | island, dashboard | events from the iCal addresses in `%APPDATA%\windland\ical-url.txt`, today + 31 days, cached 10 min |
-| `media timeline` / `seek <s>` / `art` | media panel | live position, seeking, cover art of what plays now |
+| `media timeline` / `seek <s>` / `art` | music page | live position, seeking, cover art of what plays now |
 | `sound notification` / `which` | toasts | play (or show) the notification sound picked in Windows |
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
+| `share send ...` / `receive` | toasts (`send` and `receive` in the launcher) | a small web server for the local network, to hand files to a phone or take them from it; runs until the card closes. What keeps it safe is in [`src/share/server.rs`](src/share/server.rs). With `WINDLAND_SHARE_LOCAL=1` only this PC can reach it, to try it out |
+| `lyrics find ...` / `search ...` | music page | lyrics from LRCLIB for what plays (titles of videos are cleaned up first) or for typed words, Japanese also in Latin letters; kept for a month |
+| `picked <files>` | files over the bar | what they are, and what can be done with them; [`src/picked.rs`](src/picked.rs) says how files are named |
+| `drive send ...` / `share <id>` | files over the bar | asks for a folder in the Google Drive app's drive, copies files into it, waits for the upload and copies the link; `share` opens Google Drive's own sharing window. See [`src/drive.rs`](src/drive.rs) |
+| `put copy ...` / `move ...` | files over the bar | into a folder that Windows asks for, copied or moved by Windows itself, or uploaded when it is in Google Drive; see [`src/put.rs`](src/put.rs) |
+| `convert look ...` / `to <preset> ...` / `more ...` | files over the bar | another format, made by Filee's command line; `more` opens Filee itself |
+| `result open <id>` / `show <id>` | file cards | opens or shows a file that `drive` or `convert` made |
+| `claude usage [now]` | system chip and panel | how much of your Claude plan is used up, asked from Claude Code |
+| `windows watch` | the bar | opens apps full and keeps them behind the tiles in front of them; see [`src/windows.rs`](src/windows.rs) |
+| `bar visible` / `behind` | toasts, the bar | whether another window covers the bar; lets the toasts stand in front of it |
+| `power lock` / `sleep` / `restart` / `shutdown` | launcher | the ones of the Start menu: an app with unsaved work can still stop them |
 | `launcher ...` | launcher (`alt+space`) | apps, recent projects, files (from Arke's index, see [`src/files.rs`](src/files.rs)), and every list you type in the launcher (notes, timers, clipboard and its pins, ports, dev servers, this PC's addresses for a QR code, repos, downloads, CI, winget updates, web search); see [`src/launcher.rs`](src/launcher.rs) |
 | `quiet` / `on` / `off` / `toggle` / `watch` | `alt+shift+q`, moon chip | quiet mode switched by hand |
 | `game` / `watch` | bar | game mode: GlazeWM paused while a game is in front, fastest power plan, sync apps in efficiency mode |
@@ -22,8 +33,8 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `clipboard watch` | bar | keeps the clipboard history (DPAPI-encrypted) |
 | `pick color` | `alt+shift+c` | color picker on a frozen screen; copies `#RRGGBB` |
 | `timer watch` / `done <id>` | toasts | the launcher's quick timers |
-| `volume app <app>` / `list` | media panel | volume per app, like Windows' mixer |
-| `audio watch [app]` | media chip, card | spectrum bands of what an app plays, for the visualizer |
+| `volume app <app>` / `list` | music page | volume per app, like Windows' mixer |
+| `audio watch [app]` | music pill and page | spectrum bands of what an app plays, for the visualizer |
 | `icons <process...>` | bar, dashboard | app icons by process name |
 | `browser <url>` | links everywhere | opens a web address in the installed browser |
 | `notify <title> [body]` / `terminal done ...` | PowerShell profile | toasts from scripts, and when a long command finishes |

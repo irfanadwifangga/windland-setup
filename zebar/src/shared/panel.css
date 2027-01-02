@@ -37,6 +37,19 @@
   opacity: 0.7;
 }
 
+/* See Steady in Metrics.tsx: an invisible second row sets the width. */
+.steady {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.steady::after {
+  content: attr(data-widest);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 /* Tiles: CPU, RAM, battery and network in the system panel. */
 .tiles {
   display: grid;

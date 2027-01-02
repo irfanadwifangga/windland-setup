@@ -1,3 +1,5 @@
+import './progressRing.css';
+
 /** Ring that fills clockwise from the top as `progress` goes 0 → 1. Colour = currentColor. */
 export function ProgressRing({ progress, size = 14, stroke = 2 }: { progress: number; size?: number; stroke?: number }) {
   const r = (size - stroke) / 2;

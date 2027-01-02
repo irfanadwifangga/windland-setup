@@ -9,7 +9,7 @@ system settings and its floating bottom bar).
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
 | Launcher | Zebar widget `launcher` (`alt+space`): apps, files, recent projects, windows, Windland commands, and small tools you type (see [Launcher](#launcher)) |
-| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker (see [`helper/README.md`](helper/README.md)) |
+| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, lyrics, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker, files to your phone or Google Drive, the limits of your Claude plan (see [`helper/README.md`](helper/README.md)) |
 | File search | The index of the file manager [Arke](https://arke.page), 0.12 or newer. Optional: without it the launcher just has no files |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
@@ -41,11 +41,17 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 
 ![Time per app, last 7 days](docs/screenshots/today-week.png)
 
-**Panels**: now playing (cover, visualizer, seek, volume per app) and system (CPU/RAM graphs, battery, network, drives, language):
+**Music**: beside the clock are the cover and the sound of what plays. A click opens the dashboard's music page: seek, volume per app, and the [lyrics](#lyrics) if there are any. **System**: CPU/RAM graphs, battery, network, what is left of your [Claude plan](#claude-limits), drives, language.
 
-| Media | System |
+| Music | System |
 |---|---|
-| ![Media panel](docs/screenshots/media.png) | ![System panel](docs/screenshots/system.png) |
+| ![Music page with the lyrics](docs/screenshots/music.png) | ![System panel](docs/screenshots/system.png) |
+
+**[Files](#files-over-the-bar)**: drag one over the bar.
+
+| What to do with it | The link, already copied |
+|---|---|
+| ![Google Drive, phone or another format](docs/screenshots/drop.png) | ![The link to the file](docs/screenshots/drop-drive.png) |
 
 **Toasts** (below the clock): new notifications, Claude Code waiting for your answer (see
 [`helper/README.md`](helper/README.md#claude-code)), a reminder 5 minutes before each calendar event, and
@@ -78,6 +84,10 @@ the eye-break reminder. A new track takes the clock's place for a few seconds in
 | `15% of 240.000`: sums, units and BPM | `qr :3000`: a dev server on your phone |
 |---|---|
 | ![Launcher, sums](docs/screenshots/launcher-sums.png) | ![Launcher, QR code](docs/screenshots/launcher-qr.png) |
+
+| `send`: scan it, and your phone can download the files | While the phone downloads one |
+|---|---|
+| ![QR code for the phone](docs/screenshots/share-code.png) | ![A file on its way to the phone](docs/screenshots/share-moving.png) |
 
 ## Install
 
@@ -146,9 +156,9 @@ Modifier is `alt`. The Win key is avoided because Windows reserves many of its c
 | `alt+shift+1..9` | Send window to workspace and follow |
 | `alt+s` / `alt+a` | Next / previous active workspace |
 | `alt+d` | Last used workspace |
-| `alt+v` | Toggle floating |
-| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open. Again to undo (back to tiling, or a floating app back to its old size and place). Runs `windland zoom` |
-| `alt+shift+v` | Tile every floating window on the current workspace (zoomed, floated, or opened floating). Apps that float by a window rule (WezTerm, Steam, ...) stay floating. Press again to put them back as they were. Runs `windland retile` |
+| `alt+v` | Tile the focused window, or take it out again. An app opens over the whole screen below the bar (not fullscreen), and only the ones you tile share the screen |
+| `alt+f` | Zoom: show the focused window alone below the bar, other windows stay open. Again to undo (back to tiling, or to a smaller window). Runs `windland zoom` |
+| `alt+shift+v` | Tile every window on the current workspace. Apps that float by a window rule (WezTerm, Steam, ...) stay floating. Press again to put them back as they were. Runs `windland retile` |
 | `alt+shift+f` | Real fullscreen (covers the bar) |
 | `alt+t` | Flip tiling direction |
 | `alt+m` | Minimize |
@@ -195,6 +205,7 @@ These words open a list of their own instead:
 | `note ...` | Quick notes (plain text in `%LOCALAPPDATA%\windland\notes.json`) | Saves it; on a saved note, copies it. `shift+del` deletes |
 | `timer 10m check render`, `timer 1h30m`, `timer 16:00 meeting` | A timer with a toast and a sound when time is up. A time that has passed today is tomorrow | Starts it. `shift+del` cancels one |
 | The Clipboard filter | What you copied lately, encrypted; passwords and keys show hidden and go after 30 minutes | Copies it back. `shift+enter` pins it: it stays on top until you unpin it |
+| `send`, `send mix` | The files you copied in Explorer and your newest downloads; with a name, any file | Sends it to your phone (see [Your phone](#your-phone)). `ctrl+enter` does that for a file in any other list |
 | `qr`, `qr https://...`, `qr :3000` | A QR code for your phone: of what you copied last, of the text or link you type, or of a dev server on this PC | Copies the text |
 | `dl` | Recent downloads | Opens the file; `shift+enter` shows it in its folder |
 | `kill discord` | Running apps | Force-closes the app (press Enter twice) |
@@ -204,6 +215,11 @@ These words open a list of their own instead:
 | `ci` | Latest GitHub Actions run of each recent repo | Opens it on GitHub |
 | `update` | What winget can update | Updates it (or all) in a terminal you can see |
 | `output` | Sound output devices | Makes it the Windows default |
+
+These are commands: `receive` takes files from your phone (see [Your phone](#your-phone)), and
+`lock`, `sleep`, `restart` and `shutdown` do what they say. Restart and shut down take Enter twice, and
+an app with unsaved work can still hold them up, as from the Start menu. All of it can be found in
+Indonesian too: `kirim`, `terima`, `kunci`, `tidur`, `matikan`.
 
 A phone can only open a dev server that listens on the network: start Vite or Astro with `--host`
 (the launcher says so when it is needed), and let the program through Windows Firewall. When this
@@ -217,6 +233,89 @@ nothing else matches.
 Links from Windland (search, CI, meeting Join buttons, notifications) open in your default
 browser. If Windows still points `https` at a browser that was removed (a debloat can leave Edge's
 entry behind), `windland browser` uses the first installed of Brave, Chrome, Firefox and Edge.
+
+## Files over the bar
+
+Drag files onto the bar and let go over one of these. Let go anywhere else on it, and you can click
+one instead.
+
+- **Google Drive**: needs [Drive for desktop](https://www.google.com/drive/download/), which starts by
+  itself if it has to. The file is copied into My Drive and uploaded, and its link is on the
+  clipboard. Several files get a folder, so that they have one link. With more than one account they
+  show below this: let go over the one you want. Windows asks for the folder there, and starts where
+  the files are here: for `D:\Work\Mixing\Ada\Song` at `Mixing\Ada`, if My Drive has that.
+- **Another folder**: copy or move, also below this. Windows asks for the folder, on this PC or in
+  Google Drive (then you get the link too). Nothing there is replaced. What you move to Google Drive
+  goes to the Recycle Bin here, once it is uploaded.
+- **Phone**: the QR code of [Your phone](#your-phone).
+- **Other format**: made by [Filee](https://github.com/KnifeLemon/Filee), which puts it next to the
+  original unless its own settings name another folder.
+
+A new link only opens for those who can see the folder. The card looks whether everybody can open
+it, and **Let others open it** shows Google Drive's own window for that file. To skip this, share a
+folder once with "anyone with the link". Everything in it can then be opened by whoever has its
+link, so keep private files out of it.
+
+## Claude limits
+
+The bar shows how much of your Claude plan is used up: the five-hour session or the week, whichever
+is fuller. The system panel has both, when they start over, and when they run out at this pace (the
+mark on a meter is how much of the time has passed). A toast warns at 80% and at 95%.
+
+It asks [Claude Code](https://code.claude.com/docs) itself (`claude -p /usage`), which has to be
+installed and signed in. That uses nothing up. It asks every ten minutes, and not while you are away
+or in a game.
+
+## Your phone
+
+`send` and `receive` in the launcher show a QR code below the clock. Scan it with the phone's
+camera and a page opens in its browser: to download the files (music and video also play right
+there), or to pick photos and files, which land in this PC's Downloads folder. No app, no account,
+no cable, and nothing goes over the internet.
+
+The phone has to be on the same network as the PC: its hotspot, your router or your Wi-Fi. When
+there is more than one, pick it next to the code.
+
+**The first time, Windows Firewall asks** whether `windland.exe` may be reached. Allow it, for public
+networks too: Windows often counts your own router or hotspot as one. Cancel makes Windows block it
+from then on without asking again; to be asked again, delete the `windland.exe` rules under
+Inbound Rules in `wf.msc`. If Windows never asks, add the rule yourself in an admin PowerShell. It
+only lets in devices on the same network:
+
+```powershell
+New-NetFirewallRule -DisplayName 'Windland share' -Direction Inbound -Program (Get-Command windland).Source -Protocol TCP -RemoteAddress LocalSubnet -Action Allow
+```
+
+- Only a phone that has seen the code gets in: the address holds a random key, and guessing closes it.
+- It only runs while the card is there: until you close it, shortly after the last file, or after 5
+  minutes without use.
+- It is plain HTTP. On a network you share with strangers, like a café's, they could read along; use
+  this PC's hotspot there.
+- Files that come in never replace one you have, and Windows treats them like any download.
+- At most 4 GB per file. Zip a folder first.
+
+## Lyrics
+
+The dashboard's music page shows the lyrics of what plays and follows along, for Spotify, YouTube,
+AIMP or any other player that tells Windows where it is in the song. Click a line to go there. For a
+video, or anything else without lyrics, only the player is left; its microphone looks for them anyway. They come from [LRCLIB](https://lrclib.net), a free database that people fill together.
+
+A video's title is cleaned up before the search ("Official Video", "Cover by ..."), so a cover gets
+the lyrics of the original. Is it the wrong song, or none? **Change** searches for what you type.
+Japanese is shown in Latin letters, with the original under it; **Romaji** turns that off.
+
+When a cover starts at another moment or has its own tempo:
+
+1. Press **Adjust** and click the line that is sung right now. The lyrics move there.
+2. If they run off further on, click the right line once more. From the two, the panel works out the
+   tempo and follows that.
+
+It remembers this for each song. It cannot help with other words or with parts in another order, and
+your own mixes are not in the database.
+
+The title and the artist go to lrclib.net, but only while the lyrics are on the screen. What comes
+back is kept for a month in `%LOCALAPPDATA%\windland\lyrics`. The Japanese readings come from the
+IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese/COPYING)).
 
 ## Known caveats
 
@@ -247,7 +346,7 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - [x] Claude Code: a toast when it waits for your answer, and in a terminal also when it is done
 - [x] Quiet mode: while a fullscreen app has focus or a Pomodoro focus period runs, toasts wait (calendar reminders still show, and during focus also Claude Code waiting for you) and one summary toast follows
 - [x] Quiet mode by hand (`alt+shift+q`), shown as a moon in the bar
-- [x] Media: volume per app in the media panel (AIMP included), a switch on the card when several apps play, AIMP covers from the music file or its folder
+- [x] Media: volume per app on the music page (AIMP included), a switch when several apps play, AIMP covers from the music file or its folder
 - [x] Calendar: Join button for events with a Meet, Zoom, Teams or Webex link
 - [x] Terminal in the repo: WezTerm + PowerShell profile, toast when a long command finishes
 - [x] Focus page (dashboard page 3): Pomodoro (15/25/50 min, 5 min break, 15 min every 4th), timer and stopwatch with laps; all pausable. A chip in the bar shows the running one
@@ -278,8 +377,15 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 - [x] QR codes in the launcher (`qr`): the last copied text, a link, or a dev server for the phone
 - [x] Pinned texts in the clipboard history: `shift+enter` keeps one on top (20 at most, never a password or code)
 - [x] Timers by the clock (`timer 16:00 meeting`)
+- [x] Files to and from the phone with a QR code (`send`, `receive`): a small web server in the helper that only runs while the card is there
+- [x] Lock, sleep, restart and shut down from the launcher
+- [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese
+- [x] Files dragged onto the bar: to Google Drive with the link copied, to the phone, or into another format (Filee)
+- [x] What is left of the Claude plan, in the bar and the system panel
+- [x] Apps open full, and only the ones you tile share the screen
+- [x] Pictures of photos, videos and PDFs next to the launcher's file lists
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
-- [x] Visualizer: the media chip and card show the playing app's own sound (process loopback, FFT in the helper)
+- [x] Visualizer: the pill beside the clock and the music page show the playing app's own sound (process loopback, FFT in the helper)
 
 ### Small things (later)
 

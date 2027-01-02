@@ -1,0 +1,240 @@
+/* The lyrics on the dashboard's music page (LyricsView.tsx), large enough to sing along from a chair. */
+.lyrics {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.lyrics-lines {
+  position: relative;
+  flex: 1;
+  padding: 190px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+}
+
+.lyrics-line {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--on-surface);
+  opacity: 0.38;
+  transition: opacity 0.25s ease, background-color 0.15s ease;
+}
+
+/* The line as it is written, under how it is sung. */
+.lyrics-line small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.lyrics-count {
+  display: inline-flex;
+  gap: 8px;
+  padding: 9px 0;
+}
+
+.lyrics-count i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lyrics-line:disabled {
+  cursor: default;
+}
+
+.lyrics-line-past {
+  opacity: 0.24;
+}
+
+.lyrics-line-now {
+  opacity: 1;
+}
+
+.lyrics-line:not(:disabled):hover {
+  opacity: 0.85;
+  background: rgb(255 255 255 / 0.07);
+}
+
+/* Without times there is no line to light up, and none to keep in the middle. */
+.lyrics-plain {
+  padding: 24px 0;
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+}
+
+.lyrics-plain .lyrics-line {
+  padding: 3px 12px;
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.lyrics-adjusting .lyrics-line {
+  opacity: 0.6;
+}
+
+.lyrics-adjusting .lyrics-line-now {
+  opacity: 1;
+  color: var(--primary);
+}
+
+.lyrics-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-top: 6px;
+}
+
+.lyrics-about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.lyrics-name {
+  font-size: 12px;
+  color: var(--on-surface);
+}
+
+.lyrics-about > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyrics-hint {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.lyrics-button {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface);
+  background: rgb(255 255 255 / 0.1);
+  transition: background-color 0.15s ease;
+}
+
+.lyrics-button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.lyrics-button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.lyrics-message {
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 20px 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--on-surface-variant);
+}
+
+.lyrics-message p {
+  margin: 0 0 10px;
+}
+
+.lyrics-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  color: var(--on-surface-variant);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.lyrics-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--on-surface);
+  background: none;
+}
+
+.lyrics-search input::placeholder {
+  color: var(--on-surface-variant);
+}
+
+.lyrics-found {
+  flex: 1;
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.lyrics-match {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--on-surface);
+}
+
+.lyrics-match:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.lyrics-match[aria-current='true'] {
+  color: var(--primary);
+}
+
+.lyrics-match-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.lyrics-match-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* To the music page: in the row of play and pause, at its end so that those stay in the middle. */
+.media-controls > .media-lyrics {
+  position: absolute;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.media-controls > .media-lyrics:hover {
+  color: var(--on-surface);
+  background: rgb(255 255 255 / 0.1);
+}

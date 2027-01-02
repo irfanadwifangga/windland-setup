@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { File } from 'lucide-react';
+import { fileIcon } from '../shared/fileKinds';
+import { fileSize } from '../shared/fileSize';
 import { runScript } from '../shared/scripts';
-import type { Key, useLang } from '../shared/i18n';
-import { FILE_ICONS, size, toHex, type ExtraMode, type ExtraRow } from './extras';
+import { startShare } from '../shared/share';
+import type { Key, Translate } from '../shared/i18n';
+import { type ExtraMode, type ExtraRow } from './extras';
+import { toHex } from '../shared/hex';
 import type { Filter } from './filters';
+import { mayHavePicture } from './pictures';
 import { match } from './search';
-
-type Translate = ReturnType<typeof useLang>['t'];
 
 /**
  * Files and folders on every drive, from the index of Arke, the file manager
@@ -96,6 +98,7 @@ export interface FileSearch {
   /** What to say when nothing at all was found. */
   empty: string;
   hints: ExtraMode['hints'];
+  pictures: ExtraMode['pictures'];
 }
 
 interface Context {
@@ -152,7 +155,7 @@ export function useFiles(query: string, enabled: boolean, { t, close, filter }: 
     const answered = found.text === text;
     const files = !text ? [] : answered ? found.files : found.files.filter(file => fits(file, wanted));
     const rows = files.map<ExtraRow>(file => {
-      const Icon = FILE_ICONS[file.kind] ?? File;
+      const Icon = fileIcon(file.kind);
       const pick = (action: 'open' | 'show') => () => {
         close(false);
         void runScript('launcher', ['file', action, toHex(found.text), file.id]).catch(() => {});
@@ -164,10 +167,18 @@ export function useFiles(query: string, enabled: boolean, { t, close, filter }: 
         hits: match(file.name, wanted.words)?.hits,
         keywords: '',
         icon: <Icon size={18} />,
-        subtitle: file.size === null ? file.where : t('launcher.kindFile', { where: file.where, size: size(file.size) }),
+        files: [file],
+        subtitle: file.size === null ? file.where : t('launcher.kindFile', { where: file.where, size: fileSize(file.size) }),
         action: t('launcher.open'),
         run: pick('open'),
         alt: pick('show'),
+        send:
+          file.kind === 'folder'
+            ? undefined
+            : () => {
+                close(true);
+                startShare('send', 'file', toHex(found.text), file.id);
+              },
       };
     });
 
@@ -187,12 +198,15 @@ export function useFiles(query: string, enabled: boolean, { t, close, filter }: 
       return wanted.extension && !wanted.words ? t('launcher.filesNewest', { ext: wanted.extension }) : t('launcher.files');
     };
     const hints = [{ keys: ['⇧', '↵'], label: t('launcher.showInFolder') }];
+    // Of the last answer also while the next one is on its way, so the list keeps its width.
+    const pictures = files.some(mayHavePicture) ? [`files ${toHex(found.text)}`] : undefined;
     return {
-      mode: enabled && wanted.kind !== 'any' ? { title: title(), rows, empty: empty(), hints } : null,
+      mode: enabled && wanted.kind !== 'any' ? { title: title(), rows, empty: empty(), hints, pictures } : null,
       rows: wanted.kind === 'any' ? rows.slice(0, onlyFiles ? undefined : MAX_UNDER_RESULTS) : [],
       searching: text !== '' && !answered,
       empty: empty(),
       hints,
+      pictures: onlyFiles ? pictures : undefined,
     };
   }, [text, enabled, wanted, found, starting, t, close, onlyFiles]);
 }

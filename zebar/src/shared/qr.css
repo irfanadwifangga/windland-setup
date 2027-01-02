@@ -1,0 +1,6 @@
+.qr {
+  display: block;
+  flex: none;
+  border-radius: 12px;
+  background: #fff;
+}

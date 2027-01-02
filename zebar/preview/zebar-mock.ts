@@ -1,7 +1,7 @@
 // The cheatsheet's sections, as `windland keys list` printed them for glazewm/config.yaml.
 // After changing keybindings: windland keys list > preview/keys.json (as UTF-8).
 import keys from './keys.json';
-import { mockAppTime, mockBands, mockWindland } from './mock-helper';
+import { mockAppTime, mockBands, mockPictures, mockShare, mockWindland, MOCK_FILES } from './mock-helper';
 /**
  * Fake 'zebar' module for previewing widgets in a normal browser (bun run preview).
  * Production builds never include this file.
@@ -32,7 +32,7 @@ let mockModes: string[] = [];
   (window as any).__mockEmit?.();
 };
 const mockTrack = { title: 'Night Drive', artist: 'Sample Artist' };
-/** Preview: `__mockNextTrack()` switches to another song. */
+/** Preview: `__mockNextTrack()` switches to another song; `__mockNextTrack('Cache #nextjs', 'Sample Channel')` to a video. */
 (window as any).__mockNextTrack = (title = 'Menteri Durmagati', artist = 'Kajawi') => Object.assign(mockTrack, { title, artist });
 let muted = false;
 
@@ -242,6 +242,11 @@ export async function shellExec(_program: string, args: string[] | string) {
     ];
     return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, events }) };
   }
+  if (args[args.length - 1] === 'art' && mockTrack.title.includes('#')) {
+    // As small as a browser hands it over.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="84" viewBox="0 0 150 84"><rect width="150" height="84" fill="#101418"/><rect x="45" y="17" width="60" height="50" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2"/><path d="M66 32l22 10-22 10z" fill="#e9f4ff"/></svg>`;
+    return { code: 0, signal: null, stderr: '', stdout: JSON.stringify({ ok: true, title: mockTrack.title, dataUrl: `data:image/svg+xml;base64,${btoa(svg)}` }) };
+  }
   if (args[args.length - 1] === 'art') {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7eb3"/><stop offset="1" stop-color="#5b3cc4"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></svg>`;
     const dataUrl = `data:image/svg+xml;base64,${btoa(svg)}`;
@@ -269,6 +274,11 @@ export function currentWidget() {
     tauriWindow: {
       setFocus: async () => {},
       onFocusChanged: () => Promise.reject(new Error('preview')),
+      // `__mockDrag({ type: 'enter', paths: [...], position: { x, y } })`, then 'over', 'drop' or 'leave'.
+      onDragDropEvent: async (handler: (event: { payload: object }) => void) => {
+        (window as any).__mockDrag = (payload: object) => handler({ payload });
+        return () => {};
+      },
     },
   };
 }
@@ -276,6 +286,24 @@ export function currentWidget() {
 /** Preview: `windland notifications watch` prints the list now and again after `__mockNotify()`. */
 export async function shellSpawn(_program: string, args: string[]) {
   const listeners: ((line: string) => void)[] = [];
+  if (args[0] === 'share') {
+    // `__mockPhone({ ok: true, state: 'opened' })` is what the phone does next (helper/src/share.rs).
+    const print = (line: object) => listeners.forEach(l => l(JSON.stringify(line)));
+    (window as any).__mockPhone = print;
+    setTimeout(() => mockShare(args.slice(1)).forEach(print), 60);
+    return { processId: 4, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
+  if (['drive', 'put', 'convert'].includes(args[0])) {
+    // `__mockFile({ ok: true, state: 'uploading', account: '...' })` is what happens next.
+    const print = (line: object) => listeners.forEach(l => l(JSON.stringify(line)));
+    (window as any).__mockFile = print;
+    if (args[0] !== 'convert') setTimeout(() => print({ ok: true, state: 'files', files: MOCK_FILES }), 40);
+    return { processId: 6, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
+  if (args[0] === 'launcher') {
+    setTimeout(() => mockPictures(args.slice(2)).forEach(line => listeners.forEach(l => l(JSON.stringify(line)))), 120);
+    return { processId: 5, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
   if (args[0] === 'media') {
     // `windland media watch`: one timeline line and one cover line, like a fresh start.
     setTimeout(async () => {
@@ -292,6 +320,7 @@ export async function shellSpawn(_program: string, args: string[]) {
     quiet: () => ({ ok: true, manual: false }),
     game: () => ({ ok: true, game: null, front: false }),
     clipboard: () => ({ ok: true }),
+    windows: () => ({ ok: true }),
     timer: () => ({ ok: true, timers: [] }),
   };
   if (fixed[args[0]] || args[0] === 'audio') {

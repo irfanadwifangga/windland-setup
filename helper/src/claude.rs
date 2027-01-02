@@ -1,7 +1,9 @@
 //! Toasts for Claude Code: it stands still until you answer, or (in a terminal) it finished.
+//! And how much of your plan is used up.
 //!
-//!   windland claude hook    run by Claude Code's hooks, with the event as JSON on stdin.
-//!                           Prints nothing: Claude Code would read it as an answer.
+//!   windland claude hook           run by Claude Code's hooks, with the event as JSON on stdin.
+//!                                  Prints nothing: Claude Code would read it as an answer.
+//!   windland claude usage [now]    see claude/usage.rs
 //!
 //! The hooks go in ~/.claude/settings.json (see helper/README.md). No toast while the window the
 //! session runs in has the focus: you are looking at it. The Claude desktop app sends a Windows
@@ -14,6 +16,9 @@ use serde::Deserialize;
 
 use crate::notifications::{self, ClaudeItem};
 use crate::{log, output};
+
+mod limits;
+mod usage;
 
 /// The notification types that mean "Claude needs you"; the others are only news.
 const WAITING: [&str; 4] = ["permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"];
@@ -50,6 +55,7 @@ enum Action {
 pub fn run(args: &[&str]) {
     match args {
         ["hook"] => hook(),
+        ["usage", rest @ ..] => usage::run(rest),
         _ => output::print_error("unknown action"),
     }
 }

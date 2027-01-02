@@ -69,3 +69,12 @@ export function formatLeft(seconds: number): string {
   const s = total % 60;
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
+
+/** How far a song is, or how long: 65 -> "1:05", 3700 -> "1:01:40". */
+export function formatTime(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = two(seconds % 60);
+  return h > 0 ? `${h}:${two(m)}:${s}` : `${m}:${s}`;
+}

@@ -114,6 +114,14 @@ impl Client {
         Ok(())
     }
 
+    /// Turns this connection into a stream of events: `subscribe("focus_changed window_managed")`.
+    /// From here on it waits for as long as it takes, so nothing else can be asked with it.
+    pub fn subscribe(mut self, events: &str) -> Result<Events, Error> {
+        self.send(&format!("sub --events {events}"))?;
+        self.socket.get_ref().set_read_timeout(None)?;
+        Ok(Events(self.socket))
+    }
+
     fn send(&mut self, message: &str) -> Result<Value, Error> {
         self.socket.send(Message::text(message))?;
         loop {
@@ -127,6 +135,22 @@ impl Client {
                 Some(error) => Err(Error::GlazeWm(error)),
                 None => Ok(reply.data),
             };
+        }
+    }
+}
+
+/// What happens in GlazeWM, until it exits.
+pub struct Events(WebSocket<TcpStream>);
+
+impl Events {
+    /// Waits for the next one: `{ "eventType": "focus_changed", "focusedContainer": {...} }`.
+    pub fn next(&mut self) -> Result<Value, Error> {
+        loop {
+            let Message::Text(text) = self.0.read()? else { continue };
+            let reply: Reply = serde_json::from_str(text.as_str())?;
+            if reply.message_type == "event_subscription" && !reply.data.is_null() {
+                return Ok(reply.data);
+            }
         }
     }
 }
@@ -188,6 +212,19 @@ mod tests {
         let mut client = Client::connect_to(&address).unwrap();
         let result = client.command("abc", "set-tiling");
         assert!(matches!(result, Err(Error::GlazeWm(message)) if message == "No window"));
+    }
+
+    #[test]
+    fn listens_to_events() {
+        let address = fake_glazewm(|message| {
+            assert_eq!(message, "sub --events focus_changed");
+            format!(r#"{{"messageType":"client_response","clientMessage":"{message}","data":{{"subscriptionId":"1"}},"error":null}}"#)
+        });
+        let listener = Client::connect_to(&address).unwrap();
+        let mut events = listener.subscribe("focus_changed").unwrap();
+        // The fake one sends its event before each answer, and then nothing.
+        events.0.send(Message::text("sub --events focus_changed")).unwrap();
+        assert_eq!(events.next().unwrap(), serde_json::json!({}));
     }
 
     #[test]

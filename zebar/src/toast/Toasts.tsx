@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Bell, CalendarClock, Check, Eye, Hourglass, Timer, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TransitionEvent } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { Bell, CalendarClock, Check, Eye, Hourglass, Sparkles, Timer, X } from 'lucide-react';
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
@@ -8,9 +8,17 @@ import { openNotificationTarget, playNotificationSound, runScript, watchScript }
 import { notificationText, type WinNotification } from '../shared/notifications';
 import { AttachedBody, Curves } from '../shared/Attached';
 import { drawerOut } from '../shared/motion';
+import { limitName, resetText } from '../shared/ClaudeLimits';
+import { LIMITS_EVENT, warnings, type Limit, type Said } from '../shared/claudeUsage';
+import { useBroadcast, useShared } from '../shared/events';
 import { useQuietMode, type QuietReason } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
-import { fitToastWindow, TOAST_WIDTH } from './toastWindow';
+import { drawerPlace, PANEL_EVENT, TOASTS_EVENT, type Span } from './place';
+import { FILE_WIDTH, FileCard, isSmall } from './FileCard';
+import { SHARE_WIDTH, ShareCard } from './ShareCard';
+import { fitToastWindow } from './toastWindow';
+import { useFileJobs } from './useFileJobs';
+import { useShare } from './useShare';
 import { formatDuration } from '../shared/duration';
 
 type Toast =
@@ -21,6 +29,8 @@ type Toast =
   | { id: string; kind: 'color'; hex: string; rgb: string }
   /** A launcher timer ("timer 10m cek render") ran out. */
   | { id: string; kind: 'timer'; label: string; seconds: number }
+  /** A limit of your Claude plan is nearly used up, or was and has started over (`isBack`). */
+  | { id: string; kind: 'limit'; limit: Limit; isBack: boolean }
   /** Quiet mode ended: what came in meanwhile. */
   | { id: string; kind: 'held'; notifications: WinNotification[] };
 
@@ -29,6 +39,8 @@ interface WatchResult {
   notifications?: WinNotification[];
 }
 
+/** Width of the toasts, unless there is a card for files on top. */
+const TOAST_WIDTH = 400;
 const MAX_TOASTS = 3;
 /** Eye break (20-20-20 rule): every 20 min of screen time, look ~6 m away for 20 s. */
 const BREAK_EVERY_MS = 20 * 60 * 1000;
@@ -39,7 +51,7 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000 } as const;
+const SHOW_MS = { notification: 6000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000, limit: 10_000 } as const;
 /** Claude Code stands still until you answer, so that card stays longer than a message. */
 const WAITING_MS = 15_000;
 /** App name of the color picker's notifications (helper/src/picker.rs). */
@@ -57,6 +69,9 @@ const MAX_AGE_MS = 2 * 60 * 1000;
  * change shows in the bar's island instead: it comes every few minutes and would cover the window
  * below.) In quiet mode (fullscreen app or Pomodoro focus, see shared/quiet.ts) only calendar
  * reminders show; the notifications that came in meanwhile show as one summary toast when it ends.
+ * Files that go somewhere have a card on top that stays (ShareCard.tsx, FileCard.tsx).
+ * While a panel of the bar hangs in their place they move aside; where there is no room for such a
+ * card, it waits until the panel is closed.
  */
 export function Toasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -64,9 +79,11 @@ export function Toasts() {
   /** The window is in place, so the drawer can slide out (see `fit`). */
   const [placed, setPlaced] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const { sharing, close: closeShare } = useShare();
+  const files = useFileJobs();
 
   // Start out of sight until the first toast.
-  useEffect(() => void fitToastWindow(0), []);
+  useEffect(() => void fitToastWindow(null), []);
 
   const push = useCallback((toast: Toast) => {
     setToasts(current => [...current.filter(t => t.id !== toast.id), toast].slice(-MAX_TOASTS));
@@ -102,35 +119,72 @@ export function Toasts() {
   const snoozeBreaks = useEyeBreak(pushOrHold);
   useMeetingReminders(push);
   useTimers(pushOrHold);
+  useLimits(pushOrHold);
 
-  /** Makes the window as tall as the toasts in it, at their full height: a new one is still growing. */
+  const panel = useShared<Span | null>(PANEL_EVENT, null);
+  const placeOf = (width: number) => drawerPlace(width, panel, window.screen.width);
+  const showsShare = sharing !== null && !placeOf(SHARE_WIDTH).isCovered;
+  const filesWidth = files.jobs.some(job => !isSmall(job)) ? FILE_WIDTH : TOAST_WIDTH;
+  const jobs = placeOf(filesWidth).isCovered ? [] : files.jobs;
+  const isEmpty = toasts.length === 0 && jobs.length === 0 && !showsShare;
+  const needed = showsShare ? SHARE_WIDTH : jobs.length > 0 ? filesWidth : TOAST_WIDTH;
+  // The window's: it stays until the widest one is all the way gone, or small.
+  const [width, setWidth] = useState(TOAST_WIDTH);
+  if (needed > width) setWidth(needed);
+  // A card that is done gets small, and then the window does.
+  const shown = jobs.length > 0 ? needed : width;
+  const { center, isCovered } = placeOf(width);
+  useBroadcast<Span | null>(TOASTS_EVENT, placed && !isCovered ? { left: center - shown / 2, right: center + shown / 2 } : null);
+
+  /** Makes the window fit the toasts in it, at the height they will have: one may still be growing, or shrinking. */
   const fit = useCallback(async () => {
-    const contents = drawerRef.current?.querySelectorAll<HTMLElement>('.toast-content') ?? [];
-    const height = [...contents].reduce((sum, content) => sum + content.offsetHeight, 0);
-    if (height > 0) await fitToastWindow(height);
-  }, []);
+    const slots = [...(drawerRef.current?.querySelectorAll<HTMLElement>('.toast') ?? [])];
+    const height = slots.reduce((sum, slot) => sum + Math.max(slot.offsetHeight, (slot.firstElementChild as HTMLElement).offsetHeight), 0);
+    if (height > 0) await fitToastWindow({ width, height, center });
+  }, [width, center]);
+  const refit = useCallback(() => void fit(), [fit]);
 
   // A toast on its way out still counts here; `fit` runs again when it is gone.
   useLayoutEffect(() => {
-    if (toasts.length > 0) void fit().then(() => setPlaced(true));
-  }, [toasts, fit]);
+    if (!isEmpty) void fit().then(() => setPlaced(true));
+  }, [toasts, jobs.length, showsShare, isEmpty, fit]);
+
+  function onResized(event: TransitionEvent) {
+    if (event.target === event.currentTarget && event.propertyName === 'width') setWidth(needed);
+  }
+
+  function onToastGone() {
+    setWidth(needed);
+    refit();
+  }
 
   function onDrawerGone() {
     setPlaced(false);
     setHovered(false); // the window moves away from under the pointer
-    void fitToastWindow(0);
+    setWidth(TOAST_WIDTH);
+    void fitToastWindow(null);
   }
 
   return (
     <div className="toast-root" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <AnimatePresence onExitComplete={onDrawerGone}>
-        {toasts.length > 0 && (
-          <motion.div key="drawer" className="attached toast-drawer" style={{ width: TOAST_WIDTH }} initial="in" animate={placed ? 'out' : 'in'} exit="in">
+        {!isEmpty && (
+          <motion.div key="drawer" className="attached toast-drawer" style={{ width: shown }} initial="in" animate={placed ? 'out' : 'in'} exit="in" onTransitionEnd={onResized}>
             <Curves />
             <AttachedBody ref={drawerRef} className="toast-list">
-              <AnimatePresence initial={false} onExitComplete={() => void fit()}>
+              <AnimatePresence initial={false} onExitComplete={onToastGone}>
+                {showsShare && (
+                  <ToastSlot key="share" onHeight={refit}>
+                    <ShareCard sharing={sharing} onClose={closeShare} />
+                  </ToastSlot>
+                )}
+                {jobs.map(job => (
+                  <ToastSlot key={`file-${job.key}`} onHeight={refit}>
+                    <FileCard job={job} jobs={files} isHovered={hovered} />
+                  </ToastSlot>
+                ))}
                 {toasts.toReversed().map(toast => (
-                  <ToastRow key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} onSnooze={snoozeBreaks} />
+                  <ToastRow key={toast.id} toast={toast} paused={hovered} dismiss={dismiss} onSnooze={snoozeBreaks} onHeight={refit} />
                 ))}
               </AnimatePresence>
             </AttachedBody>
@@ -141,14 +195,23 @@ export function Toasts() {
   );
 }
 
-/** Shown in quiet mode too: what you set yourself, and Claude Code standing still while you work on a focus period. */
+/** Shown in quiet mode too: what you set yourself, and what stops Claude while you work on a focus period. */
 function showsAnyway(toast: Toast, quiet: QuietReason) {
   if (toast.kind === 'notification') return quiet === 'focus' && toast.notification.claude === 'waiting';
+  if (toast.kind === 'limit') return quiet === 'focus';
   // A picked color is an answer to what you just did.
   return toast.kind === 'meeting' || toast.kind === 'color' || toast.kind === 'timer';
 }
 
-function ToastRow({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: boolean; dismiss: (id: string) => void; onSnooze: () => void }) {
+interface ToastRowProps {
+  toast: Toast;
+  paused: boolean;
+  dismiss: (id: string) => void;
+  onSnooze: () => void;
+  onHeight: () => void;
+}
+
+function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps) {
   const { t } = useLang();
   const onDismiss = () => dismiss(toast.id);
   const showMs = toast.kind === 'notification' && toast.notification.claude === 'waiting' ? WAITING_MS : SHOW_MS[toast.kind];
@@ -166,34 +229,71 @@ function ToastRow({ toast, paused, dismiss, onSnooze }: { toast: Toast; paused: 
   };
 
   return (
-    <motion.div className="toast" initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} transition={drawerOut}>
-      <div className="toast-content">
-        {toast.kind === 'break' ? (
-          <BreakContent
-            onDone={onDismiss}
-            onSnooze={() => {
-              onSnooze();
-              onDismiss();
-            }}
-          />
-        ) : (
-          <button className="toast-body" onClick={onOpen}>
-            {toast.kind === 'notification' ? (
-              <NotificationContent notification={toast.notification} />
-            ) : toast.kind === 'meeting' ? (
-              <MeetingContent event={toast.event} />
-            ) : toast.kind === 'held' ? (
-              <HeldContent notifications={toast.notifications} />
-            ) : toast.kind === 'timer' ? (
-              <TimerContent label={toast.label} seconds={toast.seconds} />
-            ) : (
-              <ColorContent hex={toast.hex} rgb={toast.rgb} />
-            )}
-          </button>
-        )}
-        <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
-          <X size={12} />
+    <ToastSlot onHeight={onHeight}>
+      {toast.kind === 'break' ? (
+        <BreakContent
+          onDone={onDismiss}
+          onSnooze={() => {
+            onSnooze();
+            onDismiss();
+          }}
+        />
+      ) : (
+        <button className="toast-body" onClick={onOpen}>
+          {toast.kind === 'notification' ? (
+            <NotificationContent notification={toast.notification} />
+          ) : toast.kind === 'meeting' ? (
+            <MeetingContent event={toast.event} />
+          ) : toast.kind === 'held' ? (
+            <HeldContent notifications={toast.notifications} />
+          ) : toast.kind === 'timer' ? (
+            <TimerContent label={toast.label} seconds={toast.seconds} />
+          ) : toast.kind === 'limit' ? (
+            <LimitContent limit={toast.limit} isBack={toast.isBack} />
+          ) : (
+            <ColorContent hex={toast.hex} rgb={toast.rgb} />
+          )}
         </button>
+      )}
+      <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
+        <X size={12} />
+      </button>
+    </ToastSlot>
+  );
+}
+
+/**
+ * One toast's place in the drawer: it grows to make room for it, and glides along when what it
+ * shows gets taller or shorter. `onHeight`: that starts now, or has ended.
+ */
+function ToastSlot({ children, onHeight }: { children: ReactNode; onHeight: () => void }) {
+  const content = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  const [isIn, setIn] = useState(false);
+  const isPresent = useIsPresent();
+  useLayoutEffect(() => {
+    const measure = () => setHeight(content.current?.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content.current!);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(onHeight, [height, onHeight]);
+
+  return (
+    <motion.div
+      className={`toast ${isIn && isPresent ? 'toast-in' : ''}`}
+      initial={{ height: 0 }}
+      animate={{ height }}
+      exit={{ height: 0 }}
+      transition={drawerOut}
+      onAnimationComplete={() => {
+        setIn(true);
+        onHeight();
+      }}
+    >
+      <div ref={content} className="toast-content">
+        {children}
       </div>
     </motion.div>
   );
@@ -231,6 +331,57 @@ function TimerContent({ label, seconds }: { label: string; seconds: number }) {
       </span>
     </>
   );
+}
+
+function LimitContent({ limit, isBack }: { limit: Limit; isBack: boolean }) {
+  const { t, locale } = useLang();
+  const name = limitName(limit, t);
+  return (
+    <>
+      <span className="toast-icon">
+        <Sparkles size={16} />
+      </span>
+      <span className="toast-text">
+        <span className="toast-app">Claude</span>
+        <Marquee className="toast-title">{isBack ? t('toast.limitBack', { name }) : t('toast.limitLeft', { name, left: 100 - limit.used })}</Marquee>
+        {!isBack && <span className="toast-message">{resetText(limit, Date.now(), t, locale)}</span>}
+      </span>
+    </>
+  );
+}
+
+const SAID_KEY = 'windland:claude:said';
+/** From here on you may be waiting for it to start over. */
+const USED_UP = 95;
+
+function readSaid(): Said {
+  try {
+    return JSON.parse(localStorage.getItem(SAID_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+/** The limits of your Claude plan (the bar asks for them): when one is nearly used up, and when it is back. */
+function useLimits(push: (toast: Toast) => boolean) {
+  const limits = useShared<Limit[]>(LIMITS_EVENT, []);
+  useEffect(() => {
+    if (limits.length === 0) return;
+    const { now, said } = warnings(limits, readSaid());
+    const isShown = now.map(limit => push({ id: `limit-${limit.kind}-${limit.model}`, kind: 'limit', limit, isBack: false }));
+    if (isShown.some(Boolean)) playNotificationSound();
+    // Held back in quiet mode: said the next time.
+    if (isShown.every(Boolean)) localStorage.setItem(SAID_KEY, JSON.stringify(said));
+
+    const clocks = limits
+      .filter(limit => limit.used >= USED_UP && limit.resets !== null && limit.resets > Date.now())
+      .map(limit =>
+        window.setTimeout(() => {
+          if (push({ id: `limit-${limit.kind}-${limit.model}`, kind: 'limit', limit, isBack: true })) playNotificationSound();
+        }, limit.resets! - Date.now()),
+      );
+    return () => clocks.forEach(clock => window.clearTimeout(clock));
+  }, [limits, push]);
 }
 
 interface TimerEntry {

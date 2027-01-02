@@ -55,6 +55,8 @@ pub fn run(args: &[&str]) {
         ["clip", rest @ ..] => crate::clipboard::clip(rest),
         ["copy-text", hex] => crate::clipboard::copy_text(hex),
         ["lan", port] => crate::lan::print(port),
+        ["copied"] => crate::share::print_copied(),
+        ["pictures", rest @ ..] => crate::pictures::run(rest),
         ["notes"] => crate::notes::print_list(),
         ["note", rest @ ..] => crate::notes::run(rest),
         ["timers"] => crate::timers::print_list(),
@@ -229,13 +231,13 @@ fn focus(title: &str) {
 pub mod shell {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits, GetObjectW, HBITMAP,
     };
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
     use windows::Win32::UI::Shell::{
         BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT,
         SHCreateItemFromParsingName, SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
-        SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
+        SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SIIGBF_RESIZETOFIT, SIIGBF_THUMBNAILONLY,
     };
     use windows::core::{HSTRING, Result};
 
@@ -287,13 +289,42 @@ pub mod shell {
             let path = HSTRING::from(parsing_name);
             let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&path, None).ok()?;
             let bitmap = factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK).ok()?;
+            png_of(bitmap, size, size)
+        }
+    }
 
+    /// The picture Explorer shows of a file as a PNG, its longest side `size` px. None for a file
+    /// that only has an icon.
+    pub fn picture_of(path: &str, size: i32) -> Option<Vec<u8>> {
+        init();
+        unsafe {
+            let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None).ok()?;
+            let bitmap = factory.GetImage(SIZE { cx: size, cy: size }, SIIGBF_RESIZETOFIT | SIIGBF_THUMBNAILONLY).ok()?;
+            let mut about = BITMAP::default();
+            let known = GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some((&raw mut about).cast()));
+            let (width, height) = (about.bmWidth, about.bmHeight.abs());
+            if known == 0 || !(1..=size).contains(&width) || !(1..=size).contains(&height) {
+                let _ = DeleteObject(bitmap.into());
+                return None;
+            }
+            png_of(bitmap, width, height)
+        }
+    }
+
+    /// Frees the bitmap too.
+    ///
+    /// # Safety
+    /// `bitmap` has to be one of our own, `width` by `height`.
+    unsafe fn png_of(bitmap: HBITMAP, width: i32, height: i32) -> Option<Vec<u8>> {
+        let mut pixels = vec![0u8; (width * height * 4) as usize];
+        // SAFETY: Windows writes 32-bit rows of `width` into a buffer of exactly that size.
+        let rows = unsafe {
             let dc = CreateCompatibleDC(None);
             let mut info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
                     biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: size,
-                    biHeight: -size, // top-down rows
+                    biWidth: width,
+                    biHeight: -height, // top-down rows
                     biPlanes: 1,
                     biBitCount: 32,
                     biCompression: BI_RGB.0,
@@ -301,22 +332,26 @@ pub mod shell {
                 },
                 ..Default::default()
             };
-            let mut pixels = vec![0u8; (size * size * 4) as usize];
-            let rows = GetDIBits(dc, bitmap, 0, size as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
+            let rows = GetDIBits(dc, bitmap, 0, height as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
             let _ = DeleteDC(dc);
             let _ = DeleteObject(bitmap.into());
-            if rows == 0 {
-                return None;
-            }
-            super::bgra_premultiplied_to_rgba(&mut pixels);
-            encode_png(&pixels, size as u32)
+            rows
+        };
+        if rows == 0 {
+            return None;
         }
+        // A photo has no transparency; some come without any alpha at all, which is not "invisible".
+        if pixels.as_chunks::<4>().0.iter().all(|[.., alpha]| *alpha == 0) {
+            pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|[.., alpha]| *alpha = 255);
+        }
+        super::bgra_premultiplied_to_rgba(&mut pixels);
+        encode_png(&pixels, width as u32, height as u32)
     }
 
-    fn encode_png(rgba: &[u8], size: u32) -> Option<Vec<u8>> {
+    fn encode_png(rgba: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
         let mut png = Vec::new();
         {
-            let mut encoder = png::Encoder::new(&mut png, size, size);
+            let mut encoder = png::Encoder::new(&mut png, width, height);
             encoder.set_color(png::ColorType::Rgba);
             encoder.set_depth(png::BitDepth::Eight);
             let mut writer = encoder.write_header().ok()?;

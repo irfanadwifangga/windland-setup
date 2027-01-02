@@ -1,0 +1,185 @@
+/* Files on their way (FileCard.tsx): a toast that stays until it is done. */
+.file-card {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px 16px;
+}
+
+.file-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.file-card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  color: var(--primary);
+}
+
+.file-card-done {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.file-card-problem {
+  color: var(--error);
+}
+
+.file-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-card-text strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.file-card-text small {
+  display: block;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+}
+
+.file-card-close {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px 0 0;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+}
+
+.file-card-close:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.file-card-bar {
+  display: block;
+  position: relative;
+  height: 4px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: var(--surface-container-highest);
+  overflow: hidden;
+}
+
+.file-card-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--primary);
+  transition: width 0.25s linear;
+}
+
+/* As small as the other toasts. */
+.file-card-small {
+  padding: 10px 12px 12px;
+}
+
+.file-card-small .file-card-head {
+  gap: 8px;
+}
+
+.file-card-small .file-card-icon {
+  width: 34px;
+  height: 34px;
+  margin-right: 4px;
+}
+
+.file-card-small .file-card-text strong {
+  font-size: 14px;
+}
+
+.file-card-small .file-card-close {
+  align-self: center;
+  margin: 0 -4px;
+}
+
+.file-card-small .file-card-bar {
+  margin-top: 10px;
+}
+
+/* Chips, below the text. */
+.file-card-small .file-card-buttons {
+  gap: 6px;
+  margin: 8px 0 0 46px;
+}
+
+.file-card-small .file-card-button {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+/* Nobody can tell how far it is. */
+.file-card-busy > span {
+  width: 30%;
+  animation: file-card-busy 1.4s ease-in-out infinite;
+}
+
+@keyframes file-card-busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(334%);
+  }
+}
+
+.file-card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.file-card-button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.file-card-button:hover {
+  background: var(--surface-container-highest);
+}
+
+.file-card-main,
+.file-card-main:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The link is on the clipboard now. */
+.file-card-copied,
+.file-card-copied:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.file-card-plain {
+  background: none;
+  color: var(--on-surface-variant);
+}

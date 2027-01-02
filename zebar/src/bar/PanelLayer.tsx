@@ -40,7 +40,7 @@ export function placePanel(open: OpenPanel | null, width: number) {
  * these clicks land here, not on the app below).
  */
 export function PanelLayer({ panels, width, children }: { panels: ReturnType<typeof usePanels>; width: number; children: ReactNode }) {
-  const { open, close, fitted, measureRef, onClosed } = panels;
+  const { open, close, out, measureRef, onClosed } = panels;
   // Computed while rendering so the first frame is already in place; later width changes
   // (dashboard pages) animate.
   const { left, flush } = placePanel(open, width);
@@ -55,7 +55,8 @@ export function PanelLayer({ panels, width, children }: { panels: ReturnType<typ
       className={`panel-layer ${open ? 'panel-layer-open' : ''} ${modal ? 'panel-layer-modal' : ''}`}
       onPointerDown={event => event.target === event.currentTarget && close()}
     >
-      <AnimatePresence onExitComplete={onClosed}>
+      {/* `custom`: another panel is waiting, so this one goes in quickly (shared/Attached.tsx). */}
+      <AnimatePresence custom={open !== null} onExitComplete={onClosed}>
         {open && modal && (
           <motion.div
             key={`${open.id}-backdrop`}
@@ -92,17 +93,16 @@ export function PanelLayer({ panels, width, children }: { panels: ReturnType<typ
         )}
         {open && !modal && (
           <motion.div
-            key={open.id}
+            key={open.key}
             className="attached dropdown-slot"
             variants={{ in: { left, width }, out: { left, width } }}
             initial="in"
-            // Waits for the window to be tall enough, or the first part of the slide is lost.
-            animate={fitted ? 'out' : 'in'}
+            animate={out ? 'out' : 'in'}
             exit="in"
             transition={pageGlide}
           >
             <Curves flush={flush} />
-            <AttachedBody ref={measureRef} className={`dropdown dropdown-${open.id}`}>
+            <AttachedBody ref={measureRef} panel={open.key} className={`dropdown dropdown-${open.id}`}>
               {children}
             </AttachedBody>
           </motion.div>

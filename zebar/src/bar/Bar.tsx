@@ -1,36 +1,42 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Music2, Pause } from 'lucide-react';
+import { BatteryCharging, BatteryFull, BatteryLow, BatteryMedium, Cpu, Gamepad2, MemoryStick, Moon, Pause } from 'lucide-react';
 import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
-import { Marquee } from '../shared/Marquee';
-import { NetSpeed } from '../shared/Metrics';
+import { NetSpeed, Steady } from '../shared/Metrics';
 import { bouncy } from '../shared/motion';
 import { windowsIn } from '../shared/apps';
 import { AppIcon } from '../shared/exeIcons';
-import { shownSession, syncFollowedApp, useAlbumArt, useFollowedApp, useTrackChange } from '../shared/media';
+import { shownSession, syncFollowedApp, useFollowedApp, useTrackChange } from '../shared/media';
 import { useHistory, type Sample } from '../shared/history';
 import { Sparkline } from '../shared/Sparkline';
-import { MediaCard, MediaSwitch, VolumeCard } from '../shared/player';
 import { usePanels, type PanelId } from './usePanels';
 import { PanelLayer, placePanel } from './PanelLayer';
 import { PanelChip, PanelTitle } from './PanelChip';
 import { setWindowHeight } from './panelWindow';
 import { SystemPanel } from './panels/SystemPanel';
 import { Cheatsheet, preloadCheatsheet } from './panels/Cheatsheet';
-import { DashboardPanel, dashboardWidth } from './panels/DashboardPanel';
+import { DashboardPanel, dashboardWidth, MUSIC_PAGE } from './panels/DashboardPanel';
+import { useMusicLook } from './panels/MusicPage';
+import { useDrop } from './panels/DropPanel';
 import { Island } from './Island';
+import { MusicPill } from './MusicPill';
 import { activeTool, progress as runProgress, useTimers } from '../shared/timer';
 import { ProgressRing } from '../shared/ProgressRing';
 import { pinnedInBar, usePinnedEvent } from '../shared/calendar';
 import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 import { useAppTime } from '../shared/appTime';
-import { useClipboardWatch } from '../shared/clipboard';
+import { ClaudeStat } from '../shared/ClaudeLimits';
+import { LIMITS_EVENT, useClaudeUsage } from '../shared/claudeUsage';
+import { useBackground } from '../shared/background';
+import { runScript } from '../shared/scripts';
 import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
-import { hasSound, Spectrum, useSpectrum } from '../shared/spectrum';
+import { useSpectrum } from '../shared/spectrum';
 import { useLang } from '../shared/i18n';
+import { useBroadcast, useShared } from '../shared/events';
+import { PANEL_EVENT, TOASTS_EVENT, type Span } from '../toast/place';
 
 const providers = zebar.createProviderGroup({
   glazewm: { type: 'glazewm' },
@@ -47,9 +53,17 @@ const providers = zebar.createProviderGroup({
 });
 
 /** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
-const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard'>, number> = { system: 380, media: 380, cheatsheet: 1040 };
+const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard' | 'drop'>, number> = { system: 380, cheatsheet: 1040 };
 /** The dashboard page with the big clock. */
 const OVERVIEW = 0;
+/** What the bar shows keeps this far from an open dashboard: its curve and a gap. */
+const CLEAR = 16 + 6;
+/** The curves beside the toasts reach this far (attached.css). */
+const CURVE = 15;
+/** They have made way for a panel by then (toastWindow.ts). */
+const TOASTS_MOVE_MS = 700;
+/** Left edge of what is in the bar: its margin, border and padding (bar.css). */
+const BAR_INSET = 15;
 /** GlazeWM binding mode that alt+/ turns on; while it is active the cheatsheet is open. */
 const CHEATSHEET_MODE = 'cheatsheet';
 
@@ -60,7 +74,11 @@ export function Bar() {
   const dateLong = new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const cpuHistory = useHistory('cpu', output.cpu?.usage, { record: true });
   const memoryHistory = useHistory('memory', output.memory?.usage, { record: true });
-  const panels = usePanels();
+  const toasts = useToastSpan();
+  const panels = usePanels(() => {
+    if (toasts) void runScript('bar', ['behind']).catch(() => {});
+  });
+  const drop = useDrop(panels);
   const calendar = useCalendarEvents();
   const isOpen = (id: PanelId) => panels.open?.id === id;
   // Every 10 s while the dashboard is open, once a minute otherwise (new ones pop up as toasts
@@ -73,7 +91,10 @@ export function Bar() {
   const manualQuiet = useManualQuiet();
   const game = useGame();
   const appTime = useAppTime();
-  useClipboardWatch();
+  const claude = useClaudeUsage({ isOpen: isOpen('system'), isPaused: game !== null });
+  useBroadcast(LIMITS_EVENT, claude.usage.limits); // the toasts warn about them
+  useBackground('clipboard');
+  useBackground('windows');
   const quiet = quietReason(output.glazewm, timers, manualQuiet.manual, game);
   useQuietBroadcast(quiet);
   // The music app picked on the media card (when several play).
@@ -106,13 +127,18 @@ export function Bar() {
     panels.toggle('dashboard', anchor);
   }
   const [dashboardPage, setDashboardPage] = useState(0);
+  const isMusicOpen = isOpen('dashboard') && dashboardPage === MUSIC_PAGE;
+  const musicLook = useMusicLook();
   const panelWidth = !panels.open
     ? 380
     : panels.open.id === 'dashboard'
-      ? dashboardWidth(dashboardPage)
-      : Math.min(PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
+      ? dashboardWidth(dashboardPage, musicLook.isPlain)
+      : Math.min(panels.open.id === 'drop' ? drop.width : PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
   const place = placePanel(panels.open, panelWidth);
-  const panelTitle = isOpen('system') ? t('system.title') : isOpen('media') ? t(shownMedia ? 'media.nowPlaying' : 'media.volume') : null;
+  const span: Span | null = panels.open && !isOpen('cheatsheet') ? { left: place.left, right: place.left + panelWidth } : null;
+  const dashboard = isOpen('dashboard') ? span : null;
+  useBroadcast(PANEL_EVENT, span); // the toasts make way for it
+  const panelTitle = isOpen('system') ? t('system.title') : null;
 
   // Cheatsheet: GlazeWM's alt+/ turns on the "cheatsheet" binding mode (which also pauses the
   // other shortcuts); the bar follows it. Closing the panel any other way turns the mode off.
@@ -137,7 +163,7 @@ export function Bar() {
   return (
     <div className="bar-root">
       <div className={`bar ${place.flush ? 'bar-flush' : ''}`}>
-        <div className="bar-side bar-left">
+        <div className="bar-side bar-left" style={{ maxWidth: dashboard ? dashboard.left - CLEAR - BAR_INSET : '100%' }}>
           {output.glazewm && <Workspaces glazewm={output.glazewm} />}
           {output.glazewm && <ActiveWindow glazewm={output.glazewm} />}
         </div>
@@ -148,22 +174,20 @@ export function Bar() {
             open={isOpen('dashboard')}
             clockInPanel={isOpen('dashboard') && dashboardPage === OVERVIEW}
             timerDone={timers.done}
-            track={newTrack}
+            track={isMusicOpen ? null : newTrack}
             event={upcoming}
             pinned={pinned !== null}
             onToggle={anchor => toggleDashboard(anchor, isOpen('dashboard') ? dashboardPage : OVERVIEW)}
           />
+          <MusicPill
+            session={shownMedia}
+            bands={bands}
+            isAway={isMusicOpen || newTrack !== null}
+            onOpen={() => toggleDashboard(document.querySelector<HTMLElement>('.island') ?? document.body, MUSIC_PAGE)}
+          />
         </div>
 
         <div className="bar-side bar-right">
-          <MediaChip
-            media={output.media}
-            followed={followed}
-            bands={bands}
-            open={isOpen('media')}
-            openWidth={place.chipWidth}
-            onToggle={chip => panels.toggle('media', chip)}
-          />
           {quiet && <QuietChip reason={quiet} game={game} onTurnOff={manualQuiet.toggle} />}
           {otherModes.length > 0 && (
             <Pressable
@@ -193,6 +217,7 @@ export function Bar() {
           )}
 
           <PanelChip open={isOpen('system')} openWidth={place.chipWidth} label={t('bar.systemDetails')} onToggle={chip => panels.toggle('system', chip)}>
+            <ClaudeStat usage={claude.usage} />
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
             {output.network?.traffic && <NetSpeed traffic={output.network.traffic} />}
@@ -201,9 +226,14 @@ export function Bar() {
         </div>
       </div>
 
+      {/* Until the toasts are in front again (see usePanels), the bar's border would run across them. */}
+      {panels.isRaised && toasts && (
+        <span className="bar-gap" style={{ left: toasts.left - CURVE, width: toasts.right - toasts.left + 2 * CURVE }} aria-hidden />
+      )}
+
       <AnimatePresence>
         {panels.open && panelTitle && (
-          <PanelTitle key={panels.open.id} left={place.left} width={panelWidth} action={isOpen('media') && <MediaSwitch media={output.media} />}>
+          <PanelTitle key={panels.open.id} left={place.left} width={panelWidth}>
             {panelTitle}
           </PanelTitle>
         )}
@@ -211,6 +241,7 @@ export function Bar() {
 
       <PanelLayer panels={panels} width={panelWidth}>
         {isOpen('cheatsheet') && <Cheatsheet />}
+        {drop.panel}
         {isOpen('system') && (
           <SystemPanel
             cpu={output.cpu}
@@ -220,10 +251,10 @@ export function Bar() {
             disk={output.disk}
             cpuHistory={cpuHistory}
             memoryHistory={memoryHistory}
+            claude={claude.usage}
+            onRefreshClaude={claude.refresh}
           />
         )}
-        {isOpen('media') &&
-          (shownMedia ? <MediaCard media={output.media} audio={output.audio} bands={bands} /> : <VolumeCard audio={output.audio} />)}
         {isOpen('dashboard') && output.glazewm && (
           <DashboardPanel
             glazewm={output.glazewm}
@@ -237,6 +268,10 @@ export function Bar() {
             date={dateLong}
             timers={timers}
             appTime={appTime}
+            media={output.media}
+            audio={output.audio}
+            bands={bands}
+            musicLook={musicLook}
             page={dashboardPage}
             onPageChange={setDashboardPage}
             onDone={panels.close}
@@ -245,6 +280,18 @@ export function Bar() {
       </PanelLayer>
     </div>
   );
+}
+
+/** Where the toasts hang; while they make way for a panel, where they came from as well. */
+function useToastSpan(): Span | null {
+  const toasts = useShared<Span | null>(TOASTS_EVENT, null);
+  const [settled, setSettled] = useState(toasts);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSettled(toasts), TOASTS_MOVE_MS);
+    return () => window.clearTimeout(id);
+  }, [toasts]);
+  if (!toasts || !settled) return toasts;
+  return { left: Math.min(toasts.left, settled.left), right: Math.max(toasts.right, settled.right) };
 }
 
 type Output = typeof providers.outputMap;
@@ -311,8 +358,6 @@ function ActiveWindowIcon({ processName }: { processName: string }) {
   return <AppIcon process={processName} size={14} className="active-window-icon" />;
 }
 
-type Media = Output['media'];
-
 /** Moon while quiet mode holds the toasts; only the by-hand kind can be turned off here. */
 function QuietChip({ reason, game, onTurnOff }: { reason: QuietReason; game: string | null; onTurnOff: () => void }) {
   const { t } = useLang();
@@ -335,50 +380,6 @@ function QuietChip({ reason, game, onTurnOff }: { reason: QuietReason; game: str
   );
 }
 
-function MediaChip({
-  media,
-  followed,
-  bands,
-  open,
-  openWidth,
-  onToggle,
-}: {
-  media: Media;
-  followed: string | null;
-  bands: number[] | null;
-  open: boolean;
-  openWidth: number;
-  onToggle: (chip: HTMLElement) => void;
-}) {
-  const session = shownSession(media, followed);
-  const art = useAlbumArt(session);
-  const { t } = useLang();
-
-  return (
-    <AnimatePresence>
-      {session && (
-        <motion.div
-          key="media"
-          className="media-slot"
-          initial={{ opacity: 0, x: -16, scale: 0.96 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={{ opacity: 0, x: -16, scale: 0.96 }}
-          transition={bouncy}
-        >
-          <PanelChip open={open} openWidth={openWidth} label={t('bar.nowPlaying')} title={t('bar.nowPlaying')} className="media-chip" onToggle={onToggle}>
-            {art ? <img src={art} alt="" className="media-chip-art" /> : <Music2 size={14} />}
-            {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={4} className="chip-spectrum" />}
-            <Marquee className="media-text">
-              {session.title ?? t('bar.unknownTrack')}
-              {session.artist && <span className="media-artist"> · {session.artist}</span>}
-            </Marquee>
-          </PanelChip>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 function BatteryStat({ percent, charging }: { percent: number; charging: boolean }) {
   const Icon = charging ? BatteryCharging : percent > 70 ? BatteryFull : percent > 30 ? BatteryMedium : BatteryLow;
   const { t } = useLang();
@@ -398,7 +399,7 @@ function StatWithGraph({ label, icon, value, samples }: { label: string; icon: R
     <span className={`stat ${value > 85 ? 'stat-high' : ''}`} title={t('bar.last5min', { label })}>
       {icon}
       <Sparkline samples={samples} width={28} height={14} className="stat-graph" />
-      {Math.round(value)}%
+      <Steady widest="100%">{Math.round(value)}%</Steady>
     </span>
   );
 }

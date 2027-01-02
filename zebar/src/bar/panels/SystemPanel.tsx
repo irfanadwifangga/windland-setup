@@ -1,6 +1,8 @@
 import { BatteryCharging, BatteryFull, Cpu, Globe, HardDrive, MemoryStick } from 'lucide-react';
 import type { BatteryOutput, CpuOutput, DiskOutput, MemoryOutput, NetworkOutput } from 'zebar';
 import { Graph, NetSpeed, Tile } from '../../shared/Metrics';
+import { ClaudeLimits } from '../../shared/ClaudeLimits';
+import type { ClaudeUsage } from '../../shared/claudeUsage';
 import { formatDuration } from '../../shared/duration';
 import type { Sample } from '../../shared/history';
 import { LANGS, useLang, type Translate } from '../../shared/i18n';
@@ -13,14 +15,16 @@ interface SystemPanelProps {
   disk: DiskOutput | null | undefined;
   cpuHistory: Sample[];
   memoryHistory: Sample[];
+  claude: ClaudeUsage;
+  onRefreshClaude: () => void;
 }
 
 /**
  * CPU/RAM over the last 5 minutes (history recorded by the bar itself), battery, internet speed,
- * drives and the language. Everything the system chip says is in here too: the chip is empty while
+ * the limits of your Claude plan, drives and the language. Everything the system chip says is in here too: the chip is empty while
  * this is open, and the title stands in its place (PanelChip.tsx).
  */
-export function SystemPanel({ cpu, memory, battery, network, disk, cpuHistory, memoryHistory }: SystemPanelProps) {
+export function SystemPanel({ cpu, memory, battery, network, disk, cpuHistory, memoryHistory, claude, onRefreshClaude }: SystemPanelProps) {
   const { t } = useLang();
   return (
     <>
@@ -50,6 +54,7 @@ export function SystemPanel({ cpu, memory, battery, network, disk, cpuHistory, m
           </Tile>
         )}
       </div>
+      <ClaudeLimits usage={claude} onRefresh={onRefreshClaude} />
       {disk && disk.disks.length > 0 && <Drives disks={disk.disks} />}
       <LanguageSwitch />
     </>

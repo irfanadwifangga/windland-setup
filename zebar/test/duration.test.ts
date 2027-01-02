@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseTimer } from '../src/shared/duration';
+import { formatTime, parseTimer } from '../src/shared/duration';
 
 /** 2 January 2027, 14:30:15. */
 const now = new Date(2027, 0, 2, 14, 30, 15);
@@ -42,4 +42,9 @@ describe('a timer by the clock', () => {
   test('no such time', () => {
     for (const text of ['25:00', '16:60', '16:5', '13pm', '0am', 'jam', 'jam 24', '']) expect(parseTimer(text, now)).toBeNull();
   });
+});
+
+describe('how long a song is', () => {
+  test('never has 60 seconds', () => expect([0, 65, 179.7, 239.99].map(formatTime)).toEqual(['0:00', '1:05', '2:59', '3:59']));
+  test('has hours when it needs them', () => expect(formatTime(3700)).toBe('1:01:40'));
 });

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, Music2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { AudioOutput, MediaOutput, MediaSession } from 'zebar';
 import { Pressable } from './Pressable';
 import { bouncy, emphasisScale } from './motion';
+import { formatTime } from './duration';
 import { runScript } from './scripts';
 import { followApp, shownSession, useAlbumArt, useFollowedApp } from './media';
 import { useMediaWatch } from './mediaWatch';
@@ -15,7 +16,7 @@ import { hasSound, Spectrum } from './spectrum';
 import { useLang } from './i18n';
 
 /*
- * Media player pieces: now-playing card with cover, live seek bar and volume.
+ * Media player pieces for the dashboard's music page: cover, live seek bar and volume.
  * Live position comes from `windland media watch` (polling `windland media timeline` if the
  * watch is unavailable); seeking goes through `windland media seek` (see useTimeline).
  */
@@ -148,52 +149,68 @@ export function MediaSwitch({ media }: { media: MediaOutput | null | undefined }
   );
 }
 
-export function MediaCard({
-  media,
-  audio,
-  bands = null,
-}: {
+export interface PlayerProps {
   media: MediaOutput | null | undefined;
   audio: AudioOutput | null | undefined;
   /** What the PC plays (useSpectrum), drawn under the title while the music plays. */
   bands?: number[] | null;
-}) {
-  const { t } = useLang();
-  const followed = useFollowedApp();
-  const session = shownSession(media, followed);
+}
+
+/** What plays; null when nothing does. */
+export function usePlayer({ media, audio, bands = null }: PlayerProps) {
+  const session = shownSession(media, useFollowedApp());
   const timeline = useTimeline(session);
   const art = useAlbumArt(session);
   // The slider follows the playing app; without one Windows can see, the speakers' volume.
   const appVolume = useAppVolume(session ? `${session.sessionId}|${session.title}` : null);
-  // A file without a cover or an artist (a mix you just exported) shows the player instead.
-  const appIcon = useExeIcon(session ? appLabel(session.sessionId) : null);
-  if (!media || !session) return null;
+  return media && session ? { media, audio, bands, session, timeline, art, appVolume } : null;
+}
 
+export type Player = NonNullable<ReturnType<typeof usePlayer>>;
+
+/** The cover, blurred, behind the player. */
+export function Backdrop({ art }: { art: string | null }) {
   return (
-    <section className="card media-card">
-      <AnimatePresence>
-        {art && (
-          <motion.img key={art.slice(-32)} src={art} alt="" className="media-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} />
-        )}
-      </AnimatePresence>
-      <div className="media-head">
-        <div className="media-art">
-          <AnimatePresence mode="wait">
-            {art ? (
-              <motion.img key={art.slice(-32)} src={art} alt="" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={bouncy} />
-            ) : (
-              <motion.span key="placeholder" className="media-art-placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                {appIcon ? <img src={appIcon} alt="" className="media-art-app" /> : <Music2 size={24} />}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </div>
-        <div className="media-meta">
-          <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
-          <Marquee className="card-sub">{session.artist || appLabel(session.sessionId)}</Marquee>
-          {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={24} className="media-spectrum" />}
-        </div>
+    <AnimatePresence>
+      {art && (
+        <motion.img key={art.slice(-32)} src={art} alt="" className="media-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} />
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** The cover, with the title beside or under it. */
+export function Track({ player: { art, bands, session } }: { player: Player }) {
+  const { t } = useLang();
+  // A file without a cover or an artist (a mix you just exported) shows the player instead.
+  const appIcon = useExeIcon(appLabel(session.sessionId));
+  return (
+    <div className="media-head">
+      <div className="media-art">
+        <AnimatePresence mode="wait">
+          {art ? (
+            <motion.img key={art.slice(-32)} src={art} alt="" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={bouncy} />
+          ) : (
+            <motion.span key="placeholder" className="media-art-placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {appIcon ? <img src={appIcon} alt="" className="media-art-app" /> : <Music2 size={24} />}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
+      <div className="media-meta">
+        <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
+        <Marquee className="card-sub">{session.artist || appLabel(session.sessionId)}</Marquee>
+        {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={24} className="media-spectrum" />}
+      </div>
+    </div>
+  );
+}
+
+/** Seek bar, buttons, and the volume of this app and the others. `children`: more buttons. */
+export function Controls({ player: { media, audio, session, timeline, appVolume }, children }: { player: Player; children?: ReactNode }) {
+  const { t } = useLang();
+  return (
+    <>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
         <Pressable className="round-button" scale onClick={() => media.previous({ sessionId: session.sessionId })} aria-label={t('media.previous')}>
@@ -205,10 +222,11 @@ export function MediaCard({
         <Pressable className="round-button" scale onClick={() => media.next({ sessionId: session.sessionId })} aria-label={t('media.next')}>
           <SkipForward size={18} />
         </Pressable>
+        {children}
       </div>
       <div className="media-volume">{appVolume.state ? <AppVolumeControl app={appVolume} /> : <VolumeControl audio={audio} />}</div>
       <Mixer exclude={appVolume.state?.app ?? null} />
-    </section>
+    </>
   );
 }
 
@@ -248,20 +266,16 @@ function SeekBar({ timeline }: { timeline: Timeline }) {
   );
 }
 
-function formatTime(totalSeconds: number) {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = String(seconds % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
-}
-
 type Session = MediaSession;
 
 interface Timeline {
   /** Live position in seconds, ticked locally between helper reads. */
   position: number;
+  /** The same, worked out at the moment it is called. */
+  exact: () => number;
   duration: number;
+  /** 1 is normal speed. */
+  rate: number;
   canSeek: boolean;
   seek: (seconds: number) => void;
 }
@@ -358,8 +372,14 @@ function useTimeline(session: Session | null): Timeline {
     return () => window.clearInterval(id);
   }, [playing]);
 
-  const elapsed = playing ? ((now - anchor.at) / 1000) * anchor.rate : 0;
-  const position = Math.min(anchor.duration, Math.max(0, anchor.position + elapsed));
+  const positionAt = useCallback(
+    (moment: number) => {
+      const elapsed = playing ? ((moment - anchor.at) / 1000) * anchor.rate : 0;
+      return Math.min(anchor.duration, Math.max(0, anchor.position + elapsed));
+    },
+    [anchor, playing],
+  );
+  const exact = useCallback(() => positionAt(Date.now()), [positionAt]);
 
   const seek = useCallback(
     (seconds: number) => {
@@ -373,5 +393,5 @@ function useTimeline(session: Session | null): Timeline {
     [refresh],
   );
 
-  return { position, duration: anchor.duration, canSeek: anchor.canSeek, seek };
+  return { position: positionAt(now), exact, duration: anchor.duration, rate: anchor.rate, canSeek: anchor.canSeek, seek };
 }

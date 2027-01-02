@@ -58,10 +58,9 @@ export function PanelChip({ open, openWidth, label, title, className = '', onTog
 }
 
 /**
- * The open panel's title, in the bar right above it. Clicks go through to the chip below, except
- * on `action`. On a narrow screen a panel can reach under the clock: the title starts after it.
+ * The open panel's title, in the bar right above it. Clicks go through to the chip below. On a narrow screen a panel can reach under the clock: the title starts after it.
  */
-export function PanelTitle({ left, width, action, children }: { left: number; width: number; action?: ReactNode; children: ReactNode }) {
+export function PanelTitle({ left, width, children }: { left: number; width: number; children: ReactNode }) {
   const [clockEnd] = useState(() => (document.querySelector('.island')?.getBoundingClientRect().right ?? 0) + 4);
   const start = Math.max(left, clockEnd);
   return (
@@ -73,7 +72,6 @@ export function PanelTitle({ left, width, action, children }: { left: number; wi
       exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
     >
       <h2 className="card-title">{children}</h2>
-      {action}
       <ChevronUp size={16} className="panel-title-close" aria-hidden />
     </motion.div>
   );

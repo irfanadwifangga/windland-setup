@@ -32,21 +32,35 @@ export function Graph({ icon, label, note, value, samples }: { icon: ReactNode; 
   );
 }
 
-/** Download/upload speed per second: compact in the bar ("1.2M"), or with its unit ("1.2 MB/s"). */
-export function NetSpeed({ traffic, units = false }: { traffic: NonNullable<NetworkOutput['traffic']>; units?: boolean }) {
-  const { t } = useLang();
+/**
+ * A number with the room of the widest one (`widest`), so that what is beside it stays where it is
+ * when it gets another digit.
+ */
+export function Steady({ widest, children }: { widest: string; children: ReactNode }) {
   return (
-    <span className="net-speed" title={t('bar.netSpeed')}>
-      <ArrowDown size={12} />
-      {formatRate(traffic.received.bytes, units)}
-      <ArrowUp size={12} />
-      {formatRate(traffic.transmitted.bytes, units)}
+    <span className="steady" data-widest={widest}>
+      {children}
     </span>
   );
 }
 
+/** Download/upload speed per second: compact in the bar ("1.2M"), or with its unit ("1.2 MB/s"). */
+export function NetSpeed({ traffic, units = false }: { traffic: NonNullable<NetworkOutput['traffic']>; units?: boolean }) {
+  const { t } = useLang();
+  const widest = units ? '999 MB/s' : '999M';
+  return (
+    <span className="net-speed" title={t('bar.netSpeed')}>
+      <ArrowDown size={12} />
+      <Steady widest={widest}>{formatRate(traffic.received.bytes, units)}</Steady>
+      <ArrowUp size={12} />
+      <Steady widest={widest}>{formatRate(traffic.transmitted.bytes, units)}</Steady>
+    </span>
+  );
+}
+
+/** Three digits at most: 999,600 bytes is 1.0M, not 1000K. */
 function formatRate(bytes: number, units: boolean) {
-  const [value, unit] = bytes < 1000 ? [bytes, ''] : bytes < 1e6 ? [bytes / 1e3, 'K'] : [bytes / 1e6, 'M'];
-  const digits = unit && value < 10 ? value.toFixed(1) : Math.round(value);
+  const [value, unit] = bytes < 999.5 ? [bytes, ''] : bytes < 999_500 ? [bytes / 1e3, 'K'] : [bytes / 1e6, 'M'];
+  const digits = unit && value < 9.95 ? value.toFixed(1) : Math.round(value);
   return units ? `${digits} ${unit}B/s` : `${digits}${unit || 'B'}`;
 }

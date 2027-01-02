@@ -13,8 +13,28 @@ const FILE: &str = "windland.log";
 /// When the log grows past this, it becomes windland.old.log and a new one starts.
 const MAX_BYTES: u64 = 256 * 1024;
 /// `{ ok: false }` answers that only describe the situation, not a failure.
-const NOT_ERRORS: [&str; 8] =
-    ["no-session", "not-configured", "arke-missing", "arke-too-old", "arke-not-ready", "clip-secret", "clip-gone", "clip-pins-full"];
+const NOT_ERRORS: [&str; 20] = [
+    "no-session",
+    "not-configured",
+    "arke-missing",
+    "arke-too-old",
+    "arke-not-ready",
+    "clip-secret",
+    "clip-gone",
+    "clip-pins-full",
+    "share-folder",
+    "share-no-network",
+    "share-nothing-copied",
+    "lyrics-busy",
+    "lyrics-offline",
+    "claude-missing",
+    "claude-no-limits",
+    "drive-missing",
+    "drive-signed-out",
+    "drive-nothing",
+    "convert-missing",
+    "convert-nothing",
+];
 
 static COMMAND: OnceLock<String> = OnceLock::new();
 static LAST: Mutex<Option<String>> = Mutex::new(None);

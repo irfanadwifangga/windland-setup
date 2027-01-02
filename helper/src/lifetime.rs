@@ -6,6 +6,8 @@
 //!   parent thread  checks every 5 s that the parent process (Zebar) still runs -> else exit
 
 use std::io::{Read, Write};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const CHECK_EVERY: Duration = Duration::from_secs(5);
@@ -17,6 +19,25 @@ pub fn exit_with_parent() {
     if let Some(parent) = parent::id() {
         std::thread::spawn(move || exit_when_gone(parent));
     }
+}
+
+/// Tells whether the process that started us is gone.
+fn parent_gone() -> impl Fn() -> bool {
+    let parent = parent::id();
+    move || parent.is_some_and(|parent| !parent::is_alive(parent))
+}
+
+/// Tells whether to end: any line on stdin asks for it, or the bar is gone. For a command that has
+/// to tidy up first.
+pub fn told_to_stop() -> impl Fn() -> bool {
+    let stop = Arc::new(AtomicBool::new(false));
+    let told = Arc::clone(&stop);
+    std::thread::spawn(move || {
+        let _ = std::io::stdin().read_line(&mut String::new());
+        told.store(true, Ordering::SeqCst);
+    });
+    let is_gone = parent_gone();
+    move || stop.load(Ordering::SeqCst) || is_gone()
 }
 
 /// Prints `line` unless it equals the last one. False when stdout is gone (nobody reads us).

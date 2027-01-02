@@ -62,6 +62,8 @@ export const pageGlide: Transition = { type: 'spring', stiffness: 220, damping: 
  */
 export const drawerOut: Transition = { type: 'spring', stiffness: 260, damping: 33 };
 export const drawerIn = { duration: 0.22, ease: [0.5, 0, 0.9, 0.6] } satisfies Transition;
+/** While the next panel waits for its turn. */
+export const drawerInQuick = { ...drawerIn, duration: 0.15 };
 
 /** Scale for elements that should react a bit more than plain buttons. */
 export const emphasisScale = 1 + (hoverScale - 1) * 1.5;

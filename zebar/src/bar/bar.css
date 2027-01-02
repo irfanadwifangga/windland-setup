@@ -9,9 +9,17 @@
   border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--outline-variant);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
   /* Round again only once the panel below the corner is back in the bar. */
   transition: border-radius 0.1s ease 0.2s;
+}
+
+/* Covers the bar's border where the toasts hang from it (the last row of the bar's 48px). */
+.bar-gap {
+  position: absolute;
+  top: 46px;
+  height: 2px;
+  background: var(--surface);
+  pointer-events: none;
 }
 
 /* A panel hangs from the right end of the bar: that corner goes straight down. */
@@ -29,6 +37,7 @@
 
 .bar-left {
   gap: 10px;
+  transition: max-width 0.25s ease;
 }
 
 .bar-left > .workspaces {
@@ -37,7 +46,6 @@
 
 .bar-right {
   justify-content: flex-end;
-  /* On narrow screens the media chip shrinks first instead of spilling into the workspaces. */
   overflow: hidden;
 }
 
@@ -45,12 +53,8 @@
   flex: none;
 }
 
-.bar-right > .media-slot {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
 .bar-center {
+  position: relative;
   display: flex;
   justify-content: center;
 }
@@ -86,7 +90,6 @@
 
 .chip.chip-empty,
 .chip.chip-empty:hover {
-  max-width: none;
   background: transparent;
 }
 
@@ -105,10 +108,6 @@
 .panel-title > .card-title {
   flex: 1;
   margin: 0;
-}
-
-.panel-title > button {
-  pointer-events: auto;
 }
 
 .panel-title-close {
@@ -214,35 +213,78 @@
   position: relative;
 }
 
-/* Media */
-.media-chip {
-  max-width: 280px;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
+/* What plays, beside the clock (MusicPill.tsx). Out of the row, so that the clock stays in the middle. */
+.music-pill-slot {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 2px);
 }
 
-@media (max-width: 1600px) {
-  .media-artist {
-    display: none;
-  }
+.music-pill {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 14px;
+  color: var(--on-surface);
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
 }
 
-.media-chip-art {
+.music-pill:hover {
+  background: var(--surface-container-high);
+}
+
+.music-pill > img {
+  flex: none;
   width: 20px;
   height: 20px;
-  margin-left: -4px;
-  border-radius: 6px;
+  border-radius: 10px;
   object-fit: cover;
 }
 
-.media-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.music-pill > svg {
+  margin: 0 3px;
 }
 
-.media-artist {
+.music-pill-paused > img {
+  opacity: 0.55;
+}
+
+.music-pill-sound {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  margin-left: 7px;
   color: var(--on-surface-variant);
+}
+
+.music-pill-title {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: max-width 0.3s ease, margin 0.3s ease, opacity 0.2s ease;
+}
+
+.music-pill-title small {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--on-surface-variant);
+}
+
+.music-pill:is(:hover, :focus-visible) .music-pill-title {
+  max-width: 240px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+@media (max-width: 1500px) {
+  .music-pill:is(:hover, :focus-visible) .music-pill-title {
+    max-width: 140px;
+  }
 }
 
 /* Active window */
@@ -366,25 +408,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--on-surface);
-}
-
-.progress-ring {
-  flex: none;
-  transform: rotate(-90deg);
-}
-
-.progress-ring circle {
-  fill: none;
-}
-
-.progress-ring-track {
-  stroke: var(--outline-variant);
-}
-
-.progress-ring-fill {
-  stroke: currentColor;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 1s linear;
 }
 
 /* Timer chip: only while a timer runs or is paused (ring + time, or pause icon). */

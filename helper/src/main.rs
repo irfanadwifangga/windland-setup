@@ -7,8 +7,10 @@ mod dev;
 mod ci;
 mod claude;
 mod clipboard;
+mod convert;
 mod doctor;
 mod downloads;
+mod drive;
 mod files;
 mod game;
 mod glazewm;
@@ -20,20 +22,27 @@ mod lan;
 mod layout;
 mod lifetime;
 mod log;
+mod lyrics;
 mod media;
 mod notes;
 mod notifications;
 mod output;
 mod outputs;
+mod picked;
 mod picker;
+mod pictures;
 mod ports;
+mod power;
+mod put;
 mod launcher;
 mod quiet;
 mod recent;
 mod repos;
+mod results;
 mod retile;
 mod running;
 mod settings;
+mod share;
 mod shell;
 mod sound;
 mod store;
@@ -41,6 +50,7 @@ mod terminal;
 mod timers;
 mod volume;
 mod web;
+mod windows;
 mod winget;
 mod zoom;
 
@@ -72,6 +82,14 @@ fn main() {
         ["notify", rest @ ..] => terminal::notify(rest),
         ["claude", rest @ ..] => claude::run(rest),
         ["bar", rest @ ..] => bar::run(rest),
+        ["lyrics", rest @ ..] => lyrics::run(rest),
+        ["power", rest @ ..] => power::run(rest),
+        ["share", rest @ ..] => share::run(rest),
+        ["picked", rest @ ..] => picked::run(rest),
+        ["drive", rest @ ..] => drive::run(rest),
+        ["put", rest @ ..] => put::run(rest),
+        ["convert", rest @ ..] => convert::run(rest),
+        ["result", rest @ ..] => results::run(rest),
         ["browser", rest @ ..] => browser::run(rest),
         ["terminal", rest @ ..] => terminal::run(rest),
         ["doctor"] => doctor::run(),
@@ -79,6 +97,7 @@ fn main() {
         ["settings"] => settings::show(),
         ["--version"] => println!("windland {}", env!("CARGO_PKG_VERSION")),
         ["zoom", rest @ ..] => exit_on_error("zoom", zoom::run(dry_run(rest))),
+        ["windows", rest @ ..] => windows::run(rest),
         ["retile", rest @ ..] => exit_on_error("retile", retile::run(dry_run(rest))),
         ["layout", rest @ ..] => exit_on_error("layout", layout::run(rest)),
         _ => output::print_error("unknown action"),

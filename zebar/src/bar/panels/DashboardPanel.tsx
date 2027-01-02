@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue } from 'motion/react';
-import type { GlazeWmOutput, WeatherOutput } from 'zebar';
+import type { AudioOutput, GlazeWmOutput, MediaOutput, WeatherOutput } from 'zebar';
 import { pageGlide } from '../../shared/motion';
 import type { CalendarState } from '../../shared/calendar';
 import { NotificationsCard } from './NotificationsCard';
 import { useHiddenNotifications, type NotificationsState } from '../../shared/notifications';
 import { Calendar } from './Calendar';
 import { FocusPage } from './FocusPage';
+import { MusicPage, type MusicLook } from './MusicPage';
 import { AppTimeCard } from './AppTimeCard';
 import { useLang } from '../../shared/i18n';
+import { shownSession, useAlbumArt, useFollowedApp } from '../../shared/media';
+import { Backdrop } from '../../shared/player';
 import type { Timers } from '../../shared/timer';
 import type { AppTime } from '../../shared/appTime';
 import { Triangles } from './Triangles';
@@ -29,6 +32,12 @@ interface DashboardPanelProps {
   timers: Timers;
   /** Time per app today, for the card on the overview page. */
   appTime: AppTime | null;
+  media: MediaOutput | null | undefined;
+  audio: AudioOutput | null | undefined;
+  /** What the PC plays (useSpectrum). */
+  bands: number[] | null;
+  /** Of the music page (useMusicLook). */
+  musicLook: MusicLook;
   /** Current page; owned by the bar because the panel's width depends on it. */
   page: number;
   onPageChange: (page: number) => void;
@@ -36,10 +45,16 @@ interface DashboardPanelProps {
   onDone: () => void;
 }
 
-const PAGES = ['dashboard.pageOverview', 'dashboard.pageCalendar', 'dashboard.pageFocus'] as const;
-/** Panel width per page (px): overview (windows and notifications beside today's app time) and
- * calendar (month grid + agenda) are wide. */
-const PAGE_WIDTHS = [760, 760, 440];
+const PAGES = ['dashboard.pageOverview', 'dashboard.pageCalendar', 'dashboard.pageFocus', 'dashboard.pageMusic'] as const;
+/** The last page: the music chip moves there, and its lyrics button goes there. */
+export const MUSIC_PAGE = 3;
+/** Panel width per page (px): overview (windows and notifications beside today's app time),
+ * calendar (month grid + agenda) and music (player + lyrics) are wide. */
+const PAGE_WIDTHS = [760, 760, 440, 760];
+/** The music page with only the player. */
+const PLAIN_MUSIC_WIDTH = 440;
+/** How long a page is still in sight after you have left it. */
+const SLIDE_MS = 600;
 /** Dropdown padding (16px) and border (1px) on both sides. */
 const PANEL_CHROME = 34;
 /** Space between pages on the strip, so the next page is fully out of view. */
@@ -48,8 +63,9 @@ const PAGE_GAP = 32;
 const SWIPE_PX = 70;
 
 /** Width of the dashboard panel on a page, kept inside the screen. */
-export function dashboardWidth(page: number) {
-  return Math.min(PAGE_WIDTHS[page] ?? PAGE_WIDTHS[0], window.innerWidth - 16);
+export function dashboardWidth(page: number, isPlainMusic: boolean) {
+  const width = page === MUSIC_PAGE && isPlainMusic ? PLAIN_MUSIC_WIDTH : (PAGE_WIDTHS[page] ?? PAGE_WIDTHS[0]);
+  return Math.min(width, window.innerWidth - 16);
 }
 
 /**
@@ -57,17 +73,18 @@ export function dashboardWidth(page: number) {
  *   1. time, weather + city, workspaces (scrolls), notifications
  *   2. calendar with the selected day's events (opens on today)
  *   3. focus tools: Pomodoro, timer, stopwatch
+ *   4. what plays, with its lyrics if there are any
  * Every page has the same fixed height, so switching never resizes the window.
  * The pages sit side by side on one strip that slides while the panel widens or narrows
  * (same spring, no fade). Switch with the dots, by dragging sideways, or with Left/Right.
  */
-export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, appTime, page, onPageChange, onDone }: DashboardPanelProps) {
+export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, appTime, media, audio, bands, musicLook, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
   const { t } = useLang();
   const [dragging, setDragging] = useState(false);
   const draggedFar = useRef(false);
 
-  const widths = PAGES.map((_, index) => dashboardWidth(index) - PANEL_CHROME);
+  const widths = PAGES.map((_, index) => dashboardWidth(index, musicLook.isPlain) - PANEL_CHROME);
   const offsets = widths.map((_, index) => widths.slice(0, index).reduce((sum, width) => sum + width + PAGE_GAP, 0));
   const x = useMotionValue(-offsets[page]);
 
@@ -77,6 +94,17 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
   }
 
   useEffect(() => settle(), [page]);
+
+  // The player asks the helper for volumes all the time, so it is only there when you can see it.
+  const isMusic = page === MUSIC_PAGE;
+  const [wasMusic, setWasMusic] = useState(isMusic);
+  useEffect(() => {
+    if (isMusic) return setWasMusic(true);
+    const id = window.setTimeout(() => setWasMusic(false), SLIDE_MS);
+    return () => window.clearTimeout(id);
+  }, [isMusic]);
+  const showsMusic = isMusic || wasMusic || (dragging && page === MUSIC_PAGE - 1);
+  const art = useAlbumArt(shownSession(media, useFollowedApp()));
 
   // Pressing the strip stops it where it is, so you can catch it on its way. Let go without a
   // drag (a click while it still slides) and it goes on; after a drag, onDragEnd decides.
@@ -99,6 +127,7 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return; // a slider, or a text
       if (event.key === 'ArrowRight') goTo(page + 1);
       if (event.key === 'ArrowLeft') goTo(page - 1);
     };
@@ -110,6 +139,9 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
     <>
       {/* The background swaps in a new set after each swipe (see Triangles). */}
       <Triangles page={page} />
+      <div className="dashboard-backdrop">
+        <Backdrop art={isMusic ? art : null} />
+      </div>
       <div className="dashboard-pages">
         <motion.div
           className={`dashboard-strip ${dragging ? 'dashboard-dragging' : ''}`}
@@ -166,6 +198,9 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
           </div>
           <div className="dashboard-page" style={{ width: widths[2] }} inert={page !== 2}>
             <FocusPage timers={timers} />
+          </div>
+          <div className="dashboard-page" style={{ width: widths[MUSIC_PAGE] }} inert={!isMusic}>
+            {showsMusic && <MusicPage media={media} audio={audio} bands={bands} isHere={isMusic || wasMusic} look={musicLook} />}
           </div>
         </motion.div>
       </div>
