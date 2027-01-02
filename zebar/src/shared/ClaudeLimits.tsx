@@ -1,4 +1,4 @@
-import { CalendarDays, Hourglass, RefreshCw, Sparkles } from 'lucide-react';
+import { CalendarDays, Clock, RefreshCw, Sparkles } from 'lucide-react';
 import { atMoment, elapsed, runsOut, tightest, type ClaudeUsage, type Limit } from './claudeUsage';
 import { formatDuration } from './duration';
 import { useLang, type Translate } from './i18n';
@@ -76,7 +76,7 @@ export function ClaudeLimits({ usage, onRefresh }: { usage: ClaudeUsage; onRefre
 
 function Meter({ limit, now }: { limit: Limit; now: number }) {
   const { t, locale } = useLang();
-  const Icon = limit.kind === 'session' ? Hourglass : CalendarDays;
+  const Icon = limit.kind === 'session' ? Clock : CalendarDays;
   const gone = elapsed(limit, now);
   const end = runsOut(limit, now);
   return (

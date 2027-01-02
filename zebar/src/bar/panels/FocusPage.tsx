@@ -5,6 +5,7 @@ import { Card } from '../../shared/Card';
 import { useLang, type Key } from '../../shared/i18n';
 import { Pressable } from '../../shared/Pressable';
 import { ProgressRing } from '../../shared/ProgressRing';
+import { Segmented } from '../../shared/Segmented';
 import { IconSwap } from '../../shared/Swap';
 import {
   BREAK_MINUTES,
@@ -37,17 +38,16 @@ export function FocusPage({ timers }: { timers: Timers }) {
 
   return (
     <Card title={t('focus.title')} className="focus-card">
-      <div className="segmented" role="tablist">
-        {TABS.map(({ id, label }) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={`segment ${tab === id ? 'segment-active' : ''}`} onClick={() => setTab(id)}>
-            {tab === id && <motion.span layoutId="segment-pill" className="segment-pill" />}
-            <span className="segment-label">
-              {t(label)}
-              {timers[id].run && <span className={`segment-dot ${timers[id].run?.runningSince ? '' : 'segment-dot-paused'}`} />}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label={t('focus.title')}
+        options={TABS.map(({ id, label }) => ({
+          id,
+          label: t(label),
+          mark: timers[id].run && <span className={`segment-dot ${timers[id].run?.runningSince ? '' : 'segment-dot-paused'}`} />,
+        }))}
+        picked={tab}
+        onPick={setTab}
+      />
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div

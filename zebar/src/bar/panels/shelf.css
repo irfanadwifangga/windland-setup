@@ -21,10 +21,6 @@
   color: var(--on-surface-variant);
 }
 
-.shelf-head .card-action {
-  padding: 5px 2px; /* easier to hit */
-}
-
 /* Not a button: you take all of them by it. */
 .shelf-all {
   display: flex;

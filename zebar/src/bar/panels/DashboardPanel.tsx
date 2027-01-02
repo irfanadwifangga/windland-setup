@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue } from 'motion/react';
+import { CalendarDays, LayoutDashboard, Music2, Timer } from 'lucide-react';
 import type { AudioOutput, GlazeWmOutput, MediaOutput, WeatherOutput } from 'zebar';
 import { pageGlide } from '../../shared/motion';
 import type { CalendarState } from '../../shared/calendar';
@@ -12,6 +13,7 @@ import { AppTimeCard } from './AppTimeCard';
 import { useLang } from '../../shared/i18n';
 import { shownSession, useAlbumArt, useFollowedApp } from '../../shared/media';
 import { Backdrop } from '../../shared/player';
+import { Segmented } from '../../shared/Segmented';
 import type { Timers } from '../../shared/timer';
 import type { AppTime } from '../../shared/appTime';
 import { Triangles } from './Triangles';
@@ -45,7 +47,12 @@ interface DashboardPanelProps {
   onDone: () => void;
 }
 
-const PAGES = ['dashboard.pageOverview', 'dashboard.pageCalendar', 'dashboard.pageFocus', 'dashboard.pageMusic'] as const;
+const PAGES = [
+  { label: 'dashboard.pageOverview', icon: LayoutDashboard },
+  { label: 'dashboard.pageCalendar', icon: CalendarDays },
+  { label: 'dashboard.pageFocus', icon: Timer },
+  { label: 'dashboard.pageMusic', icon: Music2 },
+] as const;
 /** The last page: the music chip moves there, and its lyrics button goes there. */
 export const MUSIC_PAGE = 3;
 /** Panel width per page (px): overview (windows and notifications beside today's app time),
@@ -69,14 +76,14 @@ export function dashboardWidth(page: number, isPlainMusic: boolean) {
 }
 
 /**
- * Opened from the clock. Pages with dots so it stays compact:
+ * Opened from the clock. Pages, so it stays compact:
  *   1. time, weather + city, workspaces (scrolls), notifications
  *   2. calendar with the selected day's events (opens on today)
  *   3. focus tools: Pomodoro, timer, stopwatch
  *   4. what plays, with its lyrics if there are any
  * Every page has the same fixed height, so switching never resizes the window.
  * The pages sit side by side on one strip that slides while the panel widens or narrows
- * (same spring, no fade). Switch with the dots, by dragging sideways, or with Left/Right.
+ * (same spring, no fade). Switch with the icons, by dragging sideways, or with Left/Right.
  */
 export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, appTime, media, audio, bands, musicLook, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
@@ -205,17 +212,9 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
         </motion.div>
       </div>
 
-      <nav className="dots" aria-label={t('dashboard.pages')}>
-        {PAGES.map((name, index) => (
-          <button
-            key={name}
-            className={`dot ${index === page ? 'dot-active' : ''}`}
-            onClick={() => goTo(index)}
-            aria-label={t(name)}
-            aria-current={index === page}
-          />
-        ))}
-      </nav>
+      <div className="dashboard-nav">
+        <Segmented small label={t('dashboard.pages')} options={PAGES.map(({ label, icon }, id) => ({ id, label: t(label), icon }))} picked={page} onPick={goTo} />
+      </div>
     </>
   );
 }

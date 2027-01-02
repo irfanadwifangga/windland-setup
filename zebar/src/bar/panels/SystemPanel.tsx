@@ -1,4 +1,3 @@
-import { motion } from 'motion/react';
 import { BatteryCharging, BatteryFull, Cpu, Globe, HardDrive, MemoryStick } from 'lucide-react';
 import type { BatteryOutput, CpuOutput, DiskOutput, MemoryOutput, NetworkOutput } from 'zebar';
 import { Graph, NetSpeed, Tile } from '../../shared/Metrics';
@@ -6,10 +5,11 @@ import { ClaudeLimits } from '../../shared/ClaudeLimits';
 import { ClaudeSessions } from '../../shared/ClaudeSessions';
 import type { ClaudeSession } from '../../shared/sessions';
 import type { ClaudeUsage } from '../../shared/claudeUsage';
+import { ownDisks } from '../../shared/disks';
 import { formatDuration } from '../../shared/duration';
 import type { Sample } from '../../shared/history';
 import { LANGS, useLang, type Translate } from '../../shared/i18n';
-import { roll } from '../../shared/motion';
+import { Segmented } from '../../shared/Segmented';
 
 interface SystemPanelProps {
   cpu: CpuOutput | null | undefined;
@@ -81,7 +81,7 @@ function batteryState(battery: BatteryOutput, t: Translate) {
 /** Space per drive: how much is free, and a full-width bar of the used share. Removable drives included. */
 function Drives({ disks }: { disks: DiskOutput['disks'] }) {
   const { t } = useLang();
-  const drives = [...disks].sort((a, b) => a.mountPoint.localeCompare(b.mountPoint));
+  const drives = ownDisks(disks).sort((a, b) => a.mountPoint.localeCompare(b.mountPoint));
   return (
     <div className="drives">
       <h3 className="drives-title">{t('system.storage')}</h3>
@@ -124,14 +124,7 @@ function LanguageSwitch() {
   return (
     <div className="language-row">
       <span className="drives-title">{t('system.language')}</span>
-      <div className="language-switch" role="radiogroup" aria-label={t('system.language')}>
-        {LANGS.map(option => (
-          <button key={option} role="radio" aria-checked={lang === option} className={lang === option ? 'language-active' : ''} onClick={() => setLang(option)}>
-            {lang === option && <motion.span layoutId="language" className="language-pill" transition={roll} />}
-            <span>{option.toUpperCase()}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented small label={t('system.language')} options={LANGS.map(id => ({ id, label: id.toUpperCase() }))} picked={lang} onPick={setLang} />
     </div>
   );
 }

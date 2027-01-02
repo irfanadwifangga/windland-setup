@@ -3,13 +3,14 @@
 .share {
   display: flex;
   flex: 1;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
-  padding: 10px 16px 16px;
+  padding: 12px;
+  line-height: 1.3;
 }
 
 .share .qr {
-  border-radius: 16px;
+  border-radius: 10px;
   transition: opacity 0.2s ease;
 }
 
@@ -33,13 +34,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 24px;
-}
-
-.share-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  height: 20px;
+  padding-right: 30px; /* the cross (cardButton.css) */
 }
 
 .share-clock {
@@ -55,15 +51,14 @@
 }
 
 .share-total {
-  margin: 0 0 8px;
-  font-size: 12px;
+  margin: 0 0 4px;
   color: var(--on-surface-variant);
 }
 
 .share-files {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 108px;
+  max-height: 90px;
   margin: 0 -6px 0 0;
   padding: 0 6px 0 0;
   overflow-y: auto;
@@ -84,17 +79,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
-  font-size: 13px;
+  height: 30px;
 }
 
 .share-file-picture {
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   background: var(--surface-container-high);
   color: var(--on-surface-variant);
   overflow: hidden;
@@ -115,7 +109,6 @@
 
 .share-file-state {
   flex: none;
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
 }
@@ -135,9 +128,9 @@
 
 .share-progress {
   position: absolute;
-  left: 38px;
-  bottom: 1px;
-  max-width: calc(100% - 38px);
+  left: 34px;
+  bottom: 0;
+  max-width: calc(100% - 34px);
   height: 3px;
   border-radius: 2px;
   background: var(--primary);
@@ -146,42 +139,12 @@
 
 .share-networks {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  white-space: nowrap;
   color: var(--on-surface-variant);
-}
-
-.share-networks button {
-  position: relative;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  font-size: 12px;
-}
-
-.share-networks button:hover {
-  background: var(--surface-container-highest);
-}
-
-.share-networks button[aria-checked='true'] {
-  color: var(--on-primary-container);
-}
-
-.share-networks button > span {
-  position: relative;
-}
-
-/* It slides to the one that you pick. */
-.share-networks .share-network-pill {
-  position: absolute;
-  inset: 0;
-  border-radius: 13px;
-  background: var(--primary-container);
 }
 
 .share-foot {
@@ -189,7 +152,7 @@
   align-items: flex-end;
   gap: 8px;
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 6px;
 }
 
 .share-status {
@@ -197,8 +160,6 @@
   display: flex;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
-  line-height: 1.35;
 }
 
 .share-status strong {
@@ -208,7 +169,7 @@
 
 .share-status small {
   display: block;
-  font-size: 12px;
+  font-size: inherit;
   color: var(--on-surface-variant);
 }
 
@@ -270,9 +231,4 @@
 .share-status svg {
   flex: none;
   margin-top: 2px;
-}
-
-.share-buttons {
-  display: flex;
-  gap: 8px;
 }

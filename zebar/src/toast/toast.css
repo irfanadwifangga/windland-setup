@@ -58,7 +58,7 @@
   min-width: 0;
   /* Inset, so the drawer's edge keeps the bar's colour under the pointer. */
   margin: 4px;
-  padding: 8px 30px 8px 8px;
+  padding: 8px 38px 8px 8px; /* the cross (cardButton.css) */
   border-radius: calc(var(--corner) - 4px);
   text-align: left;
 }
@@ -102,7 +102,13 @@
   color: var(--on-tertiary);
 }
 
+.toast-icon-problem {
+  background: var(--surface-container-high);
+  color: var(--error);
+}
+
 .toast-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -134,42 +140,9 @@
   color: var(--on-surface-variant);
 }
 
-.toast-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  color: var(--on-surface-variant);
-  opacity: 0;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
-}
-
-.toast-close svg,
-.file-card-close svg {
-  transition: transform 0.45s var(--spring);
-}
-
-.toast-close:hover svg,
-.file-card-close:hover svg {
-  transform: rotate(90deg);
-}
-
-.toast-close:active svg,
-.file-card-close:active svg {
-  transform: rotate(90deg) scale(0.75);
-}
-
-.toast:hover .toast-close {
-  opacity: 1;
-}
-
-.toast-close:hover {
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
+/* A single button stands beside what it is about. Two or more go below (toast-actions). */
+.toast-body > .card-button {
+  align-self: center;
 }
 
 /* Nothing to open, only its buttons. */

@@ -156,11 +156,14 @@ export function createProviderGroup(config: Record<string, { type: string; forma
               { name: 'Windows', fileSystem: 'NTFS', mountPoint: 'C:\\', totalSpace: { bytes: 305.6 * 1024 ** 3 }, availableSpace: { bytes: 79.7 * 1024 ** 3 }, isRemovable: false, driveType: 'SSD' },
               { name: 'Data', fileSystem: 'NTFS', mountPoint: 'D:\\', totalSpace: { bytes: 931 * 1024 ** 3 }, availableSpace: { bytes: 48 * 1024 ** 3 }, isRemovable: false, driveType: 'HDD' },
               { name: 'Media Storage', fileSystem: 'NTFS', mountPoint: 'E:\\', totalSpace: { bytes: 1863 * 1024 ** 3 }, availableSpace: { bytes: 712 * 1024 ** 3 }, isRemovable: false, driveType: 'HDD' },
+              // Google Drive: the size of C:, where it keeps its files.
+              { name: 'sample@example.com - Goog', fileSystem: 'FAT32', mountPoint: 'G:\\', totalSpace: { bytes: 305.6 * 1024 ** 3 }, availableSpace: { bytes: 75 * 1024 ** 3 }, isRemovable: false, driveType: 'Unknown' },
             ],
           };
           break;
         case 'battery':
-          outputMap[key] = { chargePercent: 64, isCharging: false, state: 'discharging', timeTillEmpty: 7_800_000, timeTillFull: null };
+          // `__mockBattery = { chargePercent: 99, state: 'full' }`, and then `__mockEmit()`.
+          outputMap[key] = { chargePercent: 64, isCharging: false, state: 'discharging', timeTillEmpty: 7_800_000, timeTillFull: null, ...(window as any).__mockBattery };
           break;
         case 'date':
           outputMap[key] = {

@@ -70,5 +70,11 @@ export const pop: Transition = { type: 'spring', stiffness: 520, damping: 26, ma
 /** Words that roll away for others: no overshoot, or they would leave their line. */
 export const roll: Transition = { type: 'spring', stiffness: 420, damping: 38 };
 
+/** Between two things in a chip (bar.css). */
+const CHIP_GAP = 10;
+const AWAY = { width: 0, marginRight: -CHIP_GAP, opacity: 0 };
+/** Something in a chip comes and goes: what stands beside it makes room. It needs the class chip-part. */
+export const chipPart = { initial: AWAY, animate: { width: 'auto', marginRight: 0, opacity: 1 }, exit: AWAY, transition: roll };
+
 /** Scale for elements that should react a bit more than plain buttons. */
 export const emphasisScale = 1 + (hoverScale - 1) * 1.5;

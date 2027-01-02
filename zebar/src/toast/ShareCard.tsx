@@ -5,17 +5,19 @@ import { formatTime } from '../shared/duration';
 import { fileIcon } from '../shared/fileKinds';
 import { fileSize } from '../shared/fileSize';
 import { ProgressRing } from '../shared/ProgressRing';
-import { pop, roll } from '../shared/motion';
+import { pop } from '../shared/motion';
 import { QrPicture } from '../shared/QrPicture';
 import { runScript } from '../shared/scripts';
+import { Segmented } from '../shared/Segmented';
 import { useLang, type Key, type Translate } from '../shared/i18n';
 import { IconSwap, SwapLine } from '../shared/Swap';
-import { CardButton } from './CardButton';
+import { CardButton, CardClose } from './CardButton';
 import type { SharedFile, ShareAddress, Sharing } from './sharing';
 import './share.css';
 
-/** Width of the card, and of the toasts below it: three networks, or the status and two buttons, fit on one line. */
-export const SHARE_WIDTH = 680;
+/** Width of the card, and of the toasts below it: three networks, or the status and a button, fit on one line. */
+export const SHARE_WIDTH = 560;
+const CODE_WIDTH = 190;
 
 const NETWORKS: Record<ShareAddress['kind'], Key> = { hotspot: 'share.hotspot', wifi: 'share.wifi', ethernet: 'share.ethernet' };
 const PROBLEMS: Record<string, Key> = {
@@ -77,7 +79,7 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
     return () => window.clearTimeout(id);
   }, [ended, onClose]);
 
-  function pick(kind: string) {
+  function pick(kind: ShareAddress['kind']) {
     setNetwork(kind);
     try {
       localStorage.setItem(NETWORK_KEY, kind);
@@ -91,11 +93,11 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
   const total = files.reduce((sum, file) => sum + file.size, 0);
 
   return (
-    <div className="share card-button-large">
-      {showsCode && <QrPicture text={address.url} label={t('share.scan')} className={isOpen ? 'share-qr-used' : ''} />}
+    <div className="share">
+      {showsCode && <QrPicture text={address.url} label={t('share.scan')} size={CODE_WIDTH} className={isOpen ? 'share-qr-used' : ''} />}
       <div className="share-side">
         <header className="share-head">
-          <h2>{t(direction === 'send' ? 'share.send' : 'share.receive')}</h2>
+          <strong className="toast-title">{t(direction === 'send' ? 'share.send' : 'share.receive')}</strong>
           {secondsLeft !== null && (
             <span className="share-clock" title={t('share.closesItself')}>
               {formatTime(secondsLeft)}
@@ -114,14 +116,9 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
         )}
 
         {showsCode && !isOpen && addresses.length > 1 && (
-          <div className="share-networks" role="radiogroup" aria-label={t('share.network')}>
-            <span>{t('share.network')}</span>
-            {addresses.map(({ kind, ip }) => (
-              <button key={ip} role="radio" aria-checked={ip === address.ip} onClick={() => pick(kind)} title={ip}>
-                {ip === address.ip && <motion.span layoutId="share-network" className="share-network-pill" transition={roll} />}
-                <span>{t(NETWORKS[kind])}</span>
-              </button>
-            ))}
+          <div className="share-networks">
+            {t('share.network')}
+            <Segmented small label={t('share.network')} options={addresses.map(({ kind, ip }) => ({ id: kind, label: t(NETWORKS[kind]), title: ip }))} picked={address.kind} onPick={pick} />
           </div>
         )}
 
@@ -137,16 +134,14 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
               {status.hint && <small>{status.hint}</small>}
             </span>
           </span>
-          <span className="share-buttons">
-            {arrived && (
-              <motion.span initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={pop}>
-                <CardButton onClick={() => void runScript('launcher', ['download', 'show', arrived.id!]).catch(() => {})}>{t('share.show')}</CardButton>
-              </motion.span>
-            )}
-            <CardButton onClick={onClose}>{t('share.close')}</CardButton>
-          </span>
+          {arrived && (
+            <motion.span initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={pop}>
+              <CardButton onClick={() => void runScript('launcher', ['download', 'show', arrived.id!]).catch(() => {})}>{t('share.show')}</CardButton>
+            </motion.span>
+          )}
         </footer>
       </div>
+      <CardClose onClick={onClose} />
     </div>
   );
 }

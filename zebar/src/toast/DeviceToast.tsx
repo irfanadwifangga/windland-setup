@@ -84,14 +84,12 @@ export function DeviceContent({ news, onDone }: { news: DeviceNews; onDone: () =
         <span className="toast-app">{about}</span>
         <Marquee className="toast-title">{title}</Marquee>
         {note && <span className="toast-message">{note}</span>}
-        {news.kind === 'drive' && news.isHere && (
-          <span className="toast-actions">
-            <CardButton look="main" onClick={() => open(news.letter)}>
-              {t('file.open')}
-            </CardButton>
-          </span>
-        )}
       </span>
+      {news.kind === 'drive' && news.isHere && (
+        <CardButton look="main" onClick={() => open(news.letter)}>
+          {t('file.open')}
+        </CardButton>
+      )}
     </div>
   );
 }

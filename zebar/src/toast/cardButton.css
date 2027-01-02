@@ -54,11 +54,35 @@
   color: var(--on-surface-variant);
 }
 
-/* On the large cards */
-.card-button-large .card-button {
-  height: 34px;
-  padding: 0 14px;
-  font-size: 13px;
+/* The cross (CardClose), in the corner. What a card says there ends 38px before the edge. */
+.card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.card-close:hover {
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.card-close svg {
+  transition: transform 0.45s var(--spring);
+}
+
+.card-close:hover svg {
+  transform: rotate(90deg);
+}
+
+.card-close:active svg {
+  transform: rotate(90deg) scale(0.75);
 }
 
 /* It worked: the color runs in from where you clicked (CopyLink.tsx). */

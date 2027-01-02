@@ -4,11 +4,10 @@ import './qr.css';
 
 /** Empty squares around the code: scanners need four. */
 const BORDER = 4;
-/** About this wide, in pixels. */
-const WIDTH = 232;
 const MIN_SQUARE = 3;
 
-export function QrPicture({ text, label, className = '' }: { text: string; label: string; className?: string }) {
+/** `size`: about this wide, in pixels. */
+export function QrPicture({ text, label, size: wanted = 232, className = '' }: { text: string; label: string; size?: number; className?: string }) {
   const { path, squares } = useMemo(() => {
     const { data, size } = encode(text, { border: 0, boostEcc: true });
     // One strip for each run of dark squares.
@@ -22,7 +21,7 @@ export function QrPicture({ text, label, className = '' }: { text: string; label
     return { path: strips.join(''), squares: size + 2 * BORDER };
   }, [text]);
   // Whole pixels for each square, so they all come out even and sharp.
-  const width = squares * Math.max(MIN_SQUARE, Math.floor(WIDTH / squares));
+  const width = squares * Math.max(MIN_SQUARE, Math.floor(wanted / squares));
   return (
     <svg
       className={`qr ${className}`}

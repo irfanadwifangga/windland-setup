@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TransitionEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
-import { Bell, CalendarClock, Check, Eye, Hourglass, Sparkles, Timer, X } from 'lucide-react';
+import { Bell, CalendarClock, Check, Eye, Hourglass, Sparkles, Timer } from 'lucide-react';
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
@@ -15,7 +15,7 @@ import { useQuietMode, type QuietReason } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
 import { drawerPlace, PANEL_EVENT, TOASTS_EVENT, type Span } from './place';
 import { DeviceContent, deviceKey, useDeviceNews, type DeviceNews } from './DeviceToast';
-import { CardButton } from './CardButton';
+import { CardButton, CardClose } from './CardButton';
 import { FileCard } from './FileCard';
 import type { Rain } from './rain';
 import { RainContent, useRain } from './RainToast';
@@ -140,7 +140,7 @@ export function Toasts() {
   const filesWidth = Math.max(TOAST_WIDTH, ...files.jobs.map(job => cardWidths[job.key] ?? 0));
   const jobs = placeOf(filesWidth).isCovered ? [] : files.jobs;
   const isEmpty = toasts.length === 0 && jobs.length === 0 && !showsShare;
-  const needed = showsShare ? SHARE_WIDTH : jobs.length > 0 ? filesWidth : TOAST_WIDTH;
+  const needed = Math.max(showsShare ? SHARE_WIDTH : TOAST_WIDTH, jobs.length > 0 ? filesWidth : 0);
   // The window's: it stays until the widest one is all the way gone, or small.
   const [width, setWidth] = useState(TOAST_WIDTH);
   if (needed > width) setWidth(needed);
@@ -225,7 +225,6 @@ interface ToastRowProps {
 }
 
 function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps) {
-  const { t } = useLang();
   const onDismiss = () => dismiss(toast.id);
   const showMs = toast.kind === 'notification' && toast.notification.claude === 'waiting' ? WAITING_MS : SHOW_MS[toast.kind];
 
@@ -274,9 +273,7 @@ function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps)
           )}
         </button>
       )}
-      <button className="toast-close" onClick={onDismiss} aria-label={t('toast.close')}>
-        <X size={12} />
-      </button>
+      <CardClose onClick={onDismiss} />
     </ToastSlot>
   );
 }

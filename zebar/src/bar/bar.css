@@ -46,7 +46,10 @@
 
 .bar-right {
   justify-content: flex-end;
-  overflow: hidden;
+  /* As far as the edge of the screen, see below. */
+  margin-right: -15px;
+  padding-right: 15px;
+  overflow: clip visible;
 }
 
 .bar-right > * {
@@ -69,6 +72,22 @@
   background: var(--surface-container-high);
   color: var(--on-surface);
   white-space: nowrap;
+}
+
+/* The edge of the screen stops the mouse. So what is in the bar can be hit all the way up to it,
+   and the first and the last one also from the side. */
+.bar :is(.chip-button, .chip-accent, .island, .music-pill, .shelf-pill, .workspace)::after {
+  content: '';
+  position: absolute;
+  inset: -17px 0 -9px;
+}
+
+.workspace:first-child::after {
+  left: -19px;
+}
+
+.bar-right > .panel-chip:last-child > .chip::after {
+  right: -15px;
 }
 
 /* A chip that opens a panel (PanelChip.tsx): its place in the bar grows with the panel. */
@@ -118,6 +137,11 @@
 
 .bar-root:has(.chip-empty:hover) .panel-title-close {
   color: var(--primary);
+}
+
+/* It comes and goes (chipPart in motion.ts). */
+.chip-part {
+  overflow: hidden;
 }
 
 .chip-accent {
@@ -368,7 +392,7 @@
   max-width: 460px;
   padding: 0 12px;
   border-radius: 14px;
-  overflow: hidden;
+  overflow: clip visible;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface);
   transition: background-color 0.2s ease, color 0.2s ease;

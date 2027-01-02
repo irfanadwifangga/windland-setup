@@ -5,7 +5,7 @@ import * as zebar from 'zebar';
 import { useProviders } from '../shared/useProviders';
 import { Pressable } from '../shared/Pressable';
 import { NetSpeed, Steady } from '../shared/Metrics';
-import { bouncy } from '../shared/motion';
+import { bouncy, chipPart } from '../shared/motion';
 import { windowsIn } from '../shared/apps';
 import { AppIcon } from '../shared/exeIcons';
 import { shownSession, syncFollowedApp, useFollowedApp, useTrackChange } from '../shared/media';
@@ -236,7 +236,13 @@ export function Bar() {
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
             {output.network?.traffic && <NetSpeed traffic={output.network.traffic} />}
-            {output.battery && <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />}
+            <AnimatePresence initial={false}>
+              {output.battery && !isAsGoodAsFull(output.battery) && (
+                <motion.span key="battery" className="chip-part" {...chipPart}>
+                  <BatteryStat percent={output.battery.chargePercent} charging={output.battery.isCharging} />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </PanelChip>
         </div>
       </div>
@@ -397,6 +403,9 @@ function QuietChip({ reason, game, onTurnOff }: { reason: QuietReason; game: str
     </Pressable>
   );
 }
+
+/** Plugged in, with nothing left to charge: then it is only in the system panel. */
+const isAsGoodAsFull = ({ state, chargePercent }: NonNullable<Output['battery']>) => state !== 'discharging' && chargePercent >= 95;
 
 function BatteryStat({ percent, charging }: { percent: number; charging: boolean }) {
   const Icon = charging ? BatteryCharging : percent > 70 ? BatteryFull : percent > 30 ? BatteryMedium : BatteryLow;

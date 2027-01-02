@@ -1,9 +1,4 @@
-/* In the system chip: how many sessions wait, and how many work. */
-.claude-count {
-  overflow: hidden;
-}
-
-/* The same color as the toast that says so. */
+/* In the system chip: how many sessions wait, and how many work. The same color as the toast that says so. */
 .claude-count.claude-waiting,
 .claude-session.claude-waiting > .icon-swap,
 .claude-session.claude-waiting strong {

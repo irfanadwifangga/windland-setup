@@ -2,26 +2,19 @@
 .file-card {
   flex: 1;
   min-width: 0;
-  padding: 10px 12px 12px;
+  padding: 12px;
 }
 
 .file-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding-right: 30px; /* the cross (cardButton.css) */
 }
 
 .file-card-icon {
   position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-right: 4px;
-  border-radius: 50%;
-  background: var(--surface-container-high);
-  color: var(--primary);
+  overflow: visible;
 }
 
 .file-card-done {
@@ -33,7 +26,7 @@
 .file-card-wave {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  border-radius: inherit;
 }
 
 .file-card-flood {
@@ -44,22 +37,8 @@
   border: 2px solid var(--primary);
 }
 
-.file-card-problem {
-  color: var(--error);
-}
-
-.file-card-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.file-card-text strong {
+.file-card .toast-message {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .file-card-title {
@@ -70,28 +49,6 @@
 .file-card-title > span {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.file-card-text small {
-  display: block;
-  font-size: 12px;
-  color: var(--on-surface-variant);
-}
-
-.file-card-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: 0 -4px;
-  border-radius: 50%;
-  color: var(--on-surface-variant);
-}
-
-.file-card-close:hover {
-  background: var(--surface-container-high);
-  color: var(--on-surface);
 }
 
 .file-card-bar {
@@ -127,12 +84,17 @@
   }
 }
 
-/* Below the text. The card gets as wide as they are, up to 600px (FileCard.tsx). */
+/* Below the text, or beside it when there is only one. The card gets as wide as they are, up to 600px (FileCard.tsx). */
 .file-card-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   width: max-content;
-  max-width: 530px;
-  margin: 8px 0 0 46px;
+  max-width: 522px;
+  margin: 8px 0 0 52px;
+}
+
+.file-card-head > .file-card-buttons {
+  flex: none;
+  margin: 0;
 }

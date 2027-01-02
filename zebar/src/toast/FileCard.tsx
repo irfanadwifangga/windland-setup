@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactElement, type Ref } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, CloudUpload, FolderInput, LockKeyhole, RefreshCcwDot, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { Check, CloudUpload, FolderInput, LockKeyhole, RefreshCcwDot, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { fileIcon } from '../shared/fileKinds';
 import { startFileTask, type FileAbout } from '../shared/files';
 import { fileSize } from '../shared/fileSize';
@@ -10,7 +10,7 @@ import { pop, roll } from '../shared/motion';
 import { runScript } from '../shared/scripts';
 import { startShare } from '../shared/share';
 import { IconSwap, SwapLine } from '../shared/Swap';
-import { CardButton } from './CardButton';
+import { CardButton, CardClose } from './CardButton';
 import { CopyLink } from './CopyLink';
 import type { FileJob } from './fileJob';
 import type { FileJobs } from './useFileJobs';
@@ -24,8 +24,9 @@ const PROBLEMS: Record<string, Key> = {
   'convert-nothing': 'file.nothing',
 };
 /** What is left and right of what it says, and of its buttons: the border, the padding, the icon, the cross (fileCard.css). */
-const BESIDE_NOTE = 100;
-const BESIDE_BUTTONS = 72;
+const BESIDE_NOTE = 108;
+const BESIDE_BUTTONS = 78;
+const GAP = 12;
 const MAX_WIDTH = 600;
 /** When it is done, it leaves by itself. */
 const DONE_MS = 60_000;
@@ -70,14 +71,18 @@ export function FileCard({ job, jobs, isHovered, onWidth }: FileCardProps) {
   const isBusy = now.step === 'starting' || now.step === 'putting' || now.step === 'copying' || now.step === 'uploading' || now.step === 'converting';
   const part = 'part' in now ? now.part : null;
 
-  const noteRef = useRef<HTMLElement>(null);
+  const buttons = buttonsFor(job, jobs, t);
+  // One stands beside what it is about. More of them go below.
+  const isBeside = buttons.length === 1;
+  const noteRef = useRef<HTMLSpanElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const buttons = buttonsRef.current;
-    let width = lengthOf(note, noteRef.current!) + BESIDE_NOTE;
+    const beside = lengthOf(note, noteRef.current!) + BESIDE_NOTE;
+    let width = beside;
     const tell = () => {
       // Not narrower when a button says something shorter for a moment.
-      if (buttons) width = Math.max(width, buttons.offsetWidth + BESIDE_BUTTONS);
+      if (buttons) width = Math.max(width, Math.ceil(buttons.getBoundingClientRect().width) + (isBeside ? beside + GAP : BESIDE_BUTTONS));
       onWidth(job.key, Math.min(width, MAX_WIDTH));
     };
     tell();
@@ -85,24 +90,25 @@ export function FileCard({ job, jobs, isHovered, onWidth }: FileCardProps) {
     const observer = new ResizeObserver(tell);
     observer.observe(buttons);
     return () => observer.disconnect();
-  }, [job.key, now.step, said, onWidth]);
+  }, [job.key, now.step, said, isBeside, onWidth]);
+  const row = buttons.length > 0 && <Buttons ref={buttonsRef} buttons={buttons} />;
 
   return (
     <div className="file-card">
       <div className="file-card-head">
-        <span className={`file-card-icon ${isDone ? 'file-card-done' : ''} ${tone === 'problem' ? 'file-card-problem' : ''}`}>
+        <span className={`toast-icon file-card-icon ${isDone ? 'file-card-done' : ''} ${tone === 'problem' ? 'toast-icon-problem' : ''}`}>
           {isDone && (
             <>
               <motion.span className="file-card-flood" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={pop} aria-hidden />
-              <motion.span className="file-card-wave" initial={{ scale: 1, opacity: 0.55 }} animate={{ scale: 1.7, opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut', delay: 0.12 }} aria-hidden />
+              <motion.span className="file-card-wave" initial={{ scale: 1, opacity: 0.55 }} animate={{ scale: 1.5, opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut', delay: 0.12 }} aria-hidden />
             </>
           )}
           <IconSwap id={look.id} move={look.move}>
             <look.Icon size={18} />
           </IconSwap>
         </span>
-        <span className="file-card-text" role="status">
-          <strong title={title + more}>
+        <span className="toast-text" role="status">
+          <strong className="toast-title" title={title + more}>
             <SwapLine id={title + more}>
               <span className="file-card-title">
                 <span>{title}</span>
@@ -110,13 +116,12 @@ export function FileCard({ job, jobs, isHovered, onWidth }: FileCardProps) {
               </span>
             </SwapLine>
           </strong>
-          <small ref={noteRef}>
+          <span ref={noteRef} className="toast-message">
             <SwapLine id={said}>{note}</SwapLine>
-          </small>
+          </span>
         </span>
-        <button className="file-card-close" onClick={() => close(job)} aria-label={t('share.close')} title={now.step === 'uploading' ? t('file.goesOn') : undefined}>
-          <X size={16} />
-        </button>
+        {isBeside && row}
+        <CardClose onClick={() => close(job)} title={now.step === 'uploading' ? t('file.goesOn') : undefined} />
       </div>
       <AnimatePresence initial={false}>
         {isBusy && (
@@ -125,7 +130,7 @@ export function FileCard({ job, jobs, isHovered, onWidth }: FileCardProps) {
           </motion.span>
         )}
       </AnimatePresence>
-      <Buttons ref={buttonsRef} job={job} jobs={jobs} t={t} />
+      {!isBeside && row}
     </div>
   );
 }
@@ -150,9 +155,7 @@ function lookOf(job: FileJob, isDone: boolean, tone?: string): Look {
 }
 
 /** What you can do now. They come in one after the other, and one that has done its work makes room. */
-function Buttons({ ref, job, jobs, t }: { ref: Ref<HTMLDivElement>; job: FileJob; jobs: FileJobs; t: Translate }) {
-  const buttons = buttonsFor(job, jobs, t);
-  if (buttons.length === 0) return null;
+function Buttons({ ref, buttons }: { ref: Ref<HTMLDivElement>; buttons: ReactElement[] }) {
   return (
     <div ref={ref} className="file-card-buttons">
       <AnimatePresence mode="popLayout">

@@ -31,7 +31,7 @@ While a focus timer runs, a chip shows the time left:
 Panels and toasts hang from the bar as one piece with it, and slide back into it when they close.
 A chip makes way for its panel: the title stands in the bar, and what the chip said is below it.
 
-**Dashboard** (click the clock). Three pages; swipe or use the dots/arrow keys:
+**Dashboard** (click the clock). Four pages: swipe, or use the icons at the bottom or the arrow keys.
 
 | Overview: weather, workspaces, notifications, time per app | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
 |---|---|---|

@@ -60,22 +60,13 @@
   font-size: 11px;
 }
 
-/* The filter: the bar's tab style, each tab as wide as its word. */
+/* The filter. */
 .launcher-filters {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px 4px;
-}
-
-.launcher-filters .segmented {
-  grid-auto-columns: auto;
-}
-
-.launcher-filters .segment {
-  height: 26px;
-  padding: 0 12px;
 }
 
 .launcher-filters-hint {

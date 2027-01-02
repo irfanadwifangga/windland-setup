@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, Circle, Hourglass, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { stateName, stateTime, useNews, type ClaudeSession, type ClaudeState } from './sessions';
 import { useLang } from './i18n';
-import { bouncy, roll } from './motion';
+import { bouncy, chipPart } from './motion';
 import { Pressable } from './Pressable';
 import { runScript } from './scripts';
 import { IconSwap, Swap } from './Swap';
@@ -25,10 +25,6 @@ function StateIcon({ state }: { state: ClaudeState }) {
   );
 }
 
-/** The gap between two things in a chip (bar.css), which goes along with a count. */
-const GAP = 10;
-const AWAY = { width: 0, marginRight: -GAP, opacity: 0 };
-
 /** In the bar: how many wait for you, and how many work. */
 export function ClaudeCounts({ sessions }: { sessions: ClaudeSession[] }) {
   const { t } = useLang();
@@ -40,12 +36,9 @@ export function ClaudeCounts({ sessions }: { sessions: ClaudeSession[] }) {
         return (
           <motion.span
             key={state}
-            className={`stat claude-count claude-${state}`}
+            className={`stat chip-part claude-count claude-${state}`}
             title={those.map(session => `${session.project}: ${t(stateName(session))}`).join('\n')}
-            initial={AWAY}
-            animate={{ width: 'auto', marginRight: 0, opacity: 1 }}
-            exit={AWAY}
-            transition={roll}
+            {...chipPart}
           >
             <StateIcon state={state} />
             <Swap id={String(those.length)}>{those.length}</Swap>

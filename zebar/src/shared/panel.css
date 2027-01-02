@@ -140,7 +140,15 @@
   gap: 8px;
 }
 
+/* Around the line of the title, so that titles of cards side by side stay on one line. */
+.card-title-row > .segmented {
+  margin: -7px -6px -7px 0;
+}
+
+/* A word to click, with 24px around it that count as well. */
 .card-action {
+  margin: -5px -6px;
+  padding: 5px 6px;
   font-size: 11px;
   color: var(--on-surface-variant);
   transition: color 0.15s ease;
