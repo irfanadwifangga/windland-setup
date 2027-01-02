@@ -22,6 +22,7 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
+use std::os::windows::io::AsRawSocket;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
@@ -29,6 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde::Serialize;
+use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, WSAPOLLFD, WSAPoll};
 
 use super::http::{self, Method, Range, Refused, Request};
 use super::names;
@@ -42,6 +44,8 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// For a file: a phone asks "save this?" first, and pauses with its screen off.
 const STALL: Duration = Duration::from_secs(120);
 const TELL_EVERY: Duration = Duration::from_millis(250);
+/// While nothing comes in: whether the session has ended.
+const LOOK_EVERY: Duration = Duration::from_millis(200);
 const CHUNK: usize = 64 * 1024;
 
 /// A file to hand over.
@@ -141,7 +145,8 @@ impl Session {
         });
     }
 
-    /// Cuts every connection off, also one that is stuck, and answers no new ones.
+    /// Cuts every connection off, and answers no new ones. A phone that says nothing while it sends
+    /// a file does not notice that: see `FromPhone`.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         for stream in lock(&self.streams).values() {
@@ -313,11 +318,10 @@ impl Session {
 
         let name = names::clean(&sent_name);
         let _moving = Counted::new(self, |session| &session.moving);
-        let _ = stream.set_read_timeout(Some(STALL));
         let stored = Part::create(folder, &name).and_then(|(part, mut target)| {
             let early = &body[..body.len().min(usize::try_from(total).unwrap_or(usize::MAX))];
             let rest = total - early.len() as u64;
-            Meter::new(self, &name, 0, total, true).copy(&mut early.chain(Read::by_ref(stream).take(rest)), &mut target, total)?;
+            Meter::new(self, &name, 0, total, true).copy(&mut early.chain(FromPhone { stream, session: self }.take(rest)), &mut target, total)?;
             drop(target);
             part.finish(folder, &name)
         });
@@ -350,6 +354,39 @@ impl Drop for Counted {
     fn drop(&mut self) {
         (self.counter)(&self.session).fetch_sub(1, Ordering::SeqCst);
     }
+}
+
+/// What the phone sends, until the session ends. Cutting a connection off does not wake a read on it
+/// that has begun, so nothing is read before there is something, and the end is looked for meanwhile.
+struct FromPhone<'a> {
+    stream: &'a mut TcpStream,
+    session: &'a Session,
+}
+
+impl Read for FromPhone<'_> {
+    fn read(&mut self, chunk: &mut [u8]) -> io::Result<usize> {
+        let started = Instant::now();
+        loop {
+            let is_ready = is_ready(self.stream, LOOK_EVERY);
+            if self.session.is_stopped() {
+                return Err(io::ErrorKind::ConnectionAborted.into());
+            }
+            if is_ready {
+                return self.stream.read(chunk);
+            }
+            if started.elapsed() > STALL {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+        }
+    }
+}
+
+/// Whether there is something to read, now or within this time. An error counts too: the read says
+/// which one it is.
+fn is_ready(stream: &TcpStream, patience: Duration) -> bool {
+    let mut look = WSAPOLLFD { fd: stream.as_raw_socket() as usize, events: POLLRDNORM, revents: 0 };
+    // SAFETY: there is one of them, and it lives until it returns.
+    unsafe { WSAPoll(&mut look, 1, patience.as_millis() as i32) != 0 }
 }
 
 /// Copies a file and says now and then how far it is.
@@ -777,6 +814,7 @@ mod tests {
         let mut stream = TcpStream::connect(run.at).unwrap();
         stream.write_all(format!("PUT /{TOKEN}/u?name=stuck.bin HTTP/1.1\r\nHost: {}\r\nContent-Length: 900\r\n\r\nand then nothing", run.at).as_bytes()).unwrap();
         wait(&run.events, &Event::Moving { name: "stuck.bin".into(), done: 0, total: 900 });
+        std::thread::sleep(Duration::from_millis(100)); // it waits for more now
         run.session.stop();
         for _ in 0..50 {
             if !run.session.is_moving() {
