@@ -332,7 +332,7 @@ video, or anything else without lyrics, only the player is left; its microphone 
 
 A video's title is cleaned up before the search ("Official Video", "Cover by ..."), so a cover gets
 the lyrics of the original. Is it the wrong song, or none? **Change** searches for what you type.
-Japanese is shown in Latin letters, with the original under it; **Romaji** turns that off.
+Japanese and Korean are shown in Latin letters, with the original under them; **Latin** turns that off.
 
 When a cover starts at another moment or has its own tempo:
 
@@ -410,7 +410,7 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - [x] Timers by the clock (`timer 16:00 meeting`)
 - [x] Files to and from the phone with a QR code (`send`, `receive`): a small web server in the helper that only runs while the card is there
 - [x] Lock, sleep, restart and shut down from the launcher
-- [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese
+- [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese and Korean
 - [x] Files dragged onto the bar: to Google Drive with the link copied, to the phone, or into another format (Filee)
 - [x] What is left of the Claude plan, in the bar and the system panel
 - [x] Apps open full, and only the ones you tile share the screen

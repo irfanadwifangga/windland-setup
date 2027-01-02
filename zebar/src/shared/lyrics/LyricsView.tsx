@@ -25,7 +25,8 @@ const STAYS_MS = 4000;
 /** Lengths that differ by more are another recording. */
 const OTHER_LENGTH_S = 3;
 const SEARCH_AFTER_MS = 600;
-const ROMAJI_KEY = 'windland:lyrics:romaji';
+/** Named when it was only for Japanese. */
+const LATIN_KEY = 'windland:lyrics:romaji';
 const PROBLEMS: Record<string, Key> = { 'lyrics-offline': 'lyrics.offline', 'lyrics-busy': 'lyrics.busy' };
 
 /**
@@ -36,7 +37,7 @@ const PROBLEMS: Record<string, Key> = { 'lyrics-offline': 'lyrics.offline', 'lyr
 export function LyricsView({ song, lyrics, playback, onClose }: { song: Song; lyrics: Lyrics; playback: Playback; onClose: () => void }) {
   const { t } = useLang();
   const [mode, setMode] = useState<'follow' | 'adjust' | 'pick'>('follow');
-  const [wantsRomaji, setWantsRomaji] = useState(() => localStorage.getItem(ROMAJI_KEY) !== '0');
+  const [wantsLatin, setWantsLatin] = useState(() => localStorage.getItem(LATIN_KEY) !== '0');
   const { match, anchors } = lyrics;
   useEffect(() => setMode('follow'), [song.title, song.artist]);
 
@@ -53,10 +54,10 @@ export function LyricsView({ song, lyrics, playback, onClose }: { song: Song; ly
   }
   if (!match || mode === 'pick') return <Picker lyrics={lyrics} onDone={() => (match ? setMode('follow') : onClose())} />;
 
-  const hasRomaji = match.lines.some(line => line.romaji);
-  function toggleRomaji() {
-    localStorage.setItem(ROMAJI_KEY, wantsRomaji ? '0' : '1');
-    setWantsRomaji(!wantsRomaji);
+  const hasLatin = match.lines.some(line => line.latin);
+  function toggleLatin() {
+    localStorage.setItem(LATIN_KEY, wantsLatin ? '0' : '1');
+    setWantsLatin(!wantsLatin);
   }
 
   const isOtherLength = lyrics.seconds > 0 && Math.abs(match.duration - lyrics.seconds) > OTHER_LENGTH_S;
@@ -75,7 +76,7 @@ export function LyricsView({ song, lyrics, playback, onClose }: { song: Song; ly
 
   return (
     <div className="lyrics">
-      <Lines key={match.id} match={match} anchors={anchors} {...playback} showsRomaji={hasRomaji && wantsRomaji} onAdjust={mode === 'adjust' ? lyrics.adjust : null} />
+      <Lines key={match.id} match={match} anchors={anchors} {...playback} showsLatin={hasLatin && wantsLatin} onAdjust={mode === 'adjust' ? lyrics.adjust : null} />
       <div className="lyrics-foot">
         <span className="lyrics-about">
           <span className="lyrics-name" title={`${match.title} · ${match.artist}`}>
@@ -83,9 +84,9 @@ export function LyricsView({ song, lyrics, playback, onClose }: { song: Song; ly
           </span>
           {hint && <span className="lyrics-hint">{hint}</span>}
         </span>
-        {mode === 'follow' && hasRomaji && (
-          <button className="lyrics-button" aria-pressed={wantsRomaji} onClick={toggleRomaji} title={t('lyrics.romajiHint')}>
-            {t('lyrics.romaji')}
+        {mode === 'follow' && hasLatin && (
+          <button className="lyrics-button" aria-pressed={wantsLatin} onClick={toggleLatin} title={t('lyrics.latinHint')}>
+            {t('lyrics.latin')}
           </button>
         )}
         {mode === 'adjust' && anchors.length > 0 && (
@@ -111,14 +112,14 @@ export function LyricsView({ song, lyrics, playback, onClose }: { song: Song; ly
 interface LinesProps extends Playback {
   match: Match;
   anchors: Anchor[];
-  /** Large, with the Japanese under it. */
-  showsRomaji: boolean;
+  /** Large, with the Japanese or Korean under it. */
+  showsLatin: boolean;
   /** Takes the clicks while the lyrics are being adjusted. */
   onAdjust: ((anchor: Anchor) => void) | null;
 }
 
 /** On its own, because the card around it is drawn again with every move of the visualizer. */
-const Lines = memo(function Lines({ match, anchors, showsRomaji, onAdjust, playing, rate, canSeek, exact, seek }: LinesProps) {
+const Lines = memo(function Lines({ match, anchors, showsLatin, onAdjust, playing, rate, canSeek, exact, seek }: LinesProps) {
   const { t } = useLang();
   const { synced } = match;
   const lines = useMemo(() => (synced ? withIntro(match.lines) : match.lines), [match.lines, synced]);
@@ -150,7 +151,7 @@ const Lines = memo(function Lines({ match, anchors, showsRomaji, onAdjust, playi
     if (!box || !line || !synced || Date.now() - scrolledAt.current < STAYS_MS) return;
     box.scrollTo({ top: line.offsetTop - (box.clientHeight - line.offsetHeight) / 2, behavior: isFirst.current ? 'instant' : 'smooth' });
     isFirst.current = false;
-  }, [now, synced, showsRomaji]);
+  }, [now, synced, showsLatin]);
 
   const onLine = (index: number) => {
     if (onAdjust) onAdjust({ song: exact() - REACTION_S, line: lines[index].at });
@@ -172,9 +173,9 @@ const Lines = memo(function Lines({ match, anchors, showsRomaji, onAdjust, playi
         >
           {synced && !line.text ? (
             index === now && lines[index + 1] ? <CountIn from={line.at} to={lines[index + 1].at} position={() => toLyrics(exact(), anchors)} /> : '♪'
-          ) : showsRomaji && line.romaji ? (
+          ) : showsLatin && line.latin ? (
             <>
-              {line.romaji}
+              {line.latin}
               <small>{line.text}</small>
             </>
           ) : (

@@ -2,8 +2,8 @@
 //!
 //!   windland lyrics find <hex title> <hex artist or -> <seconds>   for a song, the likeliest first
 //!   windland lyrics search <hex text>                              for what somebody typed
-//!     { ok, matches: [{ id, title, artist, duration, sure, synced, lines: [{ at, text, romaji }] }] }
-//!     `romaji`: Japanese lines in Latin letters, to sing along with
+//!     { ok, matches: [{ id, title, artist, duration, sure, synced, lines: [{ at, text, latin }] }] }
+//!     `latin`: Japanese and Korean lines in Latin letters, to sing along with
 //!
 //! The title of what plays goes to their server, so the bar asks only while the lyrics are on the
 //! screen (zebar/src/shared/lyrics/). Answers are kept for a month: a song is asked for once.
@@ -18,6 +18,7 @@ use crate::{notes, output, store, web};
 use lrc::Line;
 use matching::{Ranked, Record};
 
+mod korean;
 mod lrc;
 mod matching;
 mod romaji;
@@ -143,18 +144,22 @@ fn remembered(what: &str, look: impl FnOnce() -> Result<Vec<Match>, String>) -> 
     Ok(kept.matches)
 }
 
-/// Adds the romaji to Japanese lyrics. Says whether there was anything to add.
+/// Adds Latin letters to Japanese and Korean lyrics. Says whether there was anything to add.
 fn spell_out(matches: &mut [Match]) -> bool {
-    let is_open = |lines: &[Line]| lines.iter().any(|line| romaji::is_japanese(&line.text)) && lines.iter().all(|line| line.romaji.is_none());
+    let is_foreign = |line: &Line| romaji::is_japanese(&line.text) || korean::is_korean(&line.text);
+    let is_open = |lines: &[Line]| lines.iter().any(is_foreign) && lines.iter().all(|line| line.latin.is_none());
     let mut open: Vec<_> = matches.iter_mut().map(|found| &mut found.lines).filter(|lines| is_open(lines)).collect();
-    if open.is_empty() {
-        return false;
-    }
-    let reader = romaji::Reader::open();
+    // Japanese needs its dictionary, which takes a moment to open.
+    let is_japanese = open.iter().any(|lines| lines.iter().any(|line| romaji::is_japanese(&line.text)));
+    let reader = is_japanese.then(romaji::Reader::open);
     for line in open.iter_mut().flat_map(|lines| lines.iter_mut()) {
-        line.romaji = reader.read(&line.text);
+        line.latin = if korean::is_korean(&line.text) {
+            Some(korean::latin(&line.text))
+        } else {
+            reader.as_ref().and_then(|reader| reader.read(&line.text))
+        };
     }
-    true
+    !open.is_empty()
 }
 
 fn forget_oldest() {
@@ -192,12 +197,17 @@ mod tests {
     }
 
     #[test]
-    fn spells_out_japanese_once() {
-        let mut matches = [found(Some("[00:01.00] one"), None), found(Some("[00:01.00] 僕の歌\n[00:02.00] oh, yeah"), None)];
+    fn spells_out_japanese_and_korean_once() {
+        let mut matches = [
+            found(Some("[00:01.00] one"), None),
+            found(Some("[00:01.00] 僕の歌\n[00:02.00] oh, yeah"), None),
+            found(Some("[00:01.00] 내 노래\n[00:02.00] oh, yeah"), None),
+        ];
         assert!(spell_out(&mut matches));
-        assert_eq!(matches[0].lines[0].romaji, None);
-        let romaji: Vec<_> = matches[1].lines.iter().map(|line| line.romaji.as_deref()).collect();
-        assert_eq!(romaji, [Some("boku no uta"), None]);
+        let latin = |found: &Match| found.lines.iter().map(|line| line.latin.clone().unwrap_or_default()).collect::<Vec<_>>();
+        assert_eq!(latin(&matches[0]), [""]);
+        assert_eq!(latin(&matches[1]), ["boku no uta", ""]);
+        assert_eq!(latin(&matches[2]), ["nae norae", ""]);
         assert!(!spell_out(&mut matches), "the next time they are there already");
     }
 

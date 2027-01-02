@@ -11,14 +11,14 @@ pub struct Line {
     pub at: f64,
     /// Empty where nobody sings.
     pub text: String,
-    /// A Japanese line in Latin letters (romaji.rs).
+    /// A Japanese or Korean line in Latin letters (romaji.rs, korean.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub romaji: Option<String>,
+    pub latin: Option<String>,
 }
 
 impl Line {
     pub fn new(at: f64, text: impl Into<String>) -> Self {
-        Self { at, text: text.into(), romaji: None }
+        Self { at, text: text.into(), latin: None }
     }
 }
 

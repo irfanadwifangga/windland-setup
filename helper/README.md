@@ -16,7 +16,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `zoom [--dry-run]` | `alt+f` | focused window alone below the bar; again to undo |
 | `retile [--dry-run]` | `alt+shift+v` | tile all floating windows except rule-floating apps; again to undo |
 | `share send ...` / `receive` | toasts (`send` and `receive` in the launcher) | a small web server for the local network, to hand files to a phone or take them from it; runs until the card closes. What keeps it safe is in [`src/share/server.rs`](src/share/server.rs). With `WINDLAND_SHARE_LOCAL=1` only this PC can reach it, to try it out |
-| `lyrics find ...` / `search ...` | music page | lyrics from LRCLIB for what plays (titles of videos are cleaned up first) or for typed words, Japanese also in Latin letters; kept for a month |
+| `lyrics find ...` / `search ...` | music page | lyrics from LRCLIB for what plays (titles of videos are cleaned up first) or for typed words, Japanese and Korean also in Latin letters; kept for a month |
 | `picked <files>` | files over the bar | what they are, and what can be done with them; [`src/picked.rs`](src/picked.rs) says how files are named |
 | `drive send ...` / `share <id>` | files over the bar | asks for a folder in the Google Drive app's drive, copies files into it, waits for the upload and copies the link; `share` opens Google Drive's own sharing window. See [`src/drive.rs`](src/drive.rs) |
 | `put copy ...` / `move ...` | files over the bar | into a folder that Windows asks for, copied or moved by Windows itself, or uploaded when it is in Google Drive; see [`src/put.rs`](src/put.rs) |

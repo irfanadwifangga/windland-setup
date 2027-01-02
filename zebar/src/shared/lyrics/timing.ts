@@ -9,8 +9,8 @@ export interface Line {
   at: number;
   /** Empty where nobody sings. */
   text: string;
-  /** A Japanese line in Latin letters. */
-  romaji?: string;
+  /** A Japanese or Korean line in Latin letters. */
+  latin?: string;
 }
 
 /** At `song` seconds of what plays, the line at `line` seconds of the original is sung. */

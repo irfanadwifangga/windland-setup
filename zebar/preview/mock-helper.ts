@@ -317,16 +317,29 @@ const JAPANESE: [string, string][] = [
   ['ずっと歌っていられる', 'zutto utatte irareru'],
 ];
 
+/** And with what helper/src/lyrics/korean.rs makes of it. */
+const KOREAN: [string, string][] = [
+  ['밤길을 천천히 달려요', 'bamgireul cheoncheonhi dallyeoyo'],
+  ['창문을 열고 바람을 맞아', 'changmuneul yeolgo barameul maja'],
+  ['멀리 도시가 반짝이네', 'meolli dosiga banjjagine'],
+  ['', ''],
+  ['지도는 이제 없어도 괜찮아', 'jidoneun ije eopseodo gwaenchana'],
+  ['Night drive', ''],
+  ['커피는 벌써 식었지만', 'keopineun beolsseo sigeotjiman'],
+  ['옆에서 네가 웃고 있잖아', 'yeopeseo nega utgo itjana'],
+  ['아침까지 같이 노래해', 'achimkkaji gachi noraehae'],
+];
+
 /** `windland lyrics ...`. A title with a hashtag is a video: it has none. */
 function mockLyrics(args: string[]): object {
   const bytes = (args[1].match(/../g) ?? []).map(pair => parseInt(pair, 16));
   const text = new TextDecoder().decode(new Uint8Array(bytes)).toLowerCase();
   if (text.includes('#')) return { ok: true, matches: [] };
-  const isJapanese = /[ぁ-ヺ]/.test(text);
-  const lines = isJapanese
-    ? JAPANESE.map(([text, romaji], i) => ({ at: 12 + i * 7.5, text, romaji: romaji || undefined }))
+  const [title, foreign] = /[ぁ-ヺ]/.test(text) ? ['夜のドライブ', JAPANESE] : /[가-힣]/.test(text) ? ['밤길', KOREAN] : ['Night Drive', null];
+  const lines = foreign
+    ? foreign.map(([text, latin], i) => ({ at: 12 + i * 7.5, text, latin: latin || undefined }))
     : LYRICS.map((text, i) => ({ at: 9 + i * 8.5, text }));
-  const match = { title: isJapanese ? '夜のドライブ' : 'Night Drive', artist: 'Sample Artist', duration: 212, sure: true, synced: true, lines };
+  const match = { title, artist: 'Sample Artist', duration: 212, sure: true, synced: true, lines };
   return {
     ok: true,
     matches: [
