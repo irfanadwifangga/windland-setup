@@ -16,8 +16,6 @@ import type { FileJob } from './fileJob';
 import type { FileJobs } from './useFileJobs';
 import './fileCard.css';
 
-export const FILE_WIDTH = 600;
-
 const PROBLEMS: Record<string, Key> = {
   'drive-missing': 'file.driveMissing',
   'drive-signed-out': 'file.driveSignedOut',
@@ -26,7 +24,11 @@ const PROBLEMS: Record<string, Key> = {
   'convert-nothing': 'file.nothing',
 };
 /** As small as the other toasts, unless there is much to choose from. */
-export const isSmall = (job: FileJob) => job.kind !== 'convert' && job.now.step !== 'choose';
+const isSmall = (job: FileJob) => job.kind !== 'convert' && job.now.step !== 'choose';
+/** Others cannot open the link yet. */
+const isLocked = ({ now }: FileJob) => now.step === 'sent' && now.isOpen === false;
+/** The width that keeps its text and its buttons on one line each; 0 when any will do. */
+export const widthOf = (job: FileJob) => (!isSmall(job) ? 600 : isLocked(job) ? 460 : 0);
 /** When it is done, it leaves by itself. */
 const DONE_MS = 60_000;
 

@@ -16,7 +16,7 @@ import { eventsToRemind, reminderKey } from './meetingReminder';
 import { drawerPlace, PANEL_EVENT, TOASTS_EVENT, type Span } from './place';
 import { DeviceContent, deviceKey, useDeviceNews, type DeviceNews } from './DeviceToast';
 import { CardButton } from './CardButton';
-import { FILE_WIDTH, FileCard, isSmall } from './FileCard';
+import { FileCard, widthOf } from './FileCard';
 import type { Rain } from './rain';
 import { RainContent, useRain } from './RainToast';
 import { SHARE_WIDTH, ShareCard } from './ShareCard';
@@ -135,7 +135,7 @@ export function Toasts() {
   const panel = useShared<Span | null>(PANEL_EVENT, null);
   const placeOf = (width: number) => drawerPlace(width, panel, window.screen.width);
   const showsShare = sharing !== null && !placeOf(SHARE_WIDTH).isCovered;
-  const filesWidth = files.jobs.some(job => !isSmall(job)) ? FILE_WIDTH : TOAST_WIDTH;
+  const filesWidth = Math.max(TOAST_WIDTH, ...files.jobs.map(widthOf));
   const jobs = placeOf(filesWidth).isCovered ? [] : files.jobs;
   const isEmpty = toasts.length === 0 && jobs.length === 0 && !showsShare;
   const needed = showsShare ? SHARE_WIDTH : jobs.length > 0 ? filesWidth : TOAST_WIDTH;
