@@ -1,8 +1,8 @@
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactElement, type Ref } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, CloudUpload, FolderInput, LockKeyhole, RefreshCcwDot, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { fileIcon } from '../shared/fileKinds';
-import { startFileTask } from '../shared/files';
+import { startFileTask, type FileAbout } from '../shared/files';
 import { fileSize } from '../shared/fileSize';
 import { toHex } from '../shared/hex';
 import { useLang, type Key, type Translate } from '../shared/i18n';
@@ -23,12 +23,10 @@ const PROBLEMS: Record<string, Key> = {
   'convert-missing': 'file.fileeMissing',
   'convert-nothing': 'file.nothing',
 };
-/** As small as the other toasts, unless there is much to choose from. */
-const isSmall = (job: FileJob) => job.kind !== 'convert' && job.now.step !== 'choose';
-/** Others cannot open the link yet. */
-const isLocked = ({ now }: FileJob) => now.step === 'sent' && now.isOpen === false;
-/** The width that keeps its text and its buttons on one line each; 0 when any will do. */
-export const widthOf = (job: FileJob) => (!isSmall(job) ? 600 : isLocked(job) ? 460 : 0);
+/** What is left and right of what it says, and of its buttons: the border, the padding, the icon, the cross (fileCard.css). */
+const BESIDE_NOTE = 100;
+const BESIDE_BUTTONS = 72;
+const MAX_WIDTH = 600;
 /** When it is done, it leaves by itself. */
 const DONE_MS = 60_000;
 
@@ -39,10 +37,23 @@ interface FileCardProps {
   jobs: FileJobs;
   /** The pointer is on it. */
   isHovered: boolean;
+  /** How wide it has to be for what it says and its buttons to stand on one line each. */
+  onWidth: (key: number, width: number) => void;
+}
+
+/** How long a text is on one line, in px, in the letters of this element. */
+function lengthOf(text: string, element: HTMLElement) {
+  const ruler = document.createElement('span');
+  ruler.textContent = text;
+  ruler.style.cssText = 'position: absolute; visibility: hidden; white-space: pre';
+  element.append(ruler);
+  const { width } = ruler.getBoundingClientRect();
+  ruler.remove();
+  return Math.ceil(width);
 }
 
 /** Files on their way to Google Drive, or to another format: how far they are, and then what you can do with them. */
-export function FileCard({ job, jobs, isHovered }: FileCardProps) {
+export function FileCard({ job, jobs, isHovered, onWidth }: FileCardProps) {
   const { t } = useLang();
   const { now } = job;
   const isDone = now.step === 'sent' || now.step === 'put' || now.step === 'made';
@@ -52,15 +63,32 @@ export function FileCard({ job, jobs, isHovered }: FileCardProps) {
     const id = window.setTimeout(() => close(job), DONE_MS);
     return () => window.clearTimeout(id);
   }, [isDone, isHovered, job, close]);
-
-  const { title, note, tone } = say(job, t);
+  const { title, more = '', note, tone } = say(job, t);
+  /** How far it is changes without rolling. */
+  const said = now.step === 'converting' ? now.step : note;
   const look = lookOf(job, isDone, tone);
   const isBusy = now.step === 'starting' || now.step === 'putting' || now.step === 'copying' || now.step === 'uploading' || now.step === 'converting';
   const part = 'part' in now ? now.part : null;
-  const small = isSmall(job);
+
+  const noteRef = useRef<HTMLElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const buttons = buttonsRef.current;
+    let width = lengthOf(note, noteRef.current!) + BESIDE_NOTE;
+    const tell = () => {
+      // Not narrower when a button says something shorter for a moment.
+      if (buttons) width = Math.max(width, buttons.offsetWidth + BESIDE_BUTTONS);
+      onWidth(job.key, Math.min(width, MAX_WIDTH));
+    };
+    tell();
+    if (!buttons) return;
+    const observer = new ResizeObserver(tell);
+    observer.observe(buttons);
+    return () => observer.disconnect();
+  }, [job.key, now.step, said, onWidth]);
 
   return (
-    <div className={`file-card ${small ? 'file-card-small' : 'card-button-large'}`}>
+    <div className="file-card">
       <div className="file-card-head">
         <span className={`file-card-icon ${isDone ? 'file-card-done' : ''} ${tone === 'problem' ? 'file-card-problem' : ''}`}>
           {isDone && (
@@ -70,16 +98,20 @@ export function FileCard({ job, jobs, isHovered }: FileCardProps) {
             </>
           )}
           <IconSwap id={look.id} move={look.move}>
-            <look.Icon size={small ? 18 : 20} />
+            <look.Icon size={18} />
           </IconSwap>
         </span>
         <span className="file-card-text" role="status">
-          <strong title={title}>
-            <SwapLine id={title}>{title}</SwapLine>
+          <strong title={title + more}>
+            <SwapLine id={title + more}>
+              <span className="file-card-title">
+                <span>{title}</span>
+                {more}
+              </span>
+            </SwapLine>
           </strong>
-          <small>
-            {/* How far it is changes without rolling. */}
-            <SwapLine id={now.step === 'converting' ? now.step : note}>{note}</SwapLine>
+          <small ref={noteRef}>
+            <SwapLine id={said}>{note}</SwapLine>
           </small>
         </span>
         <button className="file-card-close" onClick={() => close(job)} aria-label={t('share.close')} title={now.step === 'uploading' ? t('file.goesOn') : undefined}>
@@ -93,7 +125,7 @@ export function FileCard({ job, jobs, isHovered }: FileCardProps) {
           </motion.span>
         )}
       </AnimatePresence>
-      <Buttons job={job} jobs={jobs} t={t} />
+      <Buttons ref={buttonsRef} job={job} jobs={jobs} t={t} />
     </div>
   );
 }
@@ -118,11 +150,11 @@ function lookOf(job: FileJob, isDone: boolean, tone?: string): Look {
 }
 
 /** What you can do now. They come in one after the other, and one that has done its work makes room. */
-function Buttons({ job, jobs, t }: { job: FileJob; jobs: FileJobs; t: Translate }) {
+function Buttons({ ref, job, jobs, t }: { ref: Ref<HTMLDivElement>; job: FileJob; jobs: FileJobs; t: Translate }) {
   const buttons = buttonsFor(job, jobs, t);
   if (buttons.length === 0) return null;
   return (
-    <div className="file-card-buttons">
+    <div ref={ref} className="file-card-buttons">
       <AnimatePresence mode="popLayout">
         {buttons.map((button, i) => (
           <motion.span
@@ -182,25 +214,33 @@ function buttonsFor(job: FileJob, jobs: FileJobs, t: Translate): ReactElement[] 
   }
 }
 
-function say({ about, now }: FileJob, t: Translate): { title: string; note: string; tone?: 'problem' | 'locked' } {
-  const more = (names: string[]) => (names.length > 1 ? t('launcher.sendMore', { name: names[0], n: names.length - 1 }) : (names[0] ?? ''));
-  const title = more(about.map(file => file.name));
+interface Said {
+  title: string;
+  /** After the title, and never cut off: " and 10 more". */
+  more?: string;
+  note: string;
+  tone?: 'problem' | 'locked';
+}
+
+function say({ about, now }: FileJob, t: Translate): Said {
+  const named = (files: FileAbout[]) => ({ title: files[0]?.name ?? '', more: files.length > 1 ? t('launcher.sendMore', { name: '', n: files.length - 1 }) : '' });
+  const them = named(about);
   const size = about.reduce((sum, file) => sum + file.size, 0);
   switch (now.step) {
     case 'starting':
-      return { title, note: t('file.starting') };
+      return { ...them, note: t('file.starting') };
     case 'picking':
-      return { title, note: t('file.picking') };
+      return { ...them, note: t('file.picking') };
     case 'putting':
-      return { title, note: t('file.putting') };
+      return { ...them, note: t('file.putting') };
     case 'put':
-      return { title, note: t(now.isMoved ? 'file.movedTo' : 'file.copiedTo', { folder: now.folder }) };
+      return { ...them, note: t(now.isMoved ? 'file.movedTo' : 'file.copiedTo', { folder: now.folder }) };
     case 'choose':
-      return { title, note: t('file.choose') };
+      return { ...them, note: t('file.choose') };
     case 'copying':
-      return { title, note: now.account ? t('file.copying', { account: now.account }) : 'Google Drive' };
+      return { ...them, note: now.account ? t('file.copying', { account: now.account }) : 'Google Drive' };
     case 'uploading':
-      return { title, note: t('file.uploading', { account: now.account ?? 'Google Drive' }) };
+      return { ...them, note: t('file.uploading', { account: now.account ?? 'Google Drive' }) };
     case 'sent': {
       const link = t(now.isCopied ? 'file.copied' : 'file.ready');
       const access = now.isOpen === null ? '' : `. ${t(now.isOpen ? 'file.isOpen' : 'file.isLocked')}`;
@@ -208,12 +248,12 @@ function say({ about, now }: FileJob, t: Translate): { title: string; note: stri
       return { title: now.name, note: link + access + gone, tone: now.isOpen === false ? 'locked' : undefined };
     }
     case 'formats':
-      return { title, note: `${size > 0 ? `${fileSize(size)} · ` : ''}${t('file.into')}` };
+      return { ...them, note: `${size > 0 ? `${fileSize(size)} · ` : ''}${t('file.into')}` };
     case 'converting':
-      return { title, note: `${t('file.converting')} ${Math.round((now.part ?? 0) * 100)}%` };
+      return { ...them, note: `${t('file.converting')} ${Math.round((now.part ?? 0) * 100)}%` };
     case 'made':
-      return { title: more(now.made.map(file => file.name)), note: t('file.became', { before: fileSize(now.before), after: fileSize(now.after) }) };
+      return { ...named(now.made), note: t('file.became', { before: fileSize(now.before), after: fileSize(now.after) }) };
     case 'error':
-      return { title: PROBLEMS[now.error] ? t(PROBLEMS[now.error]) : t('file.error'), note: PROBLEMS[now.error] ? title : now.error, tone: 'problem' };
+      return { title: t(PROBLEMS[now.error] ?? 'file.error'), note: PROBLEMS[now.error] ? them.title + them.more : now.error, tone: 'problem' };
   }
 }

@@ -13,7 +13,7 @@
 .toast-drawer {
   --corner: 22px;
   position: relative;
-  /* A file card that is done gets small; the window follows at the end of this (Toasts.tsx). */
+  /* A file card with less in it gets small; the window follows at the end of this (Toasts.tsx). */
   transition: width 0.32s cubic-bezier(0.2, 0, 0, 1);
 }
 

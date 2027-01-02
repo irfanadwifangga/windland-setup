@@ -16,7 +16,7 @@ import { eventsToRemind, reminderKey } from './meetingReminder';
 import { drawerPlace, PANEL_EVENT, TOASTS_EVENT, type Span } from './place';
 import { DeviceContent, deviceKey, useDeviceNews, type DeviceNews } from './DeviceToast';
 import { CardButton } from './CardButton';
-import { FileCard, widthOf } from './FileCard';
+import { FileCard } from './FileCard';
 import type { Rain } from './rain';
 import { RainContent, useRain } from './RainToast';
 import { SHARE_WIDTH, ShareCard } from './ShareCard';
@@ -135,14 +135,16 @@ export function Toasts() {
   const panel = useShared<Span | null>(PANEL_EVENT, null);
   const placeOf = (width: number) => drawerPlace(width, panel, window.screen.width);
   const showsShare = sharing !== null && !placeOf(SHARE_WIDTH).isCovered;
-  const filesWidth = Math.max(TOAST_WIDTH, ...files.jobs.map(widthOf));
+  const [cardWidths, setCardWidths] = useState<Record<number, number>>({});
+  const onCardWidth = useCallback((key: number, width: number) => setCardWidths(all => (all[key] === width ? all : { ...all, [key]: width })), []);
+  const filesWidth = Math.max(TOAST_WIDTH, ...files.jobs.map(job => cardWidths[job.key] ?? 0));
   const jobs = placeOf(filesWidth).isCovered ? [] : files.jobs;
   const isEmpty = toasts.length === 0 && jobs.length === 0 && !showsShare;
   const needed = showsShare ? SHARE_WIDTH : jobs.length > 0 ? filesWidth : TOAST_WIDTH;
   // The window's: it stays until the widest one is all the way gone, or small.
   const [width, setWidth] = useState(TOAST_WIDTH);
   if (needed > width) setWidth(needed);
-  // A card that is done gets small, and then the window does.
+  // A card with less in it gets small, and then the window does.
   const shown = jobs.length > 0 ? needed : width;
   const { center, isCovered } = placeOf(width);
   useBroadcast<Span | null>(TOASTS_EVENT, placed && !isCovered ? { left: center - shown / 2, right: center + shown / 2 } : null);
@@ -191,7 +193,7 @@ export function Toasts() {
                 )}
                 {jobs.map(job => (
                   <ToastSlot key={`file-${job.key}`} onHeight={refit}>
-                    <FileCard job={job} jobs={files} isHovered={hovered} />
+                    <FileCard job={job} jobs={files} isHovered={hovered} onWidth={onCardWidth} />
                   </ToastSlot>
                 ))}
                 {toasts.toReversed().map(toast => (
