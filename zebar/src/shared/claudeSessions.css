@@ -1,0 +1,58 @@
+/* In the system chip: how many sessions wait, and how many work. */
+.claude-count {
+  overflow: hidden;
+}
+
+/* The same color as the toast that says so. */
+.claude-count.claude-waiting,
+.claude-session.claude-waiting > .icon-swap,
+.claude-session.claude-waiting strong {
+  color: var(--tertiary);
+}
+
+.claude-count.claude-working,
+.claude-session > .icon-swap {
+  color: var(--primary);
+}
+
+/* In the system panel, one line for each. */
+.claude-sessions {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Room for what a line has around its text. */
+  margin: 0 -8px;
+}
+
+.claude-sessions > .drives-title {
+  margin: 18px 8px 4px;
+}
+
+.claude-session {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  /* As in Swap, so that all of it stands on one line. */
+  line-height: 1.35;
+  text-align: left;
+}
+
+.claude-session:hover {
+  background: var(--surface-container-high);
+}
+
+.claude-session > .drive-free {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+}
+
+.claude-ready > .icon-swap,
+.claude-ready strong,
+.claude-done strong {
+  color: var(--on-surface-variant);
+}

@@ -41,7 +41,7 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 
 ![Time per app, last 7 days](docs/screenshots/today-week.png)
 
-**Music**: beside the clock are the cover and the sound of what plays. A click opens the dashboard's music page: seek, volume per app, and the [lyrics](#lyrics) if there are any. **System**: CPU/RAM graphs, battery, network, what is left of your [Claude plan](#claude-limits), drives, language.
+**Music**: beside the clock are the cover and the sound of what plays. A click opens the dashboard's music page: seek, volume per app, and the [lyrics](#lyrics) if there are any. **System**: CPU/RAM graphs, battery, network, your [Claude Code sessions](#claude-code-sessions) and what is left of your [Claude plan](#claude-limits), drives, language.
 
 | Music | System |
 |---|---|
@@ -265,15 +265,27 @@ link, so keep private files out of it.
 Somebody lost the link? Type `sent` in the [launcher](#launcher): the last 200 files that went to
 Google Drive this way are there.
 
+## Claude Code sessions
+
+The bar counts the [Claude Code](https://code.claude.com/docs) sessions that work right now, and in
+pink the ones that wait for you. The system panel lists them: the project and what it is about, what
+it waits for, and since when. One that is done stays until you have seen it there. Click one, and the
+window it runs in comes to the front.
+
+![One session waits for you, two work](docs/screenshots/claude-sessions.png)
+
+It sees every session on this PC, from the desktop app's Code tab, a terminal or an editor. One that
+runs on Anthropic's servers is not on the list. There is nothing to set up: Windland asks Claude Code
+itself (`claude agents --json`), and only when something has changed.
+
 ## Claude limits
 
 The bar shows how much of your Claude plan is used up: the five-hour session or the week, whichever
 is fuller. The system panel has both, when they start over, and when they run out at this pace (the
 mark on a meter is how much of the time has passed). A toast warns at 80% and at 95%.
 
-It asks [Claude Code](https://code.claude.com/docs) itself (`claude -p /usage`), which has to be
-installed and signed in. That uses nothing up. It asks every ten minutes, and not while you are away
-or in a game.
+This comes from Claude Code itself too (`claude -p /usage`), which has to be installed and signed in.
+That uses nothing up. It is asked every ten minutes, and not while you are away or in a game.
 
 ## Rain and devices
 
@@ -413,6 +425,7 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese and Korean
 - [x] Files dragged onto the bar: to Google Drive with the link copied, to the phone, or into another format (Filee)
 - [x] What is left of the Claude plan, in the bar and the system panel
+- [x] Claude Code sessions in the bar and the system panel: which ones work, and which ones wait for you
 - [x] Apps open full, and only the ones you tile share the screen
 - [x] Pictures of photos, videos and PDFs next to the launcher's file lists
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes

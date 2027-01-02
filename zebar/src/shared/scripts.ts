@@ -82,7 +82,7 @@ export async function spawnScript<T>(script: Script, args: string[], onResult: (
  * Returns a stop function.
  */
 export async function watchScript<T>(
-  script: 'devices' | 'notifications' | 'media' | 'quiet' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'timer' | 'windows',
+  script: 'claude' | 'devices' | 'notifications' | 'media' | 'quiet' | 'game' | 'audio' | 'apptime' | 'clipboard' | 'timer' | 'windows',
   onResult: (result: T) => void,
   extra: string[] = [],
 ) {

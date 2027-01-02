@@ -90,25 +90,30 @@ pub fn windows_dir() -> String {
 
 /// Pids that own a visible window with a title.
 pub fn windowed_pids() -> HashSet<u32> {
+    windows().into_iter().map(|(_, pid)| pid).collect()
+}
+
+/// Every visible window with a title and the process that owns it, the front one first.
+pub fn windows() -> Vec<(isize, u32)> {
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible};
 
     unsafe extern "system" fn each(hwnd: HWND, data: LPARAM) -> windows_sys::core::BOOL {
-        // SAFETY: `data` is the &mut HashSet passed to EnumWindows below, alive for the whole call.
+        // SAFETY: `data` is the &mut Vec passed to EnumWindows below, alive for the whole call.
         unsafe {
             if IsWindowVisible(hwnd) != 0 && GetWindowTextLengthW(hwnd) > 0 {
                 let mut pid = 0u32;
                 GetWindowThreadProcessId(hwnd, &mut pid);
-                (*(data as *mut HashSet<u32>)).insert(pid);
+                (*(data as *mut Vec<(isize, u32)>)).push((hwnd as isize, pid));
             }
         }
         1
     }
 
-    let mut pids = HashSet::new();
-    // SAFETY: the callback only touches `pids`, which outlives the call.
-    unsafe { EnumWindows(Some(each), &mut pids as *mut HashSet<u32> as LPARAM) };
-    pids
+    let mut windows = Vec::new();
+    // SAFETY: the callback only touches `windows`, which outlives the call.
+    unsafe { EnumWindows(Some(each), &mut windows as *mut Vec<(isize, u32)> as LPARAM) };
+    windows
 }
 
 #[cfg(test)]

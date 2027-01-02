@@ -31,7 +31,7 @@
         "shellCommands": [
           {
             "program": "windland",
-            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?|follow (auto|[A-Za-z0-9._!{}:\\\\-]{1,200}))|volume (list|app [A-Za-z0-9._ ()+-]{1,80}( set \\d{1,3}| mute (on|off))?)|quiet (watch|toggle)|game watch|apptime watch|clipboard watch|windows watch|bar behind|claude usage( now)?|picked paths [0-9a-f]+|convert more paths [0-9a-f]+|icons( [A-Za-z0-9._ -]{1,60}){1,30}|audio watch( [A-Za-z0-9._!{}:\\-]{1,200})?|sound notification|lyrics (find [0-9a-f]{2,600} ([0-9a-f]{2,600}|-) [0-9]{1,5}|search [0-9a-f]{2,600})|browser https?://[^\\s\"]{1,2000})$"
+            "argsRegex": "^(keys list|idle seconds|notifications (list|watch)|calendar events|media (timeline|art|watch|seek \\d+(\\.\\d+)?|follow (auto|[A-Za-z0-9._!{}:\\\\-]{1,200}))|volume (list|app [A-Za-z0-9._ ()+-]{1,80}( set \\d{1,3}| mute (on|off))?)|quiet (watch|toggle)|game watch|apptime watch|clipboard watch|windows watch|bar behind|claude (usage( now)?|watch|show \\d{1,10})|picked paths [0-9a-f]+|convert more paths [0-9a-f]+|icons( [A-Za-z0-9._ -]{1,60}){1,30}|audio watch( [A-Za-z0-9._!{}:\\-]{1,200})?|sound notification|lyrics (find [0-9a-f]{2,600} ([0-9a-f]{2,600}|-) [0-9]{1,5}|search [0-9a-f]{2,600})|browser https?://[^\\s\"]{1,2000})$"
           },
           {
             "program": "explorer",

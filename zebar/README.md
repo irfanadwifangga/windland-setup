@@ -5,7 +5,7 @@ Top bar, panels, toasts and launcher for GlazeWM. Every Windows call goes throug
 
 | Widget | What |
 |---|---|
-| `bar` | Workspaces, active window, clock with the pinned event, what plays beside it, CPU/RAM/network/battery and the Claude limits. The panels slide out of it, one at a time: dashboard (overview with Today card, calendar, focus, music with the lyrics from `src/shared/lyrics/`), system, and what can be done with files you drag over it |
+| `bar` | Workspaces, active window, clock with the pinned event, what plays beside it, CPU/RAM/network/battery, Claude Code's sessions and the Claude limits. The panels slide out of it, one at a time: dashboard (overview with Today card, calendar, focus, music with the lyrics from `src/shared/lyrics/`), system, and what can be done with files you drag over it |
 | `toast` | Toasts that slide out of the bar below the clock: notifications, Claude Code, calendar reminders, timers, eye breaks, colors picked, Claude limits, rain, devices, and the cards for files: the QR code for your phone, Google Drive, another format |
 | `launcher` | `alt+space`: apps, files, recent projects, windows, commands, sums and units (`src/launcher/calc/`), and the lists you type (`.pdf`, `/music`, `note`, `timer`, `git`, `dev`, `qr`, `send`, `sent`, ...) |
 

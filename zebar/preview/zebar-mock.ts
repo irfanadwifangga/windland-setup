@@ -322,6 +322,20 @@ export async function shellSpawn(_program: string, args: string[]) {
     setTimeout(() => void say('timeline', 'timeline').then(sayCover), 300);
     return { processId: 2, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
   }
+  if (args[0] === 'claude') {
+    // `__mockSessions([...])`: what `windland claude watch` prints next (helper/src/claude/sessions.rs).
+    const say = (sessions: object[]) => listeners.forEach(l => l(JSON.stringify({ ok: true, sessions })));
+    (window as any).__mockSessions = say;
+    const ago = (minutes: number) => Date.now() - minutes * 60_000;
+    setTimeout(() => {
+      say([
+        { pid: 3104, project: 'notes-api', name: 'Add rate limits', state: 'waiting', why: 'permission prompt', since: ago(3) },
+        { pid: 2210, project: 'portfolio-site', name: 'Fix the contact form', state: 'working', why: null, since: ago(12) },
+        { pid: 1844, project: 'dotfiles', name: null, state: 'done', why: null, since: ago(41) },
+      ]);
+    }, 250);
+    return { processId: 8, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
   if (args[0] === 'devices') {
     // `__mockDevice({ kind: 'internet', isOn: false, away: 0 })` is the next line (helper/src/devices.rs).
     (window as any).__mockDevice = (news: object) => listeners.forEach(l => l(JSON.stringify({ ok: true, ...news })));

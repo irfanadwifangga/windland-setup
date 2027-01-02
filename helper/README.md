@@ -24,6 +24,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `result open <id>` / `show <id>` | file cards | opens or shows a file that `drive` or `convert` made |
 | `rain now <en\|id>` | toasts | whether BMKG warns of heavy rain where you are (`rain.place` below); see [`src/rain.rs`](src/rain.rs) |
 | `devices watch` / `open <letter>` | toasts | the internet, the sound output, drives and the charger, as they change; `open` shows a drive in Arke or Explorer |
+| `claude watch` / `show <pid>` | system chip and panel | the Claude Code sessions on this PC, one line per change: working, waiting for you, or done; `show` brings the window of one to the front. See [`src/claude/sessions.rs`](src/claude/sessions.rs) |
 | `claude usage [now]` | system chip and panel | how much of your Claude plan is used up, asked from Claude Code |
 | `windows watch` | the bar | opens apps full and keeps them behind the tiles in front of them; see [`src/windows.rs`](src/windows.rs) |
 | `bar visible` / `behind` | toasts, the bar | whether another window covers the bar; lets the toasts stand in front of it |

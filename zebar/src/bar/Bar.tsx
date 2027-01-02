@@ -29,6 +29,8 @@ import { useCalendarEvents } from '../shared/calendar';
 import { useNotifications } from '../shared/notifications';
 import { useAppTime } from '../shared/appTime';
 import { ClaudeStat } from '../shared/ClaudeLimits';
+import { ClaudeCounts } from '../shared/ClaudeSessions';
+import { useClaudeSessions } from '../shared/sessions';
 import { LIMITS_EVENT, useClaudeUsage } from '../shared/claudeUsage';
 import { useBackground } from '../shared/background';
 import { runScript } from '../shared/scripts';
@@ -94,6 +96,7 @@ export function Bar() {
   const appTime = useAppTime();
   const claude = useClaudeUsage({ isOpen: isOpen('system'), isPaused: game !== null });
   useBroadcast(LIMITS_EVENT, claude.usage.limits); // the toasts warn about them
+  const claudeSessions = useClaudeSessions();
   useBackground('clipboard');
   useBackground('windows');
   const quiet = quietReason(output.glazewm, timers, manualQuiet.manual, game);
@@ -218,6 +221,7 @@ export function Bar() {
           )}
 
           <PanelChip open={isOpen('system')} openWidth={place.chipWidth} label={t('bar.systemDetails')} onToggle={chip => panels.toggle('system', chip)}>
+            <ClaudeCounts sessions={claudeSessions} />
             <ClaudeStat usage={claude.usage} />
             <StatWithGraph label="CPU" icon={<Cpu size={14} />} value={output.cpu?.usage} samples={cpuHistory} />
             <StatWithGraph label="RAM" icon={<MemoryStick size={14} />} value={output.memory?.usage} samples={memoryHistory} />
@@ -254,6 +258,8 @@ export function Bar() {
             memoryHistory={memoryHistory}
             claude={claude.usage}
             onRefreshClaude={claude.refresh}
+            claudeSessions={claudeSessions}
+            onDone={panels.close}
           />
         )}
         {isOpen('dashboard') && output.glazewm && (

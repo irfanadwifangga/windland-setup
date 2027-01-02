@@ -1,8 +1,9 @@
 //! Toasts for Claude Code: it stands still until you answer, or (in a terminal) it finished.
-//! And how much of your plan is used up.
+//! Also which sessions there are, and how much of your plan is used up.
 //!
 //!   windland claude hook           run by Claude Code's hooks, with the event as JSON on stdin.
 //!                                  Prints nothing: Claude Code would read it as an answer.
+//!   windland claude watch          see claude/sessions.rs, for `show <pid>` too
 //!   windland claude usage [now]    see claude/usage.rs
 //!
 //! The hooks go in ~/.claude/settings.json (see helper/README.md). No toast while the window the
@@ -14,10 +15,13 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
+use crate::glazewm::Node;
 use crate::notifications::{self, ClaudeItem};
 use crate::{log, output};
 
+mod cli;
 mod limits;
+mod sessions;
 mod usage;
 
 /// The notification types that mean "Claude needs you"; the others are only news.
@@ -55,6 +59,11 @@ enum Action {
 pub fn run(args: &[&str]) {
     match args {
         ["hook"] => hook(),
+        ["watch"] => sessions::watch(),
+        ["show", pid] => match pid.parse().map_err(|_| "not a process id".to_string()).and_then(system::show) {
+            Ok(()) => println!("{}", serde_json::json!({ "ok": true })),
+            Err(error) => output::print_error(&error),
+        },
         ["usage", rest @ ..] => usage::run(rest),
         _ => output::print_error("unknown action"),
     }
@@ -94,9 +103,15 @@ fn action(event: &Event, host: &Host) -> Action {
     }
 }
 
-/// "D:\Project\web\portfolio-site" -> "portfolio-site".
+/// "D:\Project\web\portfolio-site" -> "portfolio-site". A worktree that Claude Code made for a session
+/// is inside the project, and named after the session.
 fn project(cwd: &str) -> &str {
-    cwd.rsplit(['\\', '/']).find(|part| !part.is_empty()).unwrap_or_default()
+    let inside = [r"\.claude\worktrees\", "/.claude/worktrees/"];
+    folder_name(inside.iter().find_map(|inside| cwd.split_once(inside)).map_or(cwd, |(project, _)| project))
+}
+
+fn folder_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).find(|part| !part.is_empty()).unwrap_or_default()
 }
 
 /// The first line of Claude's closing message, without Markdown marks.
@@ -121,14 +136,25 @@ fn ancestors(pid: u32, parents: &HashMap<u32, u32>) -> Vec<u32> {
     chain.split_off(1)
 }
 
+/// The window of the first process in `line` that has one. `windows`: each with its process, the front
+/// one first. Only those that GlazeWM has (`nodes`): further up the line is Explorer, and the desktop
+/// itself is a window of that.
+fn window_of<'a>(line: &[u32], windows: &[(isize, u32)], nodes: &'a [Node]) -> Option<&'a Node> {
+    line.iter().find_map(|pid| {
+        let mut own = windows.iter().filter(|(_, owner)| owner == pid);
+        own.find_map(|(window, _)| nodes.iter().find(|node| node.handle == *window))
+    })
+}
+
 /// Windows calls: which window this process came from.
 mod system {
     use windows_sys::Win32::Foundation::{CloseHandle, ERROR_SUCCESS};
     use windows_sys::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
-    use super::{Host, ancestors};
-    use crate::{game, running, terminal};
+    use super::{Host, ancestors, window_of};
+    use crate::glazewm::{self, Client, Node};
+    use crate::{game, running, shell, terminal};
 
     /// Start of the Claude desktop app's app id (the rest depends on who signed the package).
     const DESKTOP: &str = "Claude_";
@@ -143,6 +169,34 @@ mod system {
             focused: window.is_some_and(|&pid| pid == terminal::foreground_pid()),
             desktop: above.iter().filter_map(|&pid| app_id(pid)).find(|id| id.starts_with(DESKTOP)),
         }
+    }
+
+    /// Brings the window to the front that the session with this process runs in.
+    pub fn show(pid: u32) -> Result<(), String> {
+        let mut line = ancestors(pid, &game::system::parents());
+        line.insert(0, pid);
+        if focus(&line).map_err(|error| error.to_string())? {
+            return Ok(());
+        }
+        // The desktop app goes on when its window is closed. Started once more, it opens it again.
+        let desktop = line.iter().filter_map(|&pid| app_id(pid)).find(|id| id.starts_with(DESKTOP)).ok_or("it has no window")?;
+        shell::execute("explorer.exe", Some(&format!(r"shell:AppsFolder\{desktop}")))
+    }
+
+    fn focus(line: &[u32]) -> Result<bool, glazewm::Error> {
+        #[derive(serde::Deserialize)]
+        struct Windows {
+            windows: Vec<Node>,
+        }
+        let mut client = Client::connect()?;
+        let nodes = client.query::<Windows>("windows")?.windows;
+        let Some(node) = window_of(line, &running::windows(), &nodes) else { return Ok(false) };
+        // It focuses a minimized window without showing it.
+        if node.state() == "minimized" {
+            client.command(&node.id, "toggle-minimized")?;
+        }
+        client.run(&format!("focus --container-id {}", node.id))?;
+        Ok(true)
     }
 
     /// App id of a process that belongs to a packaged (Store or MSIX) app.
@@ -226,6 +280,7 @@ mod tests {
         assert_eq!(project(r"D:\Project\web\portfolio-site"), "portfolio-site");
         assert_eq!(project(r"D:\Project\web\portfolio-site\"), "portfolio-site");
         assert_eq!(project("/home/me/app"), "app");
+        assert_eq!(project(r"D:\Project\web\portfolio-site\.claude\worktrees\fix-login"), "portfolio-site");
         assert_eq!(project(r"D:\"), "D:");
         assert_eq!(project(""), "");
     }
@@ -239,6 +294,17 @@ mod tests {
         let long = first_line(&"é".repeat(300));
         assert_eq!(long.chars().count(), MAX_BODY);
         assert!(long.ends_with('…'));
+    }
+
+    #[test]
+    fn finds_the_window_that_a_session_runs_in() {
+        let node = |handle: isize| Node { handle, ..Node::default() };
+        // claude 5 <- pwsh 4 <- wezterm 3 (two windows) <- explorer 2 (a folder, and the desktop)
+        let windows = [(31, 3), (21, 2), (32, 3), (20, 2)];
+        let found = |line: &[u32], nodes: &[Node]| window_of(line, &windows, nodes).map(|node| node.handle);
+        assert_eq!(found(&[5, 4, 3, 2], &[node(21), node(32), node(31)]), Some(31));
+        // The desktop app with its window closed: nothing but the desktop is left.
+        assert_eq!(found(&[5, 4, 2], &[node(31)]), None);
     }
 
     #[test]

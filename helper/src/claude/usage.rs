@@ -4,22 +4,17 @@
 //!   windland claude usage now    the same, at most a minute old
 //!
 //! Claude Code is asked itself: `claude -p /usage` prints what its own /usage screen shows. That
-//! uses nothing up, and the login stays between Claude Code and Anthropic. It keeps a processor
-//! core busy for a few seconds, so an answer is good for ten minutes, or until a limit starts
-//! over, and nobody asks while you are away.
+//! uses nothing up. It keeps a processor core busy for a few seconds, so an answer is good for ten
+//! minutes, or until a limit starts over, and nobody asks while you are away.
 
-use std::io::Read;
-use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
+use super::cli;
 use super::limits::{self, Limit};
-use crate::{idle, output, shell, store};
+use crate::{idle, output, store};
 
 const FILE: &str = "claude-usage.json";
 const GOOD_FOR_MS: i64 = 10 * 60 * 1000;
@@ -27,7 +22,6 @@ const FRESH_MS: i64 = 60 * 1000;
 /// Without keyboard and mouse for this long, the last answer will do.
 const AWAY_S: u32 = 10 * 60;
 const PATIENCE: Duration = Duration::from_secs(45);
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Usage {
@@ -73,50 +67,14 @@ fn ask() -> Result<Vec<Limit>, String> {
     struct Answer {
         result: String,
     }
-    let text = run_claude()?;
+    // Without your MCP servers it is done in half the time; without your hooks there is no toast to
+    // say so.
+    let question = ["-p", "/usage", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config"];
+    let text = cli::ask(&[&question[..], &["--settings", r#"{"disableAllHooks":true}"#]].concat(), PATIENCE)?;
     let answer: Answer = serde_json::from_str(&text).map_err(|_| "claude gave no answer")?;
     let limits = limits::read(&answer.result, Utc::now());
     // Signed out, or paying per use.
     if limits.is_empty() { Err("claude-no-limits".into()) } else { Ok(limits) }
-}
-
-fn run_claude() -> Result<String, String> {
-    let program = program().ok_or("claude-missing")?;
-    // A folder of ours, so that no project adds its own settings.
-    let folder = store::path("");
-    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-    let mut claude = Command::new(program)
-        // Without your MCP servers it is done in half the time; without your hooks there is no
-        // toast to say so.
-        .args(["-p", "/usage", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config"])
-        .args(["--settings", r#"{"disableAllHooks":true}"#])
-        .env_remove("CLAUDECODE")
-        .current_dir(folder)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|error| format!("could not start claude: {error}"))?;
-    let mut stdout = claude.stdout.take().ok_or("claude has no output")?;
-    let (tell, answer) = channel();
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = stdout.read_to_string(&mut text);
-        let _ = tell.send(text);
-    });
-    let text = answer.recv_timeout(PATIENCE);
-    if text.is_err() {
-        let _ = claude.kill();
-    }
-    let _ = claude.wait();
-    text.map_err(|_| "claude took too long".into())
-}
-
-/// On PATH, or where its installer puts it: Zebar may have started before that was on PATH.
-fn program() -> Option<PathBuf> {
-    let installed = || PathBuf::from(std::env::var_os("USERPROFILE")?).join(r".local\bin\claude.exe").into();
-    shell::which("claude.exe").or_else(installed).filter(|path: &PathBuf| path.is_file())
 }
 
 #[cfg(test)]

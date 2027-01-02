@@ -303,6 +303,11 @@
   animation: move-turn 1.2s linear infinite;
 }
 
+/* LoaderCircle: the other way round. */
+[data-move='load'] > svg {
+  animation: move-turn 1.1s linear infinite reverse;
+}
+
 @keyframes move-turn {
   to {
     transform: rotate(-360deg);
