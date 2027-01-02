@@ -12,7 +12,7 @@ export async function events() {
 }
 
 /** Runs `start` with the bus; what it returns is called at the end. */
-function withBus(start: (bus: Bus) => Promise<() => void>) {
+export function withBus(start: (bus: Bus) => Promise<() => void>) {
   let stop: (() => void) | undefined;
   let cancelled = false;
   void events()

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLang } from '../shared/i18n';
 import { spawnScript } from '../shared/scripts';
 import { onShare } from '../shared/share';
+import { shelfHasMore } from '../shared/shelf';
 import { isOver, next, started, type ShareLine, type Sharing } from './sharing';
 
 /**
@@ -32,6 +33,7 @@ export function useShare() {
         const onLine = (line: ShareLine) => {
           if (mine !== turn.current) return;
           latest = next(latest, line);
+          if (line.ok && line.state === 'done' && latest.direction === 'receive') shelfHasMore();
           if (isOver(latest)) close();
           else setSharing(latest);
         };

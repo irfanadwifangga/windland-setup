@@ -17,10 +17,9 @@ import { PanelChip, PanelTitle } from './PanelChip';
 import { setWindowHeight } from './panelWindow';
 import { SystemPanel } from './panels/SystemPanel';
 import { Cheatsheet, preloadCheatsheet } from './panels/Cheatsheet';
-import { DashboardPanel, dashboardWidth, MUSIC_PAGE } from './panels/DashboardPanel';
+import { DashboardPanel, MUSIC_PAGE, SHELF_PAGE, dashboardWidth } from './panels/DashboardPanel';
 import { useMusicLook } from './panels/MusicPage';
 import { useDrop } from './panels/DropPanel';
-import { ShelfPanel, shelfWidth } from './panels/ShelfPanel';
 import { Island } from './Island';
 import { MusicPill } from './MusicPill';
 import { ShelfPill } from './ShelfPill';
@@ -59,7 +58,7 @@ const providers = zebar.createProviderGroup({
 });
 
 /** Panel widths in px; the dashboard's depends on its page (see dashboardWidth). */
-const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard' | 'drop' | 'shelf'>, number> = { system: 380, cheatsheet: 1040 };
+const PANEL_WIDTH: Record<Exclude<PanelId, 'dashboard' | 'drop'>, number> = { system: 380, cheatsheet: 1040 };
 /** The dashboard page with the big clock. */
 const OVERVIEW = 0;
 /** What the bar shows keeps this far from an open dashboard: its curve and a gap. */
@@ -84,15 +83,16 @@ export function Bar() {
   const panels = usePanels(() => {
     if (toasts) void runScript('bar', ['behind']).catch(() => {});
   });
-  const isShelfOpen = panels.open?.id === 'shelf';
+  const isOpen = (id: PanelId) => panels.open?.id === id;
+  const [dashboardPage, setDashboardPage] = useState(0);
+  const isShelfOpen = isOpen('dashboard') && dashboardPage === SHELF_PAGE;
   const shelf = useShelf(isShelfOpen);
   const drop = useDrop(panels, shelf);
-  // Out of the way once you take something with you, and when nothing is left.
+  // Out of the way once you take something with you.
   useEffect(() => {
-    if (isShelfOpen && (shelf.carried.length > 0 || shelf.files.length === 0)) panels.close();
-  }, [isShelfOpen, shelf.carried, shelf.files]);
+    if (isShelfOpen && shelf.carried.length > 0) panels.close();
+  }, [isShelfOpen, shelf.carried]);
   const calendar = useCalendarEvents();
-  const isOpen = (id: PanelId) => panels.open?.id === id;
   // Every 10 s while the dashboard is open, once a minute otherwise (new ones pop up as toasts
   // from the separate toast widget, which watches the database live).
   const notifications = useNotifications(isOpen('dashboard') ? 10_000 : 60_000);
@@ -139,14 +139,13 @@ export function Bar() {
     }
     panels.toggle('dashboard', anchor);
   }
-  const [dashboardPage, setDashboardPage] = useState(0);
   const isMusicOpen = isOpen('dashboard') && dashboardPage === MUSIC_PAGE;
   const musicLook = useMusicLook();
   const panelWidth = !panels.open
     ? 380
     : panels.open.id === 'dashboard'
       ? dashboardWidth(dashboardPage, musicLook.isPlain)
-      : Math.min(panels.open.id === 'drop' ? drop.width : panels.open.id === 'shelf' ? shelfWidth(shelf.files.length) : PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
+      : Math.min(panels.open.id === 'drop' ? drop.width : PANEL_WIDTH[panels.open.id], window.innerWidth - 64);
   const place = placePanel(panels.open, panelWidth);
   const span: Span | null = panels.open && !isOpen('cheatsheet') ? { left: place.left, right: place.left + panelWidth } : null;
   const dashboard = isOpen('dashboard') ? span : null;
@@ -182,7 +181,7 @@ export function Bar() {
         </div>
 
         <div className="bar-center">
-          <ShelfPill shelf={shelf} isOpen={isShelfOpen} onToggle={() => panels.toggle('shelf', document.querySelector<HTMLElement>('.island') ?? document.body)} />
+          <ShelfPill shelf={shelf} isOpen={isShelfOpen} onToggle={() => toggleDashboard(document.querySelector<HTMLElement>('.island') ?? document.body, SHELF_PAGE)} />
           <Island
             clock={output.clock?.formatted}
             open={isOpen('dashboard')}
@@ -263,7 +262,6 @@ export function Bar() {
       <PanelLayer panels={panels} width={panelWidth}>
         {isOpen('cheatsheet') && <Cheatsheet />}
         {drop.panel}
-        {isOpen('shelf') && <ShelfPanel shelf={shelf} />}
         {isOpen('system') && (
           <SystemPanel
             cpu={output.cpu}
@@ -292,6 +290,7 @@ export function Bar() {
             date={dateLong}
             timers={timers}
             appTime={appTime}
+            shelf={shelf}
             media={output.media}
             audio={output.audio}
             bands={bands}

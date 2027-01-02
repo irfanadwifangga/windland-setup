@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue } from 'motion/react';
-import { CalendarDays, LayoutDashboard, Music2, Timer } from 'lucide-react';
+import { animate, motion, useDragControls, useMotionValue } from 'motion/react';
+import { CalendarDays, Inbox, LayoutDashboard, Music2, Timer } from 'lucide-react';
 import type { AudioOutput, GlazeWmOutput, MediaOutput, WeatherOutput } from 'zebar';
 import { pageGlide } from '../../shared/motion';
 import type { CalendarState } from '../../shared/calendar';
@@ -14,8 +14,11 @@ import { useLang } from '../../shared/i18n';
 import { shownSession, useAlbumArt, useFollowedApp } from '../../shared/media';
 import { Backdrop } from '../../shared/player';
 import { Segmented } from '../../shared/Segmented';
+import { startShare } from '../../shared/share';
+import type { Shelf } from '../../shared/shelf';
 import type { Timers } from '../../shared/timer';
 import type { AppTime } from '../../shared/appTime';
+import { ShelfPage } from './ShelfPage';
 import { Triangles } from './Triangles';
 import { WeatherChip } from './Weather';
 import { WorkspaceOverview } from './WorkspaceOverview';
@@ -34,6 +37,7 @@ interface DashboardPanelProps {
   timers: Timers;
   /** Time per app today, for the card on the overview page. */
   appTime: AppTime | null;
+  shelf: Shelf;
   media: MediaOutput | null | undefined;
   audio: AudioOutput | null | undefined;
   /** What the PC plays (useSpectrum). */
@@ -51,13 +55,17 @@ const PAGES = [
   { label: 'dashboard.pageOverview', icon: LayoutDashboard },
   { label: 'dashboard.pageCalendar', icon: CalendarDays },
   { label: 'dashboard.pageFocus', icon: Timer },
+  { label: 'shelf.title', icon: Inbox },
   { label: 'dashboard.pageMusic', icon: Music2 },
 ] as const;
-/** The last page: the music chip moves there, and its lyrics button goes there. */
-export const MUSIC_PAGE = 3;
+/** The chip on the left of the clock opens it. */
+export const SHELF_PAGE = 3;
+/** The music chip moves there, and its lyrics button goes there. It stays the last one: its width
+ * depends on the song, and that would move every page after it. */
+export const MUSIC_PAGE = 4;
 /** Panel width per page (px): overview (windows and notifications beside today's app time),
- * calendar (month grid + agenda) and music (player + lyrics) are wide. */
-const PAGE_WIDTHS = [760, 760, 440, 760];
+ * calendar (month grid + agenda), shelf and music (player + lyrics) are wide. */
+const PAGE_WIDTHS = [760, 760, 440, 760, 760];
 /** The music page with only the player. */
 const PLAIN_MUSIC_WIDTH = 440;
 /** How long a page is still in sight after you have left it. */
@@ -80,12 +88,13 @@ export function dashboardWidth(page: number, isPlainMusic: boolean) {
  *   1. time, weather + city, workspaces (scrolls), notifications
  *   2. calendar with the selected day's events (opens on today)
  *   3. focus tools: Pomodoro, timer, stopwatch
- *   4. what plays, with its lyrics if there are any
+ *   4. the shelf: files to take with you
+ *   5. what plays, with its lyrics if there are any
  * Every page has the same fixed height, so switching never resizes the window.
  * The pages sit side by side on one strip that slides while the panel widens or narrows
  * (same spring, no fade). Switch with the icons, by dragging sideways, or with Left/Right.
  */
-export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, appTime, media, audio, bands, musicLook, page, onPageChange, onDone }: DashboardPanelProps) {
+export function DashboardPanel({ glazewm, weather, city, time, date, calendar, pinnedEvent, onPinEvent, notifications, timers, appTime, shelf, media, audio, bands, musicLook, page, onPageChange, onDone }: DashboardPanelProps) {
   const hidden = useHiddenNotifications(notifications);
   const { t } = useLang();
   const [dragging, setDragging] = useState(false);
@@ -94,6 +103,7 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
   const widths = PAGES.map((_, index) => dashboardWidth(index, musicLook.isPlain) - PANEL_CHROME);
   const offsets = widths.map((_, index) => widths.slice(0, index).reduce((sum, width) => sum + width + PAGE_GAP, 0));
   const x = useMotionValue(-offsets[page]);
+  const swipe = useDragControls();
 
   // Slide the strip to the current page (also after a drag that didn't switch).
   function settle(target = page) {
@@ -153,16 +163,20 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
         <motion.div
           className={`dashboard-strip ${dragging ? 'dashboard-dragging' : ''}`}
           style={{ x }}
-          // Swipe between pages: press anywhere on the page and drag sideways.
+          // Swipe between pages: press anywhere on the page and drag sideways. But not with a slider,
+          // and a file on the shelf goes with you.
           drag="x"
+          dragControls={swipe}
+          dragListener={false}
+          onPointerDown={event => {
+            draggedFar.current = false;
+            if (!(event.target as Element).closest('input, .shelf-tile, .shelf-all')) swipe.start(event);
+          }}
           dragDirectionLock
           dragConstraints={{ left: -offsets[offsets.length - 1], right: 0 }}
           dragElastic={0.15}
           dragMomentum={false}
-          onDragStart={() => {
-            draggedFar.current = false;
-            setDragging(true);
-          }}
+          onDragStart={() => setDragging(true)}
           onDrag={(_, info) => {
             if (Math.abs(info.offset.x) > 6) draggedFar.current = true;
           }}
@@ -205,6 +219,16 @@ export function DashboardPanel({ glazewm, weather, city, time, date, calendar, p
           </div>
           <div className="dashboard-page" style={{ width: widths[2] }} inert={page !== 2}>
             <FocusPage timers={timers} />
+          </div>
+          <div className="dashboard-page" style={{ width: widths[SHELF_PAGE] }} inert={page !== SHELF_PAGE}>
+            <ShelfPage
+              shelf={shelf}
+              isHere={page === SHELF_PAGE}
+              onReceive={() => {
+                startShare('receive');
+                onDone(); // the code comes up in its place
+              }}
+            />
           </div>
           <div className="dashboard-page" style={{ width: widths[MUSIC_PAGE] }} inert={!isMusic}>
             {showsMusic && <MusicPage media={media} audio={audio} bands={bands} isHere={isMusic || wasMusic} look={musicLook} />}

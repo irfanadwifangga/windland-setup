@@ -31,7 +31,7 @@ While a focus timer runs, a chip shows the time left:
 Panels and toasts hang from the bar as one piece with it, and slide back into it when they close.
 A chip makes way for its panel: the title stands in the bar, and what the chip said is below it.
 
-**Dashboard** (click the clock). Four pages: swipe, or use the icons at the bottom or the arrow keys.
+**Dashboard** (click the clock). Five pages: swipe, or use the icons at the bottom or the arrow keys.
 
 | Overview: weather, workspaces, notifications, time per app | Calendar: month + agenda (Google Calendar via iCal) | Focus: Pomodoro, timer, stopwatch |
 |---|---|---|
@@ -53,7 +53,7 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 |---|---|
 | ![The shelf, Google Drive, phone or another format](docs/screenshots/drop.png) | ![The link to the file](docs/screenshots/drop-drive.png) |
 
-| The shelf: drag them out again in another window |
+| The dashboard's shelf: drag them out again in another window |
 |---|
 | ![Files on the shelf](docs/screenshots/shelf.png) |
 
@@ -249,11 +249,12 @@ entry behind), `windland browser` uses the first installed of Brave, Chrome, Fir
 Drag files onto the bar and let go over one of these. Let go anywhere else on it, and you can click
 one instead.
 
-- **Shelf**: keeps them while you go somewhere else. A chip left of the clock counts them. Click it,
-  and drag one out again, or all of them: into a folder, a chat, FL Studio. A folder gets a copy;
-  hold shift to move it there. Bring one back to the bar, and you can do any of the things below with
-  it. What you took out leaves the shelf half a minute later. The files themselves stay where they
-  are all the time: the shelf only knows where that is.
+- **Shelf**: keeps them while you go somewhere else. A chip left of the clock counts them. Click it
+  for the dashboard's shelf page, and drag one out again, or all of them: into a folder, a chat, FL
+  Studio. A folder gets a copy; hold shift to move it there. Bring one back to the bar, and you can
+  do any of the things below with it. What you took out leaves the shelf half a minute later. The
+  files themselves stay where they are all the time: the shelf only knows where that is. What
+  [your phone](#your-phone) sends lies there too.
 - **Google Drive**: needs [Drive for desktop](https://www.google.com/drive/download/), which starts by
   itself if it has to. The file is copied into My Drive and uploaded, and its link is on the
   clipboard. Several files get a folder, so that they have one link. With more than one account they
@@ -321,8 +322,10 @@ restart the bar (`alt+shift+r`).
 
 `send` and `receive` in the launcher show a QR code below the clock. Scan it with the phone's
 camera and a page opens in its browser: to download the files (music and video also play right
-there), or to pick photos and files, which land in this PC's Downloads folder. No app, no account,
-no cable, and nothing goes over the internet.
+there), or to pick photos and files, which land in this PC's Downloads folder. They also lie on the
+[shelf](#files-over-the-bar), so you can drag them to where you need them without looking for the
+folder; its **From your phone** shows the same code as `receive`. No app, no account, no cable, and
+nothing goes over the internet.
 
 The phone has to be on the same network as the PC: its hotspot, your router or your Wi-Fi. When
 there is more than one, pick it next to the code.
@@ -433,7 +436,7 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - [x] Lock, sleep, restart and shut down from the launcher
 - [x] Lyrics on the dashboard's music page that follow the song (LRCLIB), also for a cover with its own tempo, and in Latin letters for Japanese and Korean
 - [x] Files dragged onto the bar: to Google Drive with the link copied, to the phone, or into another format (Filee)
-- [x] A shelf in the bar: put files down on it, and drag them out again in another window
+- [x] A shelf (dashboard page 4): put files down on the bar, and drag them out again in another window. What the phone sends lies there too
 - [x] What is left of the Claude plan, in the bar and the system panel
 - [x] Claude Code sessions in the bar and the system panel: which ones work, and which ones wait for you
 - [x] Apps open full, and only the ones you tile share the screen

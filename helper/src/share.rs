@@ -1,7 +1,7 @@
 //! Files to a phone and back by QR code: no app, no cable, nothing leaves the local network.
 //!
 //!   windland share send <files> <lang>    see picked.rs for <files>
-//!   windland share receive <lang>         takes files into the Downloads folder
+//!   windland share receive <lang>         takes files into the Downloads folder, and puts them on the shelf
 //!   windland launcher copied              { ok, files: [{ id, name, size, kind }] }
 //!
 //! One JSON line per change, for the card below the clock (zebar/src/toast/ShareCard.tsx):
@@ -27,7 +27,7 @@ use std::time::Duration;
 use base64::Engine;
 use serde_json::{Value, json};
 
-use crate::{clipboard, downloads, lan, launcher, lifetime, output, picked, pictures};
+use crate::{clipboard, downloads, lan, launcher, lifetime, output, picked, pictures, shelf};
 use picked::describe;
 use pages::Lang;
 use server::{Event, File, Limits, Offer, Session};
@@ -153,9 +153,14 @@ fn start(offer: Offer, lang: Lang) {
             Ok(Event::Blocked) => break "blocked",
             Ok(event) => {
                 progress.note(&event);
+                let file = arrived(&event, inbox.as_deref());
+                // Before the card hears of it: the bar looks at the shelf right then.
+                if let Some((_, path)) = &file {
+                    shelf::keep(path);
+                }
                 lifetime::print_if_changed(&mut last, line(&event, inbox.as_deref()));
-                if let (Event::Done { name, .. }, Some(folder)) = (&event, &inbox) {
-                    show_pictures(vec![(name.clone(), folder.join(name))]);
+                if let Some(file) = file {
+                    show_pictures(vec![file]);
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -238,6 +243,14 @@ impl Progress {
     }
 }
 
+/// A file from the phone that is all here: its name, and where it is.
+fn arrived(event: &Event, inbox: Option<&Path>) -> Option<(String, PathBuf)> {
+    match (event, inbox) {
+        (Event::Done { name, .. }, Some(folder)) => Some((name.clone(), folder.join(name))),
+        _ => None,
+    }
+}
+
 /// A file from the phone also gets its kind, and its id in the Downloads list to show it in its folder.
 fn line(event: &Event, inbox: Option<&Path>) -> String {
     let mut line = json!({ "ok": true });
@@ -247,8 +260,8 @@ fn line(event: &Event, inbox: Option<&Path>) -> String {
     if let (Event::Moving { name, .. } | Event::Done { name, .. }, Some(_)) = (event, inbox) {
         line["kind"] = downloads::kind_of(name).into();
     }
-    if let (Event::Done { name, .. }, Some(folder)) = (event, inbox) {
-        line["id"] = downloads::id_for(&folder.join(name)).into();
+    if let Some((_, path)) = arrived(event, inbox) {
+        line["id"] = downloads::id_for(&path).into();
     }
     line.to_string()
 }
@@ -319,6 +332,14 @@ mod tests {
         assert_eq!(line(&done("a.wav"), None), r#"{"ok":true,"state":"done","name":"a.wav"}"#);
         let received = line(&done("a.wav"), Some(Path::new(r"C:\Downloads")));
         assert!(received.contains(r#""id":""#) && received.contains(r#""kind":"audio""#), "{received}");
+    }
+
+    #[test]
+    fn only_what_comes_from_the_phone_arrives() {
+        let downloads = Path::new("Downloads");
+        assert_eq!(arrived(&done("a.wav"), Some(downloads)), Some(("a.wav".into(), downloads.join("a.wav"))));
+        assert_eq!(arrived(&done("a.wav"), None), None, "the phone took it from here");
+        assert_eq!(arrived(&Event::Moving { name: "a.wav".into(), done: 5, total: 10 }, Some(downloads)), None);
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { drawerIn, drawerInQuick } from '../shared/motion';
 import { BAR_HEIGHT, focusWindow, onWindowBlur, setRaised, setWindowHeight } from './panelWindow';
 
-export type PanelId = 'system' | 'dashboard' | 'cheatsheet' | 'drop' | 'shelf';
+export type PanelId = 'system' | 'dashboard' | 'cheatsheet' | 'drop';
 
 export interface OpenPanel {
   id: PanelId;

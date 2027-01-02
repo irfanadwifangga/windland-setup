@@ -23,11 +23,13 @@ export const mayHavePicture = (file: RowFile) => isPicture(file) || /\.pdf$/i.te
 /**
  * What the photos, videos and PDFs in the list look like. `lists` says which ones to ask for, each
  * the words after `windland launcher pictures` ("downloads", "files 6a7067"). They come one by
- * one, and stay known until the launcher closes.
+ * one, and stay known until the launcher closes. `holds`: other files are in a list once this
+ * changes, so it is asked again.
  */
-export function usePictures(lists: string[], isOpen: boolean): Pictures {
+export function usePictures(lists: string[], isOpen: boolean, holds = ''): Pictures {
   const [pictures, setPictures] = useState<Pictures>({});
   const asked = useRef(new Set<string>());
+  const held = useRef(holds);
 
   useEffect(() => {
     if (isOpen) return;
@@ -37,6 +39,8 @@ export function usePictures(lists: string[], isOpen: boolean): Pictures {
 
   const wanted = lists.join('\n');
   useEffect(() => {
+    if (held.current !== holds) asked.current.clear();
+    held.current = holds;
     if (!wanted) return;
     const running: (() => unknown)[] = [];
     let current = true;
@@ -67,7 +71,7 @@ export function usePictures(lists: string[], isOpen: boolean): Pictures {
       window.clearTimeout(id);
       for (const stop of running) void stop();
     };
-  }, [wanted]);
+  }, [wanted, holds]);
 
   return pictures;
 }

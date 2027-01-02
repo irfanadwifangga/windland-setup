@@ -243,7 +243,7 @@ function launcher(args: string[]): object {
 function mockPicture(name: string) {
   const hue = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0) * 7, 0) % 360;
   const color = (turn: number, light: number) => `hsl(${(hue + turn) % 360} 55% ${light}%)`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 149"><rect width="224" height="149" fill="${color(0, 72)}"/><circle cx="160" cy="48" r="20" fill="${color(40, 88)}"/><path d="M0 110L52 52L96 104L134 66L224 128V149H0Z" fill="${color(20, 42)}"/><path d="M0 130L70 100L150 134L224 112V149H0Z" fill="${color(30, 24)}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="224" height="149" viewBox="0 0 224 149"><rect width="224" height="149" fill="${color(0, 72)}"/><circle cx="160" cy="48" r="20" fill="${color(40, 88)}"/><path d="M0 110L52 52L96 104L134 66L224 128V149H0Z" fill="${color(20, 42)}"/><path d="M0 130L70 100L150 134L224 112V149H0Z" fill="${color(30, 24)}"/></svg>`;
   return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { events, withBus } from './events';
 import type { FileAbout, Files } from './files';
 import { runScript, spawnScript } from './scripts';
 
@@ -7,9 +8,20 @@ export interface ShelfFile extends FileAbout {
   id: string;
 }
 
+const EVENT = 'windland:shelf';
+
+/** In another widget: the helper has put something on the shelf, so the bar has to look again. */
+export function shelfHasMore() {
+  void events()
+    .then(bus => bus?.emit(EVENT))
+    .catch(() => {});
+}
+
 /** What you took out leaves after this long: until then you can take it somewhere else as well. */
 const LEAVES_AFTER_MS = 30_000;
 const BAR_HEARS_MS = 200;
+/** Photos come one right after the other: look once for a few of them. */
+const LOOK_AFTER_MS = 200;
 
 type List = { ok: boolean; files?: ShelfFile[] };
 type Line = { ok: false; error: string } | { ok: true; state: 'carried' | 'dropped' | 'back' };
@@ -27,15 +39,34 @@ export function useShelf(isOpen: boolean) {
   const isBack = useRef(false);
   /** Already while the helper starts: the bar may hear of its own files before it hears from the helper. */
   const isCarrying = useRef(false);
+  const asked = useRef(0);
+  const answered = useRef(0);
 
   const ask = useCallback(async (...args: string[]) => {
+    const turn = ++asked.current;
     const { files } = await runScript<List>('shelf', args).catch((): List => ({ ok: false }));
-    if (files) setFiles(files);
+    // The answer to something that was asked later may have been faster.
+    if (files && turn > answered.current) {
+      answered.current = turn;
+      setFiles(files);
+    }
     return files ?? [];
   }, []);
 
   // At the start, and when you look: one may be gone from where it was.
   useEffect(() => void ask('list'), [isOpen, ask]);
+  useEffect(() => {
+    let soon = 0;
+    const look = () => {
+      soon = 0;
+      void ask('list');
+    };
+    const stop = withBus(bus => bus.listen(EVENT, () => void (soon ||= window.setTimeout(look, LOOK_AFTER_MS))));
+    return () => {
+      stop();
+      window.clearTimeout(soon);
+    };
+  }, [ask]);
 
   useEffect(() => {
     if (isOpen || taken.length === 0) return;

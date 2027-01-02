@@ -6,17 +6,20 @@
 //!   windland shelf drag <id>...     they hang on the mouse until you let go: { ok, state: "carried" },
 //!                                   and then "dropped" or "back"
 //!
+//! What a phone sends lands on it too (share.rs).
+//!
 //! Only where a file is gets remembered (shelf.json in the state folder). The file stays where it
 //! was; one that is no longer there is not on the shelf either.
 
 mod drag;
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 use crate::launcher::app_id;
-use crate::{lifetime, output, picked, store};
+use crate::{lifetime, log, output, picked, store};
 
 const FILE: &str = "shelf.json";
 /// More would no longer be a shelf. The oldest ones fall off.
@@ -38,10 +41,27 @@ pub fn run(args: &[&str]) {
 
 /// Those that are still there, the newest first.
 pub fn files() -> Vec<PathBuf> {
+    let _turn = turn();
     store::read::<Vec<PathBuf>>(FILE).into_iter().filter(|path| path.exists()).collect()
 }
 
+/// One that has just come from the phone.
+pub fn keep(path: &Path) {
+    if let Err(error) = change(|all| put_down(all, vec![path.to_path_buf()])) {
+        log::error(&format!("could not save {FILE}: {error}"));
+    }
+}
+
+/// The phone may send a file while you take another one off: until this is dropped, they wait for
+/// each other.
+fn turn() -> Option<File> {
+    let lock = File::create(store::path("shelf.lock")).ok()?;
+    lock.lock().ok()?;
+    Some(lock)
+}
+
 fn change(how: impl FnOnce(&mut Vec<PathBuf>)) -> Result<(), String> {
+    let _turn = turn();
     let mut all = store::read(FILE);
     how(&mut all);
     store::write(FILE, &all).map_err(|error| error.to_string())
