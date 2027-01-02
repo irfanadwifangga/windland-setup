@@ -98,7 +98,9 @@ function DoneView({ done }: { done: TimerDone }) {
   const { t } = useLang();
   return (
     <>
-      <Bell size={15} className="island-icon" />
+      <span className="island-bell" data-move="swing">
+        <Bell size={15} className="island-icon" />
+      </span>
       <span>{t(done.key, { n: done.minutes ?? '' })}</span>
     </>
   );

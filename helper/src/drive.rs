@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::{browser, clipboard, lifetime, output, picked, put, results};
+use crate::{browser, clipboard, lifetime, output, picked, put, results, sent};
 use crate::share::names;
 use app::Account;
 
@@ -119,6 +119,7 @@ pub fn upload(
     let Some(id) = uploaded(&target, is_over) else { return Ok(()) };
     let url = if target.is_dir() { format!("https://drive.google.com/drive/folders/{id}") } else { format!("https://drive.google.com/file/d/{id}/view") };
     let copied = clipboard::changes() == clipboard && clipboard::set_plain(&url);
+    sent::add(&target, &url, &account.folder, &account.name);
     let open = is_open(&url);
     let (id, name, moved) = (results::add(&target), picked::name_of(&target), !is_there && leave());
     say(json!({ "ok": true, "state": "done", "id": id, "name": name, "url": url, "copied": copied, "open": open, "moved": moved }));

@@ -112,6 +112,10 @@ fn pick(hex: &str, id: &str) -> Result<Hit, String> {
     hits.into_iter().find(|hit| app_id(&hit.path) == id).ok_or_else(|| "that file is no longer there".into())
 }
 
+pub fn open_folder(path: &str) -> Result<(), String> {
+    arke::open(path).or_else(|_| crate::shell::execute(path, None))
+}
+
 /// Shows it selected in its folder: in Arke, or in Explorer while there is none.
 pub fn reveal(path: &str) -> Result<(), String> {
     arke::reveal(path).or_else(|_| crate::shell::execute("explorer.exe", Some(&format!("/select,\"{path}\""))))

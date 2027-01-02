@@ -428,6 +428,10 @@
   color: var(--on-surface-variant);
 }
 
+.island-bell {
+  display: grid;
+}
+
 .island-icon {
   flex: none;
   color: var(--primary);

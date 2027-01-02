@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeftRight, Music2, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { AudioOutput, MediaOutput, MediaSession } from 'zebar';
 import { Pressable } from './Pressable';
-import { bouncy, emphasisScale } from './motion';
+import { bouncy, emphasisScale, roll } from './motion';
 import { formatTime } from './duration';
 import { runScript } from './scripts';
 import { followApp, shownSession, useAlbumArt, useFollowedApp } from './media';
@@ -12,8 +12,9 @@ import { appLabel, useAppVolume } from './appVolume';
 import { Marquee } from './Marquee';
 import { useExeIcon } from './exeIcons';
 import { Mixer } from './mixer';
-import { hasSound, Spectrum } from './spectrum';
+import { Spectrum } from './spectrum';
 import { useLang } from './i18n';
+import { IconSwap } from './Swap';
 
 /*
  * Media player pieces for the dashboard's music page: cover, live seek bar and volume.
@@ -51,7 +52,6 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
     setDragValue(null);
     requestedMute.current = null;
   }
-  const Icon = device.isMuted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
 
   return (
     <div className="volume">
@@ -66,7 +66,7 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
           }}
           aria-label={device.isMuted ? t('media.unmute') : t('media.mute')}
         >
-          <Icon size={18} />
+          <VolumeIcon volume={volume} isSilent={device.isMuted || volume === 0} />
         </Pressable>
         <input
           className="slider"
@@ -87,6 +87,18 @@ function VolumeControl({ audio }: { audio: AudioOutput | null | undefined }) {
   );
 }
 
+const VOLUME_ICONS = { silent: VolumeX, low: Volume1, high: Volume2 };
+
+function VolumeIcon({ volume, isSilent }: { volume: number; isSilent: boolean }) {
+  const level = isSilent ? 'silent' : volume < 50 ? 'low' : 'high';
+  const Icon = VOLUME_ICONS[level];
+  return (
+    <IconSwap id={level}>
+      <Icon size={18} />
+    </IconSwap>
+  );
+}
+
 /**
  * Volume of the playing app only (AIMP, Spotify, a browser), so the music can be turned down
  * without turning down Discord or a game. Same look as the device slider.
@@ -96,7 +108,6 @@ function AppVolumeControl({ app }: { app: ReturnType<typeof useAppVolume> }) {
   const state = app.state;
   if (!state) return null;
   const volume = state.volume;
-  const Icon = state.muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
   return (
     <div className="volume">
       <div className="volume-row">
@@ -106,7 +117,7 @@ function AppVolumeControl({ app }: { app: ReturnType<typeof useAppVolume> }) {
           onClick={() => void app.toggleMute()}
           aria-label={state.muted ? t('media.unmute') : t('media.mute')}
         >
-          <Icon size={18} />
+          <VolumeIcon volume={volume} isSilent={state.muted || volume === 0} />
         </Pressable>
         <input
           className="slider"
@@ -200,7 +211,7 @@ export function Track({ player: { art, bands, session } }: { player: Player }) {
       <div className="media-meta">
         <Marquee className="media-title">{session.title ?? t('bar.unknownTrack')}</Marquee>
         <Marquee className="card-sub">{session.artist || appLabel(session.sessionId)}</Marquee>
-        {session.isPlaying && hasSound(bands) && <Spectrum bands={bands} count={24} className="media-spectrum" />}
+        <Spectrum bands={session.isPlaying ? bands : null} count={24} isPlaying={session.isPlaying ?? false} className="media-spectrum" />
       </div>
     </div>
   );
@@ -213,20 +224,37 @@ export function Controls({ player: { media, audio, session, timeline, appVolume 
     <>
       {timeline.duration > 0 && <SeekBar timeline={timeline} />}
       <div className="media-controls">
-        <Pressable className="round-button" scale onClick={() => media.previous({ sessionId: session.sessionId })} aria-label={t('media.previous')}>
-          <SkipBack size={18} />
-        </Pressable>
+        <SkipButton to="previous" onClick={() => media.previous({ sessionId: session.sessionId })} />
         <Pressable className="round-button round-button-big" scale={emphasisScale} onClick={() => media.togglePlayPause({ sessionId: session.sessionId })} aria-label={session.isPlaying ? t('media.pause') : t('media.play')}>
-          {session.isPlaying ? <Pause size={22} /> : <Play size={22} />}
+          <IconSwap id={session.isPlaying ? 'pause' : 'play'}>{session.isPlaying ? <Pause size={22} /> : <Play size={22} />}</IconSwap>
         </Pressable>
-        <Pressable className="round-button" scale onClick={() => media.next({ sessionId: session.sessionId })} aria-label={t('media.next')}>
-          <SkipForward size={18} />
-        </Pressable>
+        <SkipButton to="next" onClick={() => media.next({ sessionId: session.sessionId })} />
         {children}
       </div>
       <div className="media-volume">{appVolume.state ? <AppVolumeControl app={appVolume} /> : <VolumeControl audio={audio} />}</div>
       <Mixer exclude={appVolume.state?.app ?? null} />
     </>
+  );
+}
+
+/** Its icon goes out where it points to, and comes in on the other side. */
+function SkipButton({ to, onClick }: { to: 'previous' | 'next'; onClick: () => void }) {
+  const { t } = useLang();
+  const [clicks, setClicks] = useState(0);
+  const Icon = to === 'next' ? SkipForward : SkipBack;
+  const way = to === 'next' ? 22 : -22;
+  function skip() {
+    setClicks(clicks + 1);
+    onClick();
+  }
+  return (
+    <Pressable className="round-button skip-button" scale onClick={skip} aria-label={t(`media.${to}`)}>
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span key={clicks} initial={{ x: -way, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: way, opacity: 0 }} transition={roll}>
+          <Icon size={18} />
+        </motion.span>
+      </AnimatePresence>
+    </Pressable>
   );
 }
 

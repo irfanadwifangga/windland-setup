@@ -5,6 +5,7 @@ import { keepFocusOnClicks } from '../shared/clickFocus';
 import '@fontsource-variable/inter/opsz.css';
 import '../shared/theme.css';
 import '../shared/pressable.css';
+import '../shared/moves.css';
 import './toast.css';
 import { Toasts } from './Toasts';
 import { hideFromTaskSwitcher } from '../bar/panelWindow';

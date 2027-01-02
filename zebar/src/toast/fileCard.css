@@ -12,6 +12,7 @@
 }
 
 .file-card-icon {
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
@@ -23,8 +24,23 @@
 }
 
 .file-card-done {
-  background: var(--primary);
   color: var(--on-primary);
+}
+
+/* Done: the color comes out of the middle, and a ring goes out. */
+.file-card-flood,
+.file-card-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.file-card-flood {
+  background: var(--primary);
+}
+
+.file-card-wave {
+  border: 2px solid var(--primary);
 }
 
 .file-card-problem {
@@ -114,16 +130,10 @@
   margin-top: 10px;
 }
 
-/* Chips, below the text. */
+/* Below the text. */
 .file-card-small .file-card-buttons {
   gap: 6px;
   margin: 8px 0 0 46px;
-}
-
-.file-card-small .file-card-button {
-  height: 28px;
-  padding: 0 11px;
-  font-size: 12px;
 }
 
 /* Nobody can tell how far it is. */
@@ -146,40 +156,4 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
-}
-
-.file-card-button {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 17px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.file-card-button:hover {
-  background: var(--surface-container-highest);
-}
-
-.file-card-main,
-.file-card-main:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-/* The link is on the clipboard now. */
-.file-card-copied,
-.file-card-copied:hover {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.file-card-plain {
-  background: none;
-  color: var(--on-surface-variant);
 }

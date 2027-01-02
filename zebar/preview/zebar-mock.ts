@@ -314,6 +314,11 @@ export async function shellSpawn(_program: string, args: string[]) {
     }, 300);
     return { processId: 2, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
   }
+  if (args[0] === 'devices') {
+    // `__mockDevice({ kind: 'internet', isOn: false, away: 0 })` is the next line (helper/src/devices.rs).
+    (window as any).__mockDevice = (news: object) => listeners.forEach(l => l(JSON.stringify({ ok: true, ...news })));
+    return { processId: 7, onStdout: (l: (line: string) => void) => listeners.push(l), onStderr: () => {}, onExit: () => {}, write: () => {}, kill: () => {} };
+  }
   // Watches with one fixed answer (apptime, quiet, game, clipboard, timer) or a stream (audio).
   const fixed: Record<string, () => object> = {
     apptime: mockAppTime,

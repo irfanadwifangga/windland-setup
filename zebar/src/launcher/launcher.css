@@ -341,14 +341,35 @@
   background: var(--surface-container-high, rgb(255 255 255 / 0.08));
 }
 
-.launcher-notice {
+.launcher-notice-slot {
   flex: none;
+  overflow: hidden;
+}
+
+.launcher-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 10px 16px 2px;
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 12px;
   background: color-mix(in srgb, var(--primary) 16%, transparent);
   color: var(--on-surface);
+}
+
+.launcher-notice > [data-move] {
+  display: grid;
+  flex: none;
+  color: var(--primary);
+}
+
+.launcher-notice > .swap-line {
+  flex: 1;
+}
+
+.launcher-notice-error > [data-move] {
+  color: var(--error);
 }
 
 .launcher-notice-error {

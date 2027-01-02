@@ -36,6 +36,14 @@
   cursor: default;
 }
 
+.skip-button {
+  overflow: hidden;
+}
+
+.skip-button > span:not(.hit-ring) {
+  display: grid;
+}
+
 .round-button-off {
   background: var(--surface-container-highest);
   color: var(--on-surface-variant);
@@ -884,6 +892,7 @@ button.event-pinned:hover {
 }
 
 .event-pin {
+  display: grid;
   flex: none;
   margin-left: auto;
   align-self: center;
@@ -1092,6 +1101,10 @@ button.event-pinned:hover {
 .focus-icon-button {
   background: var(--surface-container-high);
   color: var(--on-surface);
+}
+
+.focus-reset {
+  display: grid;
 }
 
 .focus-icon-button:hover:not(:disabled) {
@@ -1512,6 +1525,16 @@ button.event-pinned:hover {
   inset: 0 auto 0 0;
   border-radius: 3px;
   background: var(--primary);
+  transform-origin: left;
+  animation: meter-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s backwards;
+  transition: width 0.5s ease;
+}
+
+/* They fill up as the panel opens. */
+@keyframes meter-in {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .drive-full .drive-meter-fill {
@@ -1544,6 +1567,7 @@ button.event-pinned:hover {
 }
 
 .language-switch button {
+  position: relative;
   height: 24px;
   padding: 0 12px;
   border-radius: 8px;
@@ -1554,8 +1578,20 @@ button.event-pinned:hover {
 }
 
 .language-switch .language-active {
-  background: var(--primary);
   color: var(--on-primary);
+  transition: color 0.2s ease;
+}
+
+.language-switch button > span {
+  position: relative;
+}
+
+/* It slides to the one that you pick. */
+.language-switch .language-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--primary);
 }
 
 /* Event with a call link: the Join button sits next to it. */
@@ -1719,6 +1755,22 @@ button.event-pinned:hover {
   transition: transform 50ms linear;
 }
 
+/* It plays, but nothing is heard: a quiet part of the song, or a player that goes past Windows. */
+.spectrum-quiet .spectrum-bar {
+  animation: spectrum-quiet 2.2s ease-in-out calc(0.2s + 2.2s * var(--bar) / var(--bars)) infinite backwards;
+}
+
+@keyframes spectrum-quiet {
+  0%,
+  64%,
+  100% {
+    transform: scaleY(0.1);
+  }
+  32% {
+    transform: scaleY(var(--crest, 0.4));
+  }
+}
+
 .media-spectrum {
   display: flex;
   width: 100%;
@@ -1728,6 +1780,7 @@ button.event-pinned:hover {
 }
 
 .chip-spectrum {
+  --crest: 0.6;
   width: 16px;
   height: 12px;
   gap: 1.5px;
@@ -1744,6 +1797,7 @@ button.event-pinned:hover {
 }
 
 .apptime-toggle button {
+  position: relative;
   border: none;
   border-radius: 6px;
   padding: 2px 8px;
@@ -1755,8 +1809,20 @@ button.event-pinned:hover {
 }
 
 .apptime-toggle button.apptime-toggle-on {
-  background: var(--primary-container);
   color: var(--on-primary-container);
+  transition: color 0.2s ease;
+}
+
+.apptime-toggle button > span {
+  position: relative;
+}
+
+/* It slides to the one that you pick. */
+.apptime-toggle .apptime-toggle-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--primary-container);
 }
 
 /* Seven stacked bars, today on the right. */
@@ -1859,9 +1925,15 @@ button.event-pinned:hover {
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.drop-tile svg {
+.drop-tile > i {
+  display: grid;
   margin-bottom: 10px;
   color: var(--primary);
+  transition: transform 0.5s var(--spring);
+}
+
+.drop-tile-active > i {
+  transform: translateY(-3px);
 }
 
 .drop-tile > :is(span, small) {
@@ -1897,8 +1969,8 @@ button.event-pinned:hover {
   border-radius: 14px;
 }
 
-.drop-tile-active > :is(svg, small),
-.drop-tile:not(:disabled):hover > :is(svg, small) {
+.drop-tile-active > :is(i, small),
+.drop-tile:not(:disabled):hover > :is(i, small) {
   color: inherit;
 }
 

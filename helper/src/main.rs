@@ -8,6 +8,7 @@ mod ci;
 mod claude;
 mod clipboard;
 mod convert;
+mod devices;
 mod doctor;
 mod downloads;
 mod drive;
@@ -36,11 +37,13 @@ mod power;
 mod put;
 mod launcher;
 mod quiet;
+mod rain;
 mod recent;
 mod repos;
 mod results;
 mod retile;
 mod running;
+mod sent;
 mod settings;
 mod share;
 mod shell;
@@ -90,6 +93,8 @@ fn main() {
         ["put", rest @ ..] => put::run(rest),
         ["convert", rest @ ..] => convert::run(rest),
         ["result", rest @ ..] => results::run(rest),
+        ["rain", rest @ ..] => rain::run(rest),
+        ["devices", rest @ ..] => devices::run(rest),
         ["browser", rest @ ..] => browser::run(rest),
         ["terminal", rest @ ..] => terminal::run(rest),
         ["doctor"] => doctor::run(),

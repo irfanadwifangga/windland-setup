@@ -172,6 +172,8 @@ function launcher(args: string[]): object {
       };
     case 'timers':
       return { ok: true, timers: [{ id: 't1', label: 'Check the render', ends: Date.now() + 7 * 60_000 + 12_000, seconds: 600 }] };
+    case 'sent':
+      return args[1] ? { ok: true } : { ok: true, files: SENT.map(({ minutes, ...file }) => ({ ...file, at: ago(minutes) })) };
     case 'downloads':
       return { ok: true, files: DOWNLOADS.map(({ minutes, ...file }) => ({ ...file, modified: ago(minutes) })) };
     case 'files':
@@ -335,6 +337,12 @@ function mockLyrics(args: string[]): object {
   };
 }
 
+const SENT = [
+  { id: 'f1', name: 'Night Drive (mix v3).wav', kind: 'audio', place: 'Mixing › Ada › Night Drive', account: 'studio@example.com', minutes: 12 },
+  { id: 'f2', name: 'Paper Boats (vocal up).mp3', kind: 'audio', place: 'Mixing › Bram', account: 'studio@example.com', minutes: 190 },
+  { id: 'f3', name: 'Night Drive stems', kind: 'folder', place: 'Mixing › Ada', account: 'studio@example.com', minutes: 1500 },
+  { id: 'f4', name: 'contract.pdf', kind: 'document', place: '', account: 'sample@example.com', minutes: 4400 },
+];
 export const MOCK_FILES = [{ name: 'Night Drive (mix v3).wav', size: 50_540_000, kind: 'audio' }];
 const MOCK_DRIVES = [
   { id: '0AAsample1', name: 'sample@example.com' },
@@ -348,6 +356,16 @@ function mockLimits() {
     { kind: 'session', model: null, used: 68, resets: Date.now() + 2.25 * hour, length: 5 * 3600 },
     { kind: 'week', model: null, used: 41, resets: Date.now() + 3.4 * day, length: 7 * 86_400 },
   ];
+}
+
+/** `__mockRain()` within 15 seconds after the toasts start: BMKG warns of rain from ten minutes from now on. */
+let isRaining = false;
+if (typeof window !== 'undefined') (window as any).__mockRain = () => (isRaining = true);
+
+function mockRain(lang: string) {
+  const minute = 60_000;
+  const warning = { id: 'sample', event: lang === 'id' ? 'Hujan Lebat disertai Petir' : 'Thunderstorm', from: Date.now() + 10 * minute, until: Date.now() + 130 * minute, url: null };
+  return { ok: true, place: 'Menteng', warning: isRaining ? warning : null };
 }
 
 /** Every `windland ...` call the preview answers; null for the ones zebar-mock.ts handles. */
@@ -377,6 +395,8 @@ export function mockWindland(args: string[]): object | null {
       return { ok: true };
     case 'claude':
       return { ok: true, at: Date.now(), limits: mockLimits() };
+    case 'rain':
+      return mockRain(args[2]);
     case 'timer':
     case 'browser':
     case 'pick':

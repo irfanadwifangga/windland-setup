@@ -5,6 +5,7 @@ import { Card } from '../../shared/Card';
 import { useLang, type Key } from '../../shared/i18n';
 import { Pressable } from '../../shared/Pressable';
 import { ProgressRing } from '../../shared/ProgressRing';
+import { IconSwap } from '../../shared/Swap';
 import {
   BREAK_MINUTES,
   CYCLE_LENGTH,
@@ -239,17 +240,24 @@ function Controls({
 }) {
   const { t } = useLang();
   const running = Boolean(run?.runningSince);
+  const [resets, setResets] = useState(0);
+  function reset() {
+    setResets(resets + 1);
+    onReset();
+  }
   return (
     <div className="focus-actions">
-      <Pressable className="focus-icon-button" onClick={onReset} disabled={!run} title={resetLabel} aria-label={resetLabel}>
-        <RotateCcw size={15} />
+      <Pressable className="focus-icon-button" onClick={reset} disabled={!run} title={resetLabel} aria-label={resetLabel}>
+        <span key={resets} className="focus-reset" data-move={resets > 0 ? 'turn' : undefined}>
+          <RotateCcw size={15} />
+        </span>
       </Pressable>
       <Pressable
         className="focus-main-button"
         onClick={!run ? onStart : running ? onPause : onResume}
         aria-label={!run ? t('focus.start') : running ? t('focus.pause') : t('focus.resume')}
       >
-        {running ? <Pause size={20} /> : <Play size={20} />}
+        <IconSwap id={running ? 'pause' : 'play'}>{running ? <Pause size={20} /> : <Play size={20} />}</IconSwap>
       </Pressable>
       {children ?? <span className="focus-icon-spacer" />}
     </div>

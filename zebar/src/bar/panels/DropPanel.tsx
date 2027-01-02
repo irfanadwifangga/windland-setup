@@ -26,6 +26,8 @@ interface About {
 interface Tile {
   key: string;
   icon: LucideIcon;
+  /** How the icon moves while you point at it (shared/moves.css). */
+  move: string;
   title: string;
   note?: string;
   isOff?: boolean;
@@ -54,6 +56,7 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
   const drive = (account: string, title: string, note?: string): Tile => ({
     key: `drive-${account}`,
     icon: CloudUpload,
+    move: 'float',
     title,
     note,
     run: files => startFileTask({ kind: 'drive', files, account }),
@@ -61,6 +64,7 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
   const put = (how: 'copy' | 'move', icon: LucideIcon): Tile => ({
     key: how,
     icon,
+    move: how === 'copy' ? 'copy' : 'into',
     title: t(`drop.${how}`),
     note: t(`drop.${how}Note`),
     run: files => startFileTask({ kind: 'put', files, how }),
@@ -69,14 +73,15 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
   const tiles: Tile[] = [];
   if (drives.length > 1) {
     const choices = drives.map(({ id, name }) => drive(id, name));
-    tiles.push({ key: 'drive', icon: CloudUpload, title: 'Google Drive', note: t('drop.accounts', { n: drives.length }), choices });
+    tiles.push({ key: 'drive', icon: CloudUpload, move: 'float', title: 'Google Drive', note: t('drop.accounts', { n: drives.length }), choices });
   } else if (!about || about.drives) {
     tiles.push(drive('any', 'Google Drive', t('drop.driveNote')));
   }
-  tiles.push({ key: 'folder', icon: FolderInput, title: t('drop.folder'), note: t('drop.folderNote'), choices: [put('copy', Copy), put('move', FolderInput)] });
+  tiles.push({ key: 'folder', icon: FolderInput, move: 'into', title: t('drop.folder'), note: t('drop.folderNote'), choices: [put('copy', Copy), put('move', FolderInput)] });
   tiles.push({
     key: 'phone',
     icon: Smartphone,
+    move: 'buzz',
     title: t('drop.phone'),
     note: t(isFolders ? 'drop.noFolders' : 'drop.phoneNote'),
     isOff: isFolders,
@@ -87,6 +92,7 @@ function tilesFor(about: About | null, t: Translate): Tile[] {
     tiles.push({
       key: 'convert',
       icon: RefreshCcwDot,
+      move: 'turn',
       title: t('drop.convert'),
       note: about === null ? '' : isFolders ? t('drop.noFolders') : formats.slice(0, 3).join(', ') || t('drop.filee'),
       isOff: isFolders,
@@ -225,7 +231,11 @@ function DropPanel({ about, paths, tiles, active, opened, isHeld, onPoint, onPic
         onPointerLeave={() => onPoint(null)}
         onClick={() => onPick(tile)}
       >
-        {!isChoice && <tile.icon size={26} strokeWidth={1.75} />}
+        {!isChoice && (
+          <i data-move={isActive ? tile.move : undefined}>
+            <tile.icon size={26} strokeWidth={1.75} />
+          </i>
+        )}
         <span title={tile.title}>{tile.title}</span>
         {tile.note && <small title={tile.note}>{tile.note}</small>}
       </motion.button>

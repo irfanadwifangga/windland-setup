@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AudioLines, CornerDownLeft, FolderGit2, KeyRound, Pin, PinOff, Search, Smartphone, StickyNote, Trash2, Type, type LucideIcon } from 'lucide-react';
+import { AudioLines, Check, CornerDownLeft, FolderGit2, KeyRound, Pin, PinOff, Search, Smartphone, StickyNote, Trash2, TriangleAlert, Type, type LucideIcon } from 'lucide-react';
 import * as zebar from 'zebar';
 import type { Window } from 'glazewm';
 import { useProviders } from '../shared/useProviders';
@@ -8,9 +8,10 @@ import { appIcon, windowsIn } from '../shared/apps';
 import { runScript } from '../shared/scripts';
 import { useLang, type Key } from '../shared/i18n';
 import { keyNames, loadKeys, type KeyItem } from '../shared/keys';
-import { snappy } from '../shared/motion';
+import { roll, snappy } from '../shared/motion';
 import { GOOD_FIT, highlight, rank, type Ranked } from './search';
 import { AppIcon } from '../shared/exeIcons';
+import { SwapLine } from '../shared/Swap';
 import { useAnswers } from './answers';
 import { COMMANDS, examples, queryOf, type Command } from './commands';
 import { useConfirm } from './confirm';
@@ -695,11 +696,7 @@ export function Launcher() {
             </div>
             <Filters filter={filter} onPick={setFilter} />
             {/* Above the list, not in it: there it would scroll out of sight. */}
-            {notice && (
-              <div className={`launcher-notice ${notice.ok ? '' : 'launcher-notice-error'}`} role="status">
-                {notice.text}
-              </div>
-            )}
+            {notice && <Notice {...notice} />}
             <div className="launcher-body">
               <div className="launcher-list" ref={listRef} role="listbox">
                 {picked?.kind === 'extra' && picked.preview}
@@ -767,6 +764,21 @@ export function Launcher() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/** Says above the list what happened: its place opens up, and then the sign for it moves. */
+function Notice({ text, ok }: { text: string; ok: boolean }) {
+  const Icon = ok ? Check : TriangleAlert;
+  return (
+    <motion.div className="launcher-notice-slot" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} transition={roll}>
+      <div className={`launcher-notice ${ok ? '' : 'launcher-notice-error'}`} role="status">
+        <span key={text} data-move={ok ? 'draw' : 'shake'} aria-hidden>
+          <Icon size={14} strokeWidth={2.5} />
+        </span>
+        <SwapLine id={text}>{text}</SwapLine>
+      </div>
+    </motion.div>
   );
 }
 

@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { Card } from '../../shared/Card';
 import { Layers } from 'lucide-react';
 import { AppIcon } from '../../shared/exeIcons';
 import type { AppTime, AppTimeWeek } from '../../shared/appTime';
 import { useLang } from '../../shared/i18n';
+import { roll } from '../../shared/motion';
 
 /** Apps with their own slice; the rest share one "other" slice. */
 const SLICES = 4;
@@ -33,7 +35,8 @@ export function AppTimeCard({ appTime }: { appTime: AppTime | null }) {
     <span className="apptime-toggle" role="tablist">
       {(['today', 'week'] as const).map(name => (
         <button key={name} role="tab" aria-selected={view === name} className={view === name ? 'apptime-toggle-on' : ''} onClick={() => setView(name)}>
-          {t(name === 'today' ? 'apptime.today' : 'apptime.week')}
+          {view === name && <motion.span layoutId="apptime" className="apptime-toggle-pill" transition={roll} />}
+          <span>{t(name === 'today' ? 'apptime.today' : 'apptime.week')}</span>
         </button>
       ))}
     </span>

@@ -71,7 +71,11 @@ export function EventList({ state, day, upcomingOnly = false, limit, emptyText, 
                 )}
               </span>
             </div>
-            {isPinned && <Pin size={13} className="event-pin" aria-hidden />}
+            {isPinned && (
+              <span className="event-pin" data-move="pop" aria-hidden>
+                <Pin size={13} />
+              </span>
+            )}
           </>
         );
         return (

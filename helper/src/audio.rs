@@ -11,6 +11,7 @@
 //!   { "ok": true, "bands": [0.42, 0.9, ...] }       (BANDS numbers, two decimals)
 //!
 //! When the PC is silent, one line of zeros is printed and then nothing until sound comes back.
+//! AIMP often plays through ASIO, past Windows: then the song's file is read along (audio/file.rs).
 //!
 //! Only one runs at a time: a new one writes its process id to audio-watch.json and the older
 //! ones stop when they see it (Zebar's kill of a spawned process does not always end it, and
@@ -18,9 +19,14 @@
 //! The FFT is written here (radix-2, ~30 lines) rather than taken from a crate: small enough
 //! to read, and a good exercise.
 
+use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::media::aimp::{self, Aimp};
 use crate::{lifetime, store};
+
+mod decoders;
+mod file;
 
 const OWNER_FILE: &str = "audio-watch.json";
 
@@ -43,6 +49,8 @@ const REF_FALL_DB: f32 = 0.15;
 const REF_MIN_DB: f32 = -58.0;
 /// Per frame: bars jump up at once and fall back by this share.
 const FALL: f32 = 0.18;
+/// How often AIMP is asked where it is, in frames. In between a clock runs on.
+const ASK_EVERY: u32 = 8;
 
 pub fn run(args: &[&str]) {
     match args {
@@ -158,6 +166,26 @@ fn line(bands: &[f32]) -> String {
     serde_json::json!({ "ok": true, "bands": rounded }).to_string()
 }
 
+/// The bars, from one frame to the next.
+struct Bars {
+    edges: Vec<usize>,
+    leveler: Leveler,
+    shown: [f32; BANDS],
+}
+
+impl Bars {
+    fn new(sample_rate: u32) -> Self {
+        Bars { edges: band_edges(sample_rate as f32), leveler: Leveler::default(), shown: [0.0; BANDS] }
+    }
+
+    /// The line for the last `FFT_SIZE` samples; None for silence, which lets the bars fall.
+    fn next(&mut self, samples: Option<&[f32]>) -> String {
+        let fresh = samples.map_or_else(|| vec![0.0; BANDS], |samples| self.leveler.level(&spectrum(samples, &self.edges)));
+        smooth(&mut self.shown, &fresh);
+        line(&self.shown)
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The loop
 
@@ -166,17 +194,77 @@ fn watch(app: Option<String>) {
     let mut last = String::new();
     lifetime::print_if_changed(&mut last, line(&[0.0; BANDS]));
     lifetime::exit_with_parent();
+    let is_aimp = app.as_deref().is_some_and(aimp::is_aimp);
+    // Windows heard nothing from it while it played.
+    let mut is_deaf = false;
     loop {
         if !still_newest() {
             return;
         }
         // Ends on an error (the speakers changed) or after a long silence (the app may play from
         // another process now): look up the app's process and open again.
-        if let Err(error) = capture(app.as_deref(), &mut last) {
-            crate::log::error(&format!("audio watch: {error}"));
+        match Aimp::find() {
+            Some(aimp) if is_deaf => follow(&aimp, &mut last),
+            _ => match capture(app.as_deref(), &mut last) {
+                Ok(()) if is_aimp && !is_deaf => is_deaf = true,
+                result => {
+                    let _ = result.inspect_err(cannot_read);
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            },
         }
-        std::thread::sleep(Duration::from_secs(1));
     }
+}
+
+/// Reads along in the file that AIMP plays, until it stops.
+fn follow(aimp: &Aimp, last: &mut String) {
+    let silence = line(&[0.0; BANDS]);
+    let mut path = String::new();
+    // None for a file that Windows cannot read.
+    let mut song: Option<(file::Song, Bars)> = None;
+    let (mut position, mut asked) = (0.0, Instant::now());
+    for frame in 0u32.. {
+        let started = Instant::now();
+        if frame % ASK_EVERY == 0 {
+            if !still_newest() {
+                std::process::exit(0);
+            }
+            let (Some(times), Some(playing)) = (aimp.times().filter(|times| times.playing), aimp::file_name()) else { break };
+            if playing != path {
+                let opened = file::Song::open(Path::new(&playing)).inspect_err(cannot_read).ok();
+                song = opened.map(|song| {
+                    let bars = Bars::new(song.sample_rate);
+                    (song, bars)
+                });
+                path = playing;
+            }
+            (position, asked) = (times.position_ms as f64 / 1000.0, Instant::now());
+        }
+        let now = position + asked.elapsed().as_secs_f64();
+        let next = match &mut song {
+            Some((song, bars)) => song.before(now, FFT_SIZE).map(|samples| bars.next(samples.as_deref())),
+            None => Ok(silence.clone()),
+        };
+        match next {
+            Ok(next) => {
+                if !lifetime::print_if_changed(last, next) {
+                    std::process::exit(0);
+                }
+            }
+            Err(error) => {
+                cannot_read(&error);
+                song = None;
+            }
+        }
+        std::thread::sleep(FRAME.saturating_sub(started.elapsed()));
+    }
+    // Stopped, or a radio station, which has no file.
+    lifetime::print_if_changed(last, silence);
+    std::thread::sleep(Duration::from_secs(1));
+}
+
+fn cannot_read(error: &windows::core::Error) {
+    crate::log::error(&format!("audio watch: {error}"));
 }
 
 fn open(app: Option<&str>) -> windows::core::Result<wasapi::Loopback> {
@@ -197,10 +285,8 @@ fn capture(app: Option<&str>, last: &mut String) -> windows::core::Result<()> {
         Err(error) if error.code().0 == 1 => return Ok(()),
         Err(error) => return Err(error),
     };
-    let edges = band_edges(loopback.sample_rate as f32);
     let mut ring = vec![0.0f32; FFT_SIZE];
-    let mut shown = vec![0.0f32; BANDS];
-    let mut leveler = Leveler::default();
+    let mut bars = Bars::new(loopback.sample_rate);
     let mut quiet_since: Option<Instant> = None;
     let mut frame = 0u32;
     loop {
@@ -221,13 +307,8 @@ fn capture(app: Option<&str>, last: &mut String) -> windows::core::Result<()> {
             return Ok(());
         }
         // Silent for a while: let the bars fall, then print nothing more.
-        let fresh = if quiet_since.is_some_and(|t| t.elapsed() > Duration::from_millis(300)) {
-            vec![0.0; BANDS]
-        } else {
-            leveler.level(&spectrum(&ring, &edges))
-        };
-        smooth(&mut shown, &fresh);
-        if !lifetime::print_if_changed(last, line(&shown)) {
+        let is_quiet = quiet_since.is_some_and(|t| t.elapsed() > Duration::from_millis(300));
+        if !lifetime::print_if_changed(last, bars.next((!is_quiet).then_some(&ring))) {
             std::process::exit(0);
         }
         std::thread::sleep(FRAME.saturating_sub(started.elapsed()));

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { Check, TriangleAlert } from 'lucide-react';
 import { formatTime } from '../shared/duration';
 import { fileIcon } from '../shared/fileKinds';
 import { fileSize } from '../shared/fileSize';
 import { ProgressRing } from '../shared/ProgressRing';
+import { pop, roll } from '../shared/motion';
 import { QrPicture } from '../shared/QrPicture';
 import { runScript } from '../shared/scripts';
 import { useLang, type Key, type Translate } from '../shared/i18n';
+import { IconSwap, SwapLine } from '../shared/Swap';
+import { CardButton } from './CardButton';
 import type { SharedFile, ShareAddress, Sharing } from './sharing';
 import './share.css';
 
@@ -87,7 +91,7 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
   const total = files.reduce((sum, file) => sum + file.size, 0);
 
   return (
-    <div className="share">
+    <div className="share card-button-large">
       {showsCode && <QrPicture text={address.url} label={t('share.scan')} className={isOpen ? 'share-qr-used' : ''} />}
       <div className="share-side">
         <header className="share-head">
@@ -114,7 +118,8 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
             <span>{t('share.network')}</span>
             {addresses.map(({ kind, ip }) => (
               <button key={ip} role="radio" aria-checked={ip === address.ip} onClick={() => pick(kind)} title={ip}>
-                {t(NETWORKS[kind])}
+                {ip === address.ip && <motion.span layoutId="share-network" className="share-network-pill" transition={roll} />}
+                <span>{t(NETWORKS[kind])}</span>
               </button>
             ))}
           </div>
@@ -122,21 +127,23 @@ export function ShareCard({ sharing, onClose }: { sharing: Sharing; onClose: () 
 
         <footer className="share-foot">
           <span className={`share-status share-status-${status.tone}`} role="status">
-            {status.tone === 'problem' ? <TriangleAlert size={14} /> : <i aria-hidden />}
-            <span>
-              <strong>{status.title}</strong>
+            <IconSwap id={status.tone} move={status.tone === 'problem' ? 'shake' : undefined}>
+              {status.tone === 'problem' ? <TriangleAlert size={14} /> : <i aria-hidden />}
+            </IconSwap>
+            <span className="share-status-text">
+              <strong>
+                <SwapLine id={status.title}>{status.title}</SwapLine>
+              </strong>
               {status.hint && <small>{status.hint}</small>}
             </span>
           </span>
           <span className="share-buttons">
             {arrived && (
-              <button className="share-button" onClick={() => void runScript('launcher', ['download', 'show', arrived.id!]).catch(() => {})}>
-                {t('share.show')}
-              </button>
+              <motion.span initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={pop}>
+                <CardButton onClick={() => void runScript('launcher', ['download', 'show', arrived.id!]).catch(() => {})}>{t('share.show')}</CardButton>
+              </motion.span>
             )}
-            <button className="share-button" onClick={onClose}>
-              {t('share.close')}
-            </button>
+            <CardButton onClick={onClose}>{t('share.close')}</CardButton>
           </span>
         </footer>
       </div>
@@ -155,7 +162,7 @@ function FileRow({ file }: { file: SharedFile }) {
       <span className="share-file-name" title={name}>
         {name}
       </span>
-      <span className="share-file-state">
+      <span className="share-file-state" data-move={state === 'done' ? 'draw' : undefined}>
         {state === 'moving' ? (
           `${Math.floor(part * 100)}%`
         ) : state === 'done' ? (

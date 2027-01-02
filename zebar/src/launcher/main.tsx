@@ -4,6 +4,7 @@ import { LangProvider } from '../shared/i18n';
 import { keepFocusOnClicks } from '../shared/clickFocus';
 import '@fontsource-variable/inter/opsz.css';
 import '../shared/theme.css';
+import '../shared/moves.css';
 import './launcher.css';
 import { Launcher } from './Launcher';
 import { hideFromTaskSwitcher } from '../bar/panelWindow';

@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { BatteryCharging, BatteryFull, Cpu, Globe, HardDrive, MemoryStick } from 'lucide-react';
 import type { BatteryOutput, CpuOutput, DiskOutput, MemoryOutput, NetworkOutput } from 'zebar';
 import { Graph, NetSpeed, Tile } from '../../shared/Metrics';
@@ -6,6 +7,7 @@ import type { ClaudeUsage } from '../../shared/claudeUsage';
 import { formatDuration } from '../../shared/duration';
 import type { Sample } from '../../shared/history';
 import { LANGS, useLang, type Translate } from '../../shared/i18n';
+import { roll } from '../../shared/motion';
 
 interface SystemPanelProps {
   cpu: CpuOutput | null | undefined;
@@ -118,7 +120,8 @@ function LanguageSwitch() {
       <div className="language-switch" role="radiogroup" aria-label={t('system.language')}>
         {LANGS.map(option => (
           <button key={option} role="radio" aria-checked={lang === option} className={lang === option ? 'language-active' : ''} onClick={() => setLang(option)}>
-            {option.toUpperCase()}
+            {lang === option && <motion.span layoutId="language" className="language-pill" transition={roll} />}
+            <span>{option.toUpperCase()}</span>
           </button>
         ))}
       </div>

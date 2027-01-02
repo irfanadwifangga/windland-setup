@@ -9,7 +9,7 @@ system settings and its floating bottom bar).
 | Tiling WM | [GlazeWM](https://github.com/glzr-io/glazewm) |
 | Bar + panels | [Zebar](https://github.com/glzr-io/zebar) with the `windland` pack in [`zebar/`](zebar/README.md) |
 | Launcher | Zebar widget `launcher` (`alt+space`): apps, files, recent projects, windows, Windland commands, and small tools you type (see [Launcher](#launcher)) |
-| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, lyrics, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker, files to your phone or Google Drive, the limits of your Claude plan (see [`helper/README.md`](helper/README.md)) |
+| Helper | `windland`, one small [Rust](https://rustup.rs) program in `helper/` for everything the bar, the launcher and the shortcuts need from Windows: notifications, calendar, media, lyrics, per-app volume, `alt+f` zoom, `alt+shift+v` retile, game mode, time per app, clipboard history, color picker, files to your phone or Google Drive, the limits of your Claude plan, warnings of heavy rain (see [`helper/README.md`](helper/README.md)) |
 | File search | The index of the file manager [Arke](https://arke.page), 0.12 or newer. Optional: without it the launcher just has no files |
 | Terminal | [WezTerm](https://wezterm.org) (`alt+enter`) |
 
@@ -55,11 +55,12 @@ The Today card switches to the last 7 days: a bar per day, split by the week's t
 
 **Toasts** (below the clock): new notifications, Claude Code waiting for your answer (see
 [`helper/README.md`](helper/README.md#claude-code)), a reminder 5 minutes before each calendar event, and
-the eye-break reminder. A new track takes the clock's place for a few seconds instead.
+the eye-break reminder, and small news: [rain, and what happens to this PC](#rain-and-devices). A new
+track takes the clock's place for a few seconds instead.
 
-| Claude Code and a message | Eye break (20-20-20) |
-|---|---|
-| ![Toasts](docs/screenshots/toasts.png) | ![Eye-break reminder](docs/screenshots/eye-break.png) |
+| Claude Code and a message | Eye break (20-20-20) | A USB drive, and rain on its way |
+|---|---|---|
+| ![Toasts](docs/screenshots/toasts.png) | ![Eye-break reminder](docs/screenshots/eye-break.png) | ![Drive and rain](docs/screenshots/toasts-news.png) |
 
 **Shortcut cheatsheet** (`alt+/`), read from `glazewm/config.yaml`:
 
@@ -88,6 +89,10 @@ the eye-break reminder. A new track takes the clock's place for a few seconds in
 | `send`: scan it, and your phone can download the files | While the phone downloads one |
 |---|---|
 | ![QR code for the phone](docs/screenshots/share-code.png) | ![A file on its way to the phone](docs/screenshots/share-moving.png) |
+
+| `sent`: what you sent to Google Drive, to copy the link again |
+|---|
+| <img src="docs/screenshots/launcher-sent.png" alt="Launcher, files you sent" width="50%"> |
 
 ## Install
 
@@ -206,6 +211,7 @@ These words open a list of their own instead:
 | `timer 10m check render`, `timer 1h30m`, `timer 16:00 meeting` | A timer with a toast and a sound when time is up. A time that has passed today is tomorrow | Starts it. `shift+del` cancels one |
 | The Clipboard filter | What you copied lately, encrypted; passwords and keys show hidden and go after 30 minutes | Copies it back. `shift+enter` pins it: it stays on top until you unpin it |
 | `send`, `send mix` | The files you copied in Explorer and your newest downloads; with a name, any file | Sends it to your phone (see [Your phone](#your-phone)). `ctrl+enter` does that for a file in any other list |
+| `sent`, `sent mix` | The files that went to Google Drive [through the bar](#files-over-the-bar), with their folder there | Copies the link again; `shift+enter` shows the file. `shift+del` takes it off the list, the file stays |
 | `qr`, `qr https://...`, `qr :3000` | A QR code for your phone: of what you copied last, of the text or link you type, or of a dev server on this PC | Copies the text |
 | `dl` | Recent downloads | Opens the file; `shift+enter` shows it in its folder |
 | `kill discord` | Running apps | Force-closes the app (press Enter twice) |
@@ -219,7 +225,7 @@ These words open a list of their own instead:
 These are commands: `receive` takes files from your phone (see [Your phone](#your-phone)), and
 `lock`, `sleep`, `restart` and `shutdown` do what they say. Restart and shut down take Enter twice, and
 an app with unsaved work can still hold them up, as from the Start menu. All of it can be found in
-Indonesian too: `kirim`, `terima`, `kunci`, `tidur`, `matikan`.
+Indonesian too: `kirim`, `terima`, `kiriman`, `kunci`, `tidur`, `matikan`.
 
 A phone can only open a dev server that listens on the network: start Vite or Astro with `--host`
 (the launcher says so when it is needed), and let the program through Windows Firewall. When this
@@ -256,6 +262,9 @@ it, and **Let others open it** shows Google Drive's own window for that file. To
 folder once with "anyone with the link". Everything in it can then be opened by whoever has its
 link, so keep private files out of it.
 
+Somebody lost the link? Type `sent` in the [launcher](#launcher): the last 200 files that went to
+Google Drive this way are there.
+
 ## Claude limits
 
 The bar shows how much of your Claude plan is used up: the five-hour session or the week, whichever
@@ -265,6 +274,27 @@ mark on a meter is how much of the time has passed). A toast warns at 80% and at
 It asks [Claude Code](https://code.claude.com/docs) itself (`claude -p /usage`), which has to be
 installed and signed in. That uses nothing up. It asks every ten minutes, and not while you are away
 or in a game.
+
+## Rain and devices
+
+**Heavy rain**: [BMKG](https://www.bmkg.go.id/data/cap), Indonesia's weather service, warns of it a few
+hours ahead, down to the kecamatan. Say where you are in `%APPDATA%\windland\settings.json`, and a
+toast tells you when it is your turn, once per rain:
+
+```json
+{ "rain": { "place": "Menteng" } }
+```
+
+If other regions have a kecamatan with that name too, add the region as BMKG names it (`"Menteng,
+Jakarta"`; Bogor, Depok, Tangerang and Bekasi are in there as well). The list for the whole country
+comes to this PC and is looked through here, every five minutes; without a place nobody is asked. The
+toast waits while you are away or in quiet mode, and a click opens BMKG's map.
+
+**This PC**: a short toast, without a sound, when the internet is gone (and for how long it was, once
+it is back), when sound comes out of another device, when a drive is plugged in (with a button to
+open it) or taken out, and when the charger is. Turn off what you don't want with
+`"devices": { "internet": true, "sound": true, "drives": true, "charger": false }` in the same file, and
+restart the bar (`alt+shift+r`).
 
 ## Your phone
 
@@ -325,8 +355,9 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - Game mode pauses GlazeWM while a game is in front; for a game outside Steam, Epic, Riot,
   HoYoPlay, Xbox or GOG folders (Roblox is known too), add its exe to `game.apps` in
   `%APPDATA%\windland\settings.json`.
-- The visualizer stays empty for an app that plays through ASIO: its sound goes straight to the
-  audio interface, past Windows.
+- The visualizer cannot hear an app that plays through ASIO: its sound goes straight to the audio
+  interface, past Windows. For AIMP it reads along in the song's file instead (MP3, FLAC, M4A, WAV and
+  whatever else Windows can read). For others a calm wave shows that something plays.
 - Window borders need Windows 11.
 - WinRust overlaps: do not press `ctrl+alt+t` (WinRust's own tiling) or use
   `win+ctrl+1/2/3` (Windows virtual desktops) while GlazeWM runs; use `alt+1..9` instead.
@@ -386,6 +417,11 @@ IPADIC dictionary, which is part of `windland` ([license](helper/assets/japanese
 - [x] Pictures of photos, videos and PDFs next to the launcher's file lists
 - [x] Game mode: GlazeWM paused while the game is in front, fastest power plan, sync apps in efficiency mode, toasts held until the game closes
 - [x] Visualizer: the pill beside the clock and the music page show the playing app's own sound (process loopback, FFT in the helper)
+- [x] Visualizer for AIMP on ASIO, read from the song's file, and a calm wave while a song is silent
+- [x] Files sent to Google Drive in the launcher (`sent`), to copy a link again
+- [x] Warnings of heavy rain for your kecamatan, from BMKG
+- [x] Toasts when the internet, the sound output, a drive or the charger changes
+- [x] Icons and buttons that move: what they show is what they do
 
 ### Small things (later)
 

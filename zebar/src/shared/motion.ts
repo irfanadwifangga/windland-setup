@@ -65,5 +65,10 @@ export const drawerIn = { duration: 0.22, ease: [0.5, 0, 0.9, 0.6] } satisfies T
 /** While the next panel waits for its turn. */
 export const drawerInQuick = { ...drawerIn, duration: 0.15 };
 
+/** Small things that turn into something else: quick, with a little life in the landing. */
+export const pop: Transition = { type: 'spring', stiffness: 520, damping: 26, mass: 0.7 };
+/** Words that roll away for others: no overshoot, or they would leave their line. */
+export const roll: Transition = { type: 'spring', stiffness: 420, damping: 38 };
+
 /** Scale for elements that should react a bit more than plain buttons. */
 export const emphasisScale = 1 + (hoverScale - 1) * 1.5;

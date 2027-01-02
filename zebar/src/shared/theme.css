@@ -23,6 +23,9 @@
   --outline: #938f99;
   --outline-variant: #49454f;
 
+  /* A spring for CSS: it lands a little past its place, and comes back. */
+  --spring: linear(0, 0.049, 0.167, 0.321, 0.485, 0.64, 0.775, 0.884, 0.967, 1.025, 1.061, 1.079, 1.084, 1.079, 1.069, 1.056, 1.042, 1.03, 1.018, 1.009, 1.002, 0.998, 0.995, 0.993, 0.993, 0.993, 1);
+
   --radius-chip: 10px;
   --radius-card: 20px;
   --radius-panel: 28px;

@@ -4,7 +4,7 @@ import { Bell, CalendarClock, Check, Eye, Hourglass, Sparkles, Timer, X } from '
 import { timeLabel, useCalendarEvents, type CalendarEvent } from '../shared/calendar';
 import { useLang } from '../shared/i18n';
 import { Marquee } from '../shared/Marquee';
-import { openNotificationTarget, playNotificationSound, runScript, watchScript } from '../shared/scripts';
+import { openNotificationTarget, openUrl, playNotificationSound, runScript, watchScript } from '../shared/scripts';
 import { notificationText, type WinNotification } from '../shared/notifications';
 import { AttachedBody, Curves } from '../shared/Attached';
 import { drawerOut } from '../shared/motion';
@@ -14,7 +14,11 @@ import { useBroadcast, useShared } from '../shared/events';
 import { useQuietMode, type QuietReason } from '../shared/quiet';
 import { eventsToRemind, reminderKey } from './meetingReminder';
 import { drawerPlace, PANEL_EVENT, TOASTS_EVENT, type Span } from './place';
+import { DeviceContent, deviceKey, useDeviceNews, type DeviceNews } from './DeviceToast';
+import { CardButton } from './CardButton';
 import { FILE_WIDTH, FileCard, isSmall } from './FileCard';
+import type { Rain } from './rain';
+import { RainContent, useRain } from './RainToast';
 import { SHARE_WIDTH, ShareCard } from './ShareCard';
 import { fitToastWindow } from './toastWindow';
 import { useFileJobs } from './useFileJobs';
@@ -31,6 +35,10 @@ type Toast =
   | { id: string; kind: 'timer'; label: string; seconds: number }
   /** A limit of your Claude plan is nearly used up, or was and has started over (`isBack`). */
   | { id: string; kind: 'limit'; limit: Limit; isBack: boolean }
+  /** BMKG warns of heavy rain where you are. */
+  | { id: string; kind: 'rain'; rain: Rain; place: string }
+  /** The internet, the sound output, a drive or the charger. */
+  | { id: string; kind: 'device'; news: DeviceNews }
   /** Quiet mode ended: what came in meanwhile. */
   | { id: string; kind: 'held'; notifications: WinNotification[] };
 
@@ -51,7 +59,7 @@ const AWAY_S = 5 * 60;
 const ACTIVE_S = 2 * 60;
 const CHECK_MS = 60 * 1000;
 const SNOOZE_MS = 60 * 60 * 1000;
-const SHOW_MS = { notification: 6000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000, limit: 10_000 } as const;
+const SHOW_MS = { notification: 6000, break: BREAK_SECONDS * 1000 + 5000, meeting: 60_000, held: 10_000, color: 4000, timer: 30_000, limit: 10_000, rain: 20_000, device: 5000 } as const;
 /** Claude Code stands still until you answer, so that card stays longer than a message. */
 const WAITING_MS = 15_000;
 /** App name of the color picker's notifications (helper/src/picker.rs). */
@@ -63,7 +71,8 @@ const MEETING_CHECK_MS = 30 * 1000;
 const MAX_AGE_MS = 2 * 60 * 1000;
 /**
  * Toasts, in place of Windows' own banners: new notifications (read live from the notification
- * database by `windland notifications watch`), eye breaks and calendar events about to start.
+ * database by `windland notifications watch`), eye breaks, calendar events about to start, heavy
+ * rain (RainToast.tsx) and what happens to this PC (DeviceToast.tsx).
  * They come out of the bar below the clock as one drawer, like the bar's panels (see
  * shared/Attached.tsx): a new one pushes the others down, a closed one goes back up. (A track
  * change shows in the bar's island instead: it comes every few minutes and would cover the window
@@ -120,6 +129,8 @@ export function Toasts() {
   useMeetingReminders(push);
   useTimers(pushOrHold);
   useLimits(pushOrHold);
+  useRain(useCallback((rain, place) => pushOrHold({ id: 'rain', kind: 'rain', rain, place }), [pushOrHold]));
+  useDeviceNews(useCallback(news => void pushOrHold({ id: deviceKey(news), kind: 'device', news }), [pushOrHold]));
 
   const panel = useShared<Span | null>(PANEL_EVENT, null);
   const placeOf = (width: number) => drawerPlace(width, panel, window.screen.width);
@@ -216,15 +227,17 @@ function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps)
   const onDismiss = () => dismiss(toast.id);
   const showMs = toast.kind === 'notification' && toast.notification.claude === 'waiting' ? WAITING_MS : SHOW_MS[toast.kind];
 
-  // Auto-dismiss; hovering the stack holds every toast (the countdown restarts after).
+  // Auto-dismiss; hovering the stack holds every toast (the countdown restarts after, and when
+  // there is something else to say about the same thing).
   useEffect(() => {
     if (paused) return;
     const id = window.setTimeout(() => dismiss(toast.id), showMs);
     return () => window.clearTimeout(id);
-  }, [paused, toast.id, showMs, dismiss]);
+  }, [paused, toast, showMs, dismiss]);
 
   const onOpen = () => {
     if (toast.kind === 'notification') openNotificationTarget(toast.notification);
+    if (toast.kind === 'rain' && toast.rain.url) void openUrl(toast.rain.url).catch(() => {});
     onDismiss();
   };
 
@@ -238,6 +251,8 @@ function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps)
             onDismiss();
           }}
         />
+      ) : toast.kind === 'device' ? (
+        <DeviceContent news={toast.news} onDone={onDismiss} />
       ) : (
         <button className="toast-body" onClick={onOpen}>
           {toast.kind === 'notification' ? (
@@ -250,6 +265,8 @@ function ToastRow({ toast, paused, dismiss, onSnooze, onHeight }: ToastRowProps)
             <TimerContent label={toast.label} seconds={toast.seconds} />
           ) : toast.kind === 'limit' ? (
             <LimitContent limit={toast.limit} isBack={toast.isBack} />
+          ) : toast.kind === 'rain' ? (
+            <RainContent rain={toast.rain} place={toast.place} />
           ) : (
             <ColorContent hex={toast.hex} rgb={toast.rgb} />
           )}
@@ -302,10 +319,10 @@ function ToastSlot({ children, onHeight }: { children: ReactNode; onHeight: () =
 function NotificationContent({ notification }: { notification: WinNotification }) {
   const { t } = useLang();
   const { title, body } = notificationText(notification, t);
-  const Icon = notification.claude === 'waiting' ? Hourglass : notification.claude === 'done' ? Check : Bell;
+  const [Icon, move] = notification.claude === 'waiting' ? [Hourglass, 'flip'] : notification.claude === 'done' ? [Check, 'draw'] : [Bell, 'swing'];
   return (
     <>
-      <span className={`toast-icon ${notification.claude === 'waiting' ? 'toast-icon-waiting' : ''}`}>
+      <span className={`toast-icon ${notification.claude === 'waiting' ? 'toast-icon-waiting' : ''}`} data-move={move}>
         <Icon size={16} />
       </span>
       <span className="toast-text">
@@ -321,7 +338,7 @@ function TimerContent({ label, seconds }: { label: string; seconds: number }) {
   const { t } = useLang();
   return (
     <>
-      <span className="toast-icon">
+      <span className="toast-icon" data-move="shake">
         <Timer size={16} />
       </span>
       <span className="toast-text">
@@ -338,7 +355,7 @@ function LimitContent({ limit, isBack }: { limit: Limit; isBack: boolean }) {
   const name = limitName(limit, t);
   return (
     <>
-      <span className="toast-icon">
+      <span className="toast-icon" data-move="twinkle">
         <Sparkles size={16} />
       </span>
       <span className="toast-text">
@@ -457,7 +474,7 @@ function HeldContent({ notifications }: { notifications: WinNotification[] }) {
   const newest = notifications[notifications.length - 1];
   return (
     <>
-      <span className="toast-icon">
+      <span className="toast-icon" data-move="swing">
         <Bell size={16} />
       </span>
       <span className="toast-text">
@@ -474,7 +491,7 @@ function MeetingContent({ event }: { event: CalendarEvent }) {
   const minutes = Math.max(1, Math.round((new Date(event.start).getTime() - Date.now()) / 60_000));
   return (
     <>
-      <span className="toast-icon">
+      <span className="toast-icon" data-move="pop">
         <CalendarClock size={16} />
       </span>
       <span className="toast-text">
@@ -501,8 +518,8 @@ function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () =
   }, [left]);
 
   return (
-    <div className="toast-body toast-break-body">
-      <span className="toast-icon">
+    <div className="toast-body toast-still">
+      <span className="toast-icon" data-move="blink">
         <Eye size={18} />
       </span>
       <span className="toast-text">
@@ -510,8 +527,10 @@ function BreakContent({ onDone, onSnooze }: { onDone: () => void; onSnooze: () =
         <span className="toast-title">{left > 0 ? t('toast.lookAway', { n: left }) : t('toast.backToWork')}</span>
         <span className="toast-message">{t('toast.eyeHint')}</span>
         <span className="toast-actions">
-          <button onClick={onDone}>{t('toast.ok')}</button>
-          <button onClick={onSnooze}>{t('toast.snooze')}</button>
+          <CardButton look="main" onClick={onDone}>
+            {t('toast.ok')}
+          </CardButton>
+          <CardButton onClick={onSnooze}>{t('toast.snooze')}</CardButton>
         </span>
       </span>
       <span className="toast-break-progress" style={{ width: `${(1 - left / BREAK_SECONDS) * 100}%` }} aria-hidden />

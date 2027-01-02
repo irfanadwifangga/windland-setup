@@ -1,0 +1,39 @@
+/* Something that turns into something else (Swap.tsx). */
+.swap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.swap-item {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+/* A line of text that is cut off when there is no room for it. */
+.swap-line {
+  display: block;
+  position: relative;
+  overflow: hidden;
+}
+
+.swap-line > .swap-item {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icon-swap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.icon-swap > span {
+  display: grid;
+  place-items: center;
+}

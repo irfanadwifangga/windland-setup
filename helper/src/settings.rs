@@ -5,7 +5,9 @@
 //! ```json
 //! { "zoom": { "gap": 8, "top": 56 },
 //!   "game": { "apps": ["Minecraft.exe"], "ignore": [], "background": ["OneDrive.exe"], "powerPlan": true },
-//!   "launcher": { "projectRoots": ["D:\\Project"], "editor": "zed" } }
+//!   "launcher": { "projectRoots": ["D:\\Project"], "editor": "zed" },
+//!   "rain": { "place": "Menteng" },
+//!   "devices": { "internet": true, "sound": true, "drives": true, "charger": true } }
 //! ```
 
 use std::path::PathBuf;
@@ -18,6 +20,33 @@ pub struct Settings {
     pub zoom: Zoom,
     pub game: Game,
     pub launcher: Launcher,
+    pub rain: Rain,
+    pub devices: Devices,
+}
+
+/// Warnings of heavy rain (rain.rs).
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rain {
+    /// Your kecamatan: "Menteng". If others have that name too, with the region that BMKG puts it in:
+    /// "Menteng, Jakarta" (Bogor, Depok, Tangerang and Bekasi are in there too). Empty: nobody is asked.
+    pub place: String,
+}
+
+/// Which news about this PC you want (devices.rs).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Devices {
+    pub internet: bool,
+    pub sound: bool,
+    pub drives: bool,
+    pub charger: bool,
+}
+
+impl Default for Devices {
+    fn default() -> Self {
+        Devices { internet: true, sound: true, drives: true, charger: true }
+    }
 }
 
 /// Recent projects in the launcher (recent.rs).
@@ -137,6 +166,8 @@ mod tests {
         let game = parse(r#"{"game":{"apps":["Minecraft.exe"]}}"#).unwrap().game;
         assert_eq!(game.apps, ["Minecraft.exe"]);
         assert!(game.power_plan);
+        let devices = parse(r#"{"devices":{"sound":false}}"#).unwrap().devices;
+        assert!(!devices.sound && devices.internet);
         assert_eq!(parse(r#"{"zoom":{"top":72}}"#).unwrap().zoom, Zoom { gap: 8, top: 72 });
     }
 

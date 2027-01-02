@@ -1,0 +1,93 @@
+/* Buttons on the cards and the toasts (CardButton.tsx). */
+.card-button {
+  --fill: var(--surface-container-high);
+  isolation: isolate;
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 17px;
+  color: var(--on-surface);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* Only what is behind the text changes its size: WebView2 blurs text that does. */
+.card-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--fill);
+}
+
+.card-button::before,
+.card-button-flood {
+  transition: transform 0.5s var(--spring), background-color 0.15s ease;
+}
+
+.card-button:hover {
+  --fill: var(--surface-container-highest);
+}
+
+.card-button:hover::before,
+.card-button:hover > .card-button-flood {
+  transform: scale(1.04, 1.08);
+}
+
+.card-button:active::before,
+.card-button:active > .card-button-flood {
+  transform: scale(0.93, 0.84);
+  transition-duration: 0.12s;
+}
+
+.card-button-main,
+.card-button-main:hover {
+  --fill: var(--primary);
+  color: var(--on-primary);
+}
+
+.card-button-plain {
+  --fill: transparent;
+  color: var(--on-surface-variant);
+}
+
+/* On the large cards */
+.card-button-large .card-button {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* It worked: the color runs in from where you clicked (CopyLink.tsx). */
+.card-button-flood {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.card-button-flood > span {
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 50%;
+  background: var(--primary-container);
+}
+
+.card-button-done {
+  color: var(--on-primary-container);
+  transition: color 0.2s ease;
+}
+
+.card-button .swap-item {
+  gap: 5px;
+}
+
+.card-button-check {
+  display: grid;
+}

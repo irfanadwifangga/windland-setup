@@ -76,6 +76,7 @@ interface Context {
 
 const TIMER = /^\s*timer\s([\s\S]*)$/i;
 const DOWNLOADS = /^\s*(?:dl|downloads?|unduhan)(?:\s+([\s\S]*))?$/i;
+const SENT = /^\s*(?:sent|kiriman|terkirim)(?:\s+([\s\S]*))?$/i;
 const KILL = /^\s*(?:kill|tutup)\s([\s\S]*)$/i;
 const OUTPUT = /^\s*(?:output|speaker)(?:\s+([\s\S]*))?$/i;
 const CI = /^\s*(?:ci|actions)(?:\s+([\s\S]*))?$/i;
@@ -89,7 +90,7 @@ const WEB: [RegExp, string, string][] = [
   [/^\s*gh\s+([\s\S]+)$/i, 'github', 'GitHub'],
   [/^\s*npm\s+([\s\S]+)$/i, 'npm', 'npm'],
 ];
-type ModeName = 'timer' | 'downloads' | 'kill' | 'output' | 'ci' | 'updates' | 'repos' | 'dev' | 'web';
+type ModeName = 'timer' | 'downloads' | 'sent' | 'kill' | 'output' | 'ci' | 'updates' | 'repos' | 'dev' | 'web';
 
 export function modeOf(query: string): { name: ModeName; text: string; engine?: [string, string] } | null {
   for (const [pattern, engine, label] of WEB) {
@@ -99,6 +100,7 @@ export function modeOf(query: string): { name: ModeName; text: string; engine?: 
   const tests: [ModeName, RegExp][] = [
     ['timer', TIMER],
     ['downloads', DOWNLOADS],
+    ['sent', SENT],
     ['kill', KILL],
     ['output', OUTPUT],
     ['ci', CI],
@@ -125,6 +127,16 @@ export interface DownloadEntry {
   kind: string;
   size: number;
   modified: number;
+}
+/** `windland launcher sent` */
+interface SentEntry {
+  id: string;
+  name: string;
+  kind: string;
+  /** Its folders in Google Drive. */
+  place: string;
+  account: string;
+  at: number;
 }
 interface RunningEntry {
   name: string;
@@ -179,15 +191,18 @@ interface Lists {
   dev: DevEntry[];
   timers: TimerEntry[];
   downloads: DownloadEntry[];
+  sent: SentEntry[];
   running: RunningEntry[];
   outputs: OutputEntry[];
   ci: CiEntry[];
 }
 
-const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], running: [], outputs: [], ci: [] };
+const EMPTY: Lists = { updates: [], repos: [], dev: [], timers: [], downloads: [], sent: [], running: [], outputs: [], ci: [] };
 /** Puts a text of the launcher's own on the clipboard, for you to paste. */
 export const copyText = (text: string) => void runScript('launcher', ['copy-text', toHex(text)]).catch(() => {});
 const plain = (text: string) => text.toLowerCase();
+/** How long the launcher says that something worked before it closes. */
+const SAID_MS = 750;
 
 /** "2 min ago" from unix seconds. */
 export function ago(at: number, t: Translate) {
@@ -195,7 +210,8 @@ export function ago(at: number, t: Translate) {
   if (seconds < 60) return t('launcher.agoNow');
   if (seconds < 3600) return t('launcher.agoMin', { n: Math.floor(seconds / 60) });
   if (seconds < 86_400) return t('launcher.agoHour', { n: Math.floor(seconds / 3600) });
-  return t('launcher.agoDay', { n: Math.floor(seconds / 86_400) });
+  const days = Math.floor(seconds / 86_400);
+  return t(days === 1 ? 'launcher.agoOneDay' : 'launcher.agoDay', { n: days });
 }
 
 const CI_ICONS: Record<string, LucideIcon> = {
@@ -223,6 +239,7 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
       dev: [['dev'], 'dev', 'servers'],
       timer: [['timers'], 'timers', 'timers'],
       downloads: [['downloads'], 'downloads', 'files'],
+      sent: [['sent'], 'sent', 'files'],
       kill: [['running'], 'running', 'apps'],
       output: [['outputs'], 'outputs', 'devices'],
       ci: [['ci'], 'ci', 'runs'],
@@ -475,6 +492,41 @@ export function useExtraModes(query: string, enabled: boolean, context: Context)
         };
       }
 
+      case 'sent': {
+        const act = (action: string, id: string) => runScript<{ ok: boolean; error?: string }>('launcher', ['sent', action, id]);
+        const rows = lists.sent
+          .filter(file => !find || plain(`${file.name} ${file.place}`).includes(find))
+          .map<ExtraRow>(file => {
+            const Icon = fileIcon(file.kind);
+            return {
+              kind: 'extra',
+              key: `sent:${file.id}`,
+              title: file.name,
+              keywords: '',
+              icon: <Icon size={18} />,
+              subtitle: [file.place || file.account.split('@')[0], ago(file.at, t)].join(' · '),
+              action: t('file.copyLink'),
+              run: () =>
+                after(act('copy', file.id), ({ ok }) => {
+                  notify(t(ok ? 'launcher.linkCopied' : 'file.error'), ok);
+                  // Long enough to see that it worked.
+                  if (ok) window.setTimeout(() => close(true), SAID_MS);
+                }),
+              alt: () =>
+                after(act('show', file.id), ({ ok }) => {
+                  if (ok) close(false);
+                  else notify(t('launcher.sentGone'), false);
+                }),
+              remove: () => after(act('forget', file.id), () => void load('sent')),
+            };
+          });
+        return {
+          title: t('launcher.sentTitle'),
+          rows,
+          empty: loading ? t('launcher.loading') : t(find ? 'launcher.sentNone' : 'launcher.sentEmpty'),
+          hints: [{ keys: ['⇧', '↵'], label: t('launcher.showInFolder') }],
+        };
+      }
       case 'kill': {
         const rows = lists.running
           .filter(app => (find ? plain(app.name.replace(/\.exe$/i, '')).includes(find) : app.windowed))

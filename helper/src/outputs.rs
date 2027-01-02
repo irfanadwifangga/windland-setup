@@ -56,6 +56,11 @@ pub fn short_id(endpoint: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
+/// The name of the one that Windows plays through.
+pub fn current() -> Option<String> {
+    devices().ok()?.into_iter().find(|device| device.default).map(|device| device.name)
+}
+
 fn devices() -> windows::core::Result<Vec<Device>> {
     // SAFETY: COM calls in the documented order; strings from GetId are freed after copying.
     unsafe {

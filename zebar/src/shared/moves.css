@@ -1,0 +1,317 @@
+/*
+ * Icons that move like what they show: `data-move="swing"` on the element around the svg. Most move
+ * once, when they appear; those that say that something goes on move for as long as it does.
+ * A part of an icon is found by its place in it (lucide-react's file of that name).
+ */
+[data-move] > svg {
+  overflow: visible;
+}
+
+[data-move] > svg > * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Bell */
+[data-move='swing'] > svg {
+  transform-origin: 50% 10%;
+  animation: move-swing 1s ease-in-out 0.25s both;
+}
+
+@keyframes move-swing {
+  15% {
+    transform: rotate(18deg);
+  }
+  35% {
+    transform: rotate(-14deg);
+  }
+  55% {
+    transform: rotate(9deg);
+  }
+  75% {
+    transform: rotate(-5deg);
+  }
+}
+
+/* Hourglass: turned over, again and again. It looks the same upside down. */
+[data-move='flip'] > svg {
+  animation: move-flip 3s cubic-bezier(0.6, 0, 0.2, 1) 0.4s infinite;
+}
+
+@keyframes move-flip {
+  30%,
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+/* Check */
+[data-move='draw'] > svg > path {
+  stroke-dasharray: 23;
+  animation: move-draw 0.38s cubic-bezier(0.5, 0, 0.2, 1) 0.1s both;
+}
+
+@keyframes move-draw {
+  from {
+    stroke-dashoffset: 23;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Something is wrong, or wants to be looked at. */
+[data-move='shake'] > svg {
+  animation: move-shake 0.5s ease-in-out 0.2s both;
+}
+
+@keyframes move-shake {
+  20%,
+  60% {
+    transform: rotate(-12deg);
+  }
+  40%,
+  80% {
+    transform: rotate(12deg);
+  }
+}
+
+[data-move='pop'] > svg {
+  animation: move-pop 0.6s var(--spring) 0.1s both;
+}
+
+@keyframes move-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Sparkles: the small ones after the large one. */
+[data-move='twinkle'] > svg > * {
+  animation: move-pop 0.6s var(--spring) 0.1s both;
+}
+
+[data-move='twinkle'] > svg > :nth-child(n + 2) {
+  animation-delay: 0.35s;
+}
+
+[data-move='twinkle'] > svg > :last-child {
+  animation-delay: 0.5s;
+}
+
+/* Eye: twice, like you should now. */
+[data-move='blink'] > svg {
+  animation: move-blink 3.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes move-blink {
+  0%,
+  10%,
+  20%,
+  100% {
+    transform: none;
+  }
+  5%,
+  15% {
+    transform: scaleY(0.08);
+  }
+}
+
+/* CloudRain: each drop on its own. */
+[data-move='rain'] > svg > :nth-child(n + 2) {
+  animation: move-rain 1.1s linear infinite;
+}
+
+[data-move='rain'] > svg > :nth-child(3) {
+  animation-delay: -0.4s;
+}
+
+[data-move='rain'] > svg > :nth-child(4) {
+  animation-delay: -0.75s;
+}
+
+@keyframes move-rain {
+  from {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+}
+
+/* Wifi: from the dot to the widest arc. */
+[data-move='signal'] > svg > :nth-child(n + 2) {
+  animation: move-signal 0.9s ease-out 0.15s 2 both;
+}
+
+[data-move='signal'] > svg > :nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+[data-move='signal'] > svg > :nth-child(2) {
+  animation-delay: 0.45s;
+}
+
+@keyframes move-signal {
+  from {
+    opacity: 0.15;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+/* WifiOff: crossed out. */
+[data-move='cut'] > svg > :last-child {
+  stroke-dasharray: 29;
+  animation: move-cut 0.4s cubic-bezier(0.5, 0, 0.2, 1) 0.3s both;
+}
+
+@keyframes move-cut {
+  from {
+    stroke-dashoffset: 29;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+}
+
+/* Usb and PlugZap: put in from the corner that the cable is in. */
+[data-move='plug'] > svg {
+  animation: move-plug 0.55s var(--spring) 0.15s both;
+}
+
+@keyframes move-plug {
+  from {
+    transform: translate(-10px, 10px);
+    opacity: 0;
+  }
+}
+
+/* Unplug: its two halves come apart. */
+[data-move='unplug'] > svg > * {
+  --apart: -2.6px, 2.6px;
+  animation: move-unplug 0.55s var(--spring) 0.25s both;
+}
+
+[data-move='unplug'] > svg > :nth-child(n + 2):nth-child(-n + 5) {
+  --apart: 2.6px, -2.6px;
+}
+
+@keyframes move-unplug {
+  from {
+    transform: translate(var(--apart));
+  }
+}
+
+/* Headphones and Speaker: two beats. */
+[data-move='beat'] > svg {
+  animation: move-beat 0.9s ease-out 0.25s 2;
+}
+
+@keyframes move-beat {
+  12% {
+    transform: scale(1.16);
+  }
+  28% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.1);
+  }
+  60% {
+    transform: none;
+  }
+}
+
+/* CloudUpload: the arrow goes up into it. */
+[data-move='float'] > svg > :nth-child(odd) {
+  animation: move-float 1.3s ease-in-out infinite;
+}
+
+@keyframes move-float {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  35%,
+  65% {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+/* FolderInput: the arrow goes in. */
+[data-move='into'] > svg > :nth-child(odd) {
+  animation: move-into 1.2s ease-in-out infinite;
+}
+
+@keyframes move-into {
+  from {
+    transform: translateX(-4px);
+    opacity: 0;
+  }
+  40%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    transform: translateX(3px);
+    opacity: 0;
+  }
+}
+
+/* Copy: the second sheet comes out from behind the first. */
+[data-move='copy'] > svg > :first-child {
+  animation: move-copy 0.5s var(--spring) both;
+}
+
+@keyframes move-copy {
+  from {
+    transform: translate(-5px, -5px);
+  }
+}
+
+/* Smartphone: it buzzes. */
+[data-move='buzz'] > svg {
+  animation: move-shake 0.4s ease-in-out 2;
+}
+
+/* RefreshCcwDot and the like */
+[data-move='turn'] > svg {
+  animation: move-turn 0.7s var(--spring);
+}
+
+[data-move='spin'] > svg {
+  animation: move-turn 1.2s linear infinite;
+}
+
+@keyframes move-turn {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-move] > svg,
+  [data-move] > svg > * {
+    animation: none !important;
+  }
+}

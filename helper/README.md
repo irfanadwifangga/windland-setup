@@ -22,11 +22,13 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `put copy ...` / `move ...` | files over the bar | into a folder that Windows asks for, copied or moved by Windows itself, or uploaded when it is in Google Drive; see [`src/put.rs`](src/put.rs) |
 | `convert look ...` / `to <preset> ...` / `more ...` | files over the bar | another format, made by Filee's command line; `more` opens Filee itself |
 | `result open <id>` / `show <id>` | file cards | opens or shows a file that `drive` or `convert` made |
+| `rain now <en\|id>` | toasts | whether BMKG warns of heavy rain where you are (`rain.place` below); see [`src/rain.rs`](src/rain.rs) |
+| `devices watch` / `open <letter>` | toasts | the internet, the sound output, drives and the charger, as they change; `open` shows a drive in Arke or Explorer |
 | `claude usage [now]` | system chip and panel | how much of your Claude plan is used up, asked from Claude Code |
 | `windows watch` | the bar | opens apps full and keeps them behind the tiles in front of them; see [`src/windows.rs`](src/windows.rs) |
 | `bar visible` / `behind` | toasts, the bar | whether another window covers the bar; lets the toasts stand in front of it |
 | `power lock` / `sleep` / `restart` / `shutdown` | launcher | the ones of the Start menu: an app with unsaved work can still stop them |
-| `launcher ...` | launcher (`alt+space`) | apps, recent projects, files (from Arke's index, see [`src/files.rs`](src/files.rs)), and every list you type in the launcher (notes, timers, clipboard and its pins, ports, dev servers, this PC's addresses for a QR code, repos, downloads, CI, winget updates, web search); see [`src/launcher.rs`](src/launcher.rs) |
+| `launcher ...` | launcher (`alt+space`) | apps, recent projects, files (from Arke's index, see [`src/files.rs`](src/files.rs)), and every list you type in the launcher (notes, timers, clipboard and its pins, ports, dev servers, this PC's addresses for a QR code, repos, downloads, files sent to Google Drive, CI, winget updates, web search); see [`src/launcher.rs`](src/launcher.rs) |
 | `quiet` / `on` / `off` / `toggle` / `watch` | `alt+shift+q`, moon chip | quiet mode switched by hand |
 | `game` / `watch` | bar | game mode: GlazeWM paused while a game is in front, fastest power plan, sync apps in efficiency mode |
 | `apptime` / `watch` | Today card | time per app (only with keyboard or mouse use), today and the last 7 days |
@@ -34,7 +36,7 @@ through `shellExec` (allowed subcommands are listed in `zebar/zpack.json`), Glaz
 | `pick color` | `alt+shift+c` | color picker on a frozen screen; copies `#RRGGBB` |
 | `timer watch` / `done <id>` | toasts | the launcher's quick timers |
 | `volume app <app>` / `list` | music page | volume per app, like Windows' mixer |
-| `audio watch [app]` | music pill and page | spectrum bands of what an app plays, for the visualizer |
+| `audio watch [app]` | music pill and page | spectrum bands of what an app plays, for the visualizer; of AIMP on ASIO, which Windows cannot hear, from the song's file ([`src/audio/file.rs`](src/audio/file.rs)) |
 | `icons <process...>` | bar, dashboard | app icons by process name |
 | `browser <url>` | links everywhere | opens a web address in the installed browser |
 | `notify <title> [body]` / `terminal done ...` | PowerShell profile | toasts from scripts, and when a long command finishes |
@@ -55,7 +57,9 @@ Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't ch
 {
   "zoom": { "gap": 8, "top": 56 },
   "game": { "apps": ["Minecraft.exe"], "ignore": [], "background": ["OneDrive.exe"], "powerPlan": true },
-  "launcher": { "projectRoots": ["D:\\Project"], "editor": "zed" }
+  "launcher": { "projectRoots": ["D:\\Project"], "editor": "zed" },
+  "rain": { "place": "Menteng" },
+  "devices": { "internet": true, "sound": true, "drives": true, "charger": true }
 }
 ```
 
@@ -68,6 +72,9 @@ Optional, in `%APPDATA%\windland\settings.json`. Leave out anything you don't ch
 - `launcher.projectRoots`: folders with your git repos, for recent projects, `git` and `dev`
   (default: `~\Projects`, `~\source\repos`, `~\Documents\GitHub`, `C:\Project`, `D:\Project`, `D:\Projects`).
 - `launcher.editor`: `zed` or `code` for repos without a `.zed` or `.vscode` folder (default: Zed if installed).
+- `rain.place`: your kecamatan, for a toast when BMKG warns of heavy rain there (default: none, and nobody
+  is asked). With the region behind a comma if others have that name too: `Menteng, Jakarta`.
+- `devices.*`: which changes to this PC show a toast (default: all). Read when the bar starts.
 
 `windland settings` shows what is in effect. A typo is not silently ignored: the defaults are
 used, and `windland settings`, `windland doctor` and `windland log` say what is wrong.
@@ -107,8 +114,8 @@ no toast.
 Rust. To publish one: bump `version` in `Cargo.toml`, commit, then tag and push the tag:
 
 ```powershell
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 `.github/workflows/release.yml` checks the tag matches `Cargo.toml`, runs the tests, builds

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { watchScript } from './scripts';
 
 /**
@@ -38,18 +38,28 @@ export function groupBands(bands: number[], count: number): number[] {
   return Array.from({ length: count }, (_, i) => Math.max(...bands.slice(Math.floor(i * size), Math.floor((i + 1) * size))));
 }
 
-/** True when there is something to draw (the app is heard). ASIO output, for one, is not. */
+/** True when there is something to draw: not in a quiet part of a song, or while Windows cannot hear the app. */
 export function hasSound(bands: number[] | null): bands is number[] {
   return !!bands && bands.some(value => value > 0);
 }
 
-/** A row of bars, one per band, growing from the bottom. */
-export function Spectrum({ bands, count, className = '' }: { bands: number[] | null; count: number; className?: string }) {
+interface SpectrumProps {
+  bands: number[] | null;
+  count: number;
+  isPlaying: boolean;
+  className?: string;
+}
+
+/**
+ * A row of bars, one per band, growing from the bottom. While it plays they never stop: without
+ * sound a slow wave goes through them. Paused, they rest.
+ */
+export function Spectrum({ bands, count, isPlaying, className = '' }: SpectrumProps) {
   const values = groupBands(bands ?? [], count);
   return (
-    <span className={`spectrum ${className}`} aria-hidden>
+    <span className={`spectrum ${isPlaying && !hasSound(bands) ? 'spectrum-quiet' : ''} ${className}`} style={{ '--bars': count } as CSSProperties} aria-hidden>
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="spectrum-bar" style={{ transform: `scaleY(${Math.max(0.08, values[i] ?? 0)})` }} />
+        <span key={i} className="spectrum-bar" style={{ transform: `scaleY(${Math.max(0.08, values[i] ?? 0)})`, '--bar': i } as CSSProperties} />
       ))}
     </span>
   );

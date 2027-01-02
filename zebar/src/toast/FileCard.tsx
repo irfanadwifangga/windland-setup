@@ -1,12 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check, CloudUpload, LockKeyhole, TriangleAlert, X } from 'lucide-react';
+import { useEffect, type ReactElement } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, CloudUpload, FolderInput, LockKeyhole, RefreshCcwDot, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { fileIcon } from '../shared/fileKinds';
 import { startFileTask } from '../shared/files';
 import { fileSize } from '../shared/fileSize';
 import { toHex } from '../shared/hex';
 import { useLang, type Key, type Translate } from '../shared/i18n';
+import { pop, roll } from '../shared/motion';
 import { runScript } from '../shared/scripts';
 import { startShare } from '../shared/share';
+import { IconSwap, SwapLine } from '../shared/Swap';
+import { CardButton } from './CardButton';
+import { CopyLink } from './CopyLink';
 import type { FileJob } from './fileJob';
 import type { FileJobs } from './useFileJobs';
 import './fileCard.css';
@@ -22,8 +27,6 @@ const PROBLEMS: Record<string, Key> = {
 };
 /** As small as the other toasts, unless there is much to choose from. */
 export const isSmall = (job: FileJob) => job.kind !== 'convert' && job.now.step !== 'choose';
-/** How long a button says that the link is copied. */
-const COPIED_MS = 1800;
 /** When it is done, it leaves by itself. */
 const DONE_MS = 60_000;
 
@@ -49,93 +52,132 @@ export function FileCard({ job, jobs, isHovered }: FileCardProps) {
   }, [isDone, isHovered, job, close]);
 
   const { title, note, tone } = say(job, t);
-  const Icon = tone === 'problem' ? TriangleAlert : tone === 'locked' ? LockKeyhole : isDone ? Check : job.kind === 'drive' ? CloudUpload : fileIcon(job.about[0]?.kind);
-  const hasBar = now.step === 'starting' || now.step === 'putting' || now.step === 'copying' || now.step === 'uploading' || now.step === 'converting';
+  const look = lookOf(job, isDone, tone);
+  const isBusy = now.step === 'starting' || now.step === 'putting' || now.step === 'copying' || now.step === 'uploading' || now.step === 'converting';
   const part = 'part' in now ? now.part : null;
   const small = isSmall(job);
 
   return (
-    <div className={`file-card ${small ? 'file-card-small' : ''}`}>
+    <div className={`file-card ${small ? 'file-card-small' : 'card-button-large'}`}>
       <div className="file-card-head">
         <span className={`file-card-icon ${isDone ? 'file-card-done' : ''} ${tone === 'problem' ? 'file-card-problem' : ''}`}>
-          <Icon size={small ? 18 : 20} />
+          {isDone && (
+            <>
+              <motion.span className="file-card-flood" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={pop} aria-hidden />
+              <motion.span className="file-card-wave" initial={{ scale: 1, opacity: 0.55 }} animate={{ scale: 1.7, opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut', delay: 0.12 }} aria-hidden />
+            </>
+          )}
+          <IconSwap id={look.id} move={look.move}>
+            <look.Icon size={small ? 18 : 20} />
+          </IconSwap>
         </span>
         <span className="file-card-text" role="status">
-          <strong title={title}>{title}</strong>
-          <small>{note}</small>
+          <strong title={title}>
+            <SwapLine id={title}>{title}</SwapLine>
+          </strong>
+          <small>
+            {/* How far it is changes without rolling. */}
+            <SwapLine id={now.step === 'converting' ? now.step : note}>{note}</SwapLine>
+          </small>
         </span>
         <button className="file-card-close" onClick={() => close(job)} aria-label={t('share.close')} title={now.step === 'uploading' ? t('file.goesOn') : undefined}>
           <X size={16} />
         </button>
       </div>
-      {hasBar && (
-        <span className={`file-card-bar ${part === null ? 'file-card-busy' : ''}`} aria-hidden>
-          <span style={part === null ? undefined : { width: `${part * 100}%` }} />
-        </span>
-      )}
+      <AnimatePresence initial={false}>
+        {isBusy && (
+          <motion.span key="bar" className={`file-card-bar ${part === null ? 'file-card-busy' : ''}`} exit={{ height: 0, marginTop: 0, opacity: 0 }} transition={roll} aria-hidden>
+            <span style={part === null ? undefined : { width: `${part * 100}%` }} />
+          </motion.span>
+        )}
+      </AnimatePresence>
       <Buttons job={job} jobs={jobs} t={t} />
     </div>
   );
 }
 
-/** Says for a moment whether it worked. */
-function CopyLink({ url, t }: { url: string; t: Translate }) {
-  const [result, setResult] = useState<'done' | 'failed' | null>(null);
-  useEffect(() => {
-    if (!result) return;
-    const id = window.setTimeout(() => setResult(null), COPIED_MS);
-    return () => window.clearTimeout(id);
-  }, [result]);
-  const copy = () =>
-    void runScript<{ ok: boolean }>('launcher', ['copy-text', toHex(url)]).then(
-      ({ ok }) => setResult(ok ? 'done' : 'failed'),
-      () => setResult('failed'),
-    );
+interface Look {
+  /** The same look keeps the same icon. */
+  id: string;
+  Icon: LucideIcon;
+  /** See shared/moves.css. */
+  move?: string;
+}
+
+function lookOf(job: FileJob, isDone: boolean, tone?: string): Look {
+  if (tone === 'problem') return { id: 'problem', Icon: TriangleAlert, move: 'shake' };
+  if (tone === 'locked') return { id: 'locked', Icon: LockKeyhole, move: 'shake' };
+  if (isDone) return { id: 'done', Icon: Check, move: 'draw' };
+  const { step } = job.now;
+  if (job.kind === 'drive') return step === 'copying' || step === 'uploading' ? { id: 'up', Icon: CloudUpload, move: 'float' } : { id: 'drive', Icon: CloudUpload };
+  if (step === 'converting') return { id: 'converting', Icon: RefreshCcwDot, move: 'spin' };
+  if (step === 'putting') return { id: 'putting', Icon: FolderInput, move: 'into' };
+  return { id: 'file', Icon: fileIcon(job.about[0]?.kind) };
+}
+
+/** What you can do now. They come in one after the other, and one that has done its work makes room. */
+function Buttons({ job, jobs, t }: { job: FileJob; jobs: FileJobs; t: Translate }) {
+  const buttons = buttonsFor(job, jobs, t);
+  if (buttons.length === 0) return null;
   return (
-    <button className={`file-card-button ${result === 'done' ? 'file-card-copied' : ''}`} onClick={copy} aria-live="polite">
-      {result === 'done' && <Check size={14} strokeWidth={2.5} />}
-      {t(result === 'done' ? 'file.justCopied' : result === 'failed' ? 'file.error' : 'file.copyLink')}
-    </button>
+    <div className="file-card-buttons">
+      <AnimatePresence mode="popLayout">
+        {buttons.map((button, i) => (
+          <motion.span
+            key={button.key}
+            layout="position"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0, transition: { ...pop, delay: 0.08 + i * 0.045 } }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={roll}
+          >
+            {button}
+          </motion.span>
+        ))}
+      </AnimatePresence>
+    </div>
   );
 }
 
-function Buttons({ job, jobs, t }: { job: FileJob; jobs: FileJobs; t: Translate }) {
+function buttonsFor(job: FileJob, jobs: FileJobs, t: Translate): ReactElement[] {
   const { now } = job;
-  const row = (children: ReactNode) => <div className="file-card-buttons">{children}</div>;
-  const button = (key: string, label: string, onClick: () => void, look: '' | 'main' | 'plain' = '') => (
-    <button key={key} className={`file-card-button ${look && `file-card-${look}`}`} onClick={onClick}>
+  const button = (key: string, label: string, onClick: () => void, look?: 'main' | 'plain') => (
+    <CardButton key={key} look={look} onClick={onClick}>
       {label}
-    </button>
+    </CardButton>
   );
-  if (now.step === 'choose') return row(now.drives.map(({ id, name }) => button(id, name, () => jobs.choose(job, id))));
-  if (now.step === 'formats') {
-    return row([
-      ...now.formats.map(({ id, name }) => button(id, name === 'smaller' ? t('file.smaller') : name, () => jobs.convert(job, id))),
-      button('more', t('file.allFormats'), () => {
-        void runScript('convert', ['more', ...job.files]).catch(() => {});
-        jobs.close(job);
-      }, 'plain'),
-    ]);
+  switch (now.step) {
+    case 'choose':
+      return now.drives.map(({ id, name }) => button(id, name, () => jobs.choose(job, id)));
+    case 'formats':
+      return [
+        ...now.formats.map(({ id, name }) => button(id, name === 'smaller' ? t('file.smaller') : name, () => jobs.convert(job, id))),
+        button('more', t('file.allFormats'), () => {
+          void runScript('convert', ['more', ...job.files]).catch(() => {});
+          jobs.close(job);
+        }, 'plain'),
+      ];
+    case 'sent':
+      return [
+        ...(now.isOpen === false ? [button('allow', t('file.allow'), () => ask('drive', 'share', now.id), 'main')] : []),
+        <CopyLink key="copy" url={now.url} />,
+        button('show', t('share.show'), () => ask('result', 'show', now.id)),
+      ];
+    case 'put':
+      return [button('show', t('share.show'), () => ask('result', 'show', now.id))];
+    case 'made': {
+      const files = ['paths', toHex(now.made.map(file => file.path).join('\n'))];
+      return [
+        ...(now.made.length === 1 ? [button('open', t('file.open'), () => ask('result', 'open', now.made[0].id), 'main')] : []),
+        button('show', t('share.show'), () => ask('result', 'show', now.made[0].id)),
+        button('drive', 'Google Drive', () => startFileTask({ kind: 'drive', files, account: 'any' })),
+        button('phone', t('drop.phone'), () => startShare('send', ...files)),
+        button('other', t('drop.convert'), () => jobs.showFormats(job), 'plain'),
+      ];
+    }
+    default:
+      return [];
   }
-  if (now.step === 'sent') {
-    return row([
-      now.isOpen === false && button('allow', t('file.allow'), () => ask('drive', 'share', now.id), 'main'),
-      <CopyLink key="copy" url={now.url} t={t} />,
-      button('show', t('share.show'), () => ask('result', 'show', now.id)),
-    ]);
-  }
-  if (now.step === 'put') return row([button('show', t('share.show'), () => ask('result', 'show', now.id))]);
-  if (now.step === 'made') {
-    const files = ['paths', toHex(now.made.map(file => file.path).join('\n'))];
-    return row([
-      now.made.length === 1 && button('open', t('file.open'), () => ask('result', 'open', now.made[0].id), 'main'),
-      button('show', t('share.show'), () => ask('result', 'show', now.made[0].id)),
-      button('drive', 'Google Drive', () => startFileTask({ kind: 'drive', files, account: 'any' })),
-      button('phone', t('drop.phone'), () => startShare('send', ...files)),
-      button('other', t('drop.convert'), () => jobs.showFormats(job), 'plain'),
-    ]);
-  }
-  return null;
 }
 
 function say({ about, now }: FileJob, t: Translate): { title: string; note: string; tone?: 'problem' | 'locked' } {

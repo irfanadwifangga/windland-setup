@@ -155,6 +155,7 @@
 }
 
 .share-networks button {
+  position: relative;
   height: 26px;
   padding: 0 10px;
   border-radius: 13px;
@@ -168,9 +169,19 @@
 }
 
 .share-networks button[aria-checked='true'] {
-  background: var(--primary-container);
   color: var(--on-primary-container);
-  font-weight: 600;
+}
+
+.share-networks button > span {
+  position: relative;
+}
+
+/* It slides to the one that you pick. */
+.share-networks .share-network-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  background: var(--primary-container);
 }
 
 .share-foot {
@@ -203,16 +214,53 @@
 
 /* The dot: grey until a phone is there. */
 .share-status i {
-  flex: none;
+  position: relative;
   width: 8px;
   height: 8px;
   margin-top: 5px;
   border-radius: 50%;
-  background: var(--outline);
+  background: var(--dot, var(--outline));
 }
 
-.share-status-open i {
-  background: #7fd99a;
+.share-status-open {
+  --dot: #7fd99a;
+}
+
+/* It waits for the phone: a ring goes out, over and over. Once it is there, only one. */
+.share-status i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--dot, var(--outline));
+  animation: share-dot 2.2s ease-out infinite;
+}
+
+.share-status-open i::after {
+  animation-duration: 0.9s;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+@keyframes share-dot {
+  from {
+    opacity: 0.6;
+  }
+  70%,
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.share-status .icon-swap {
+  flex: none;
+  place-items: start;
+}
+
+.share-status-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .share-status-problem {
@@ -227,20 +275,4 @@
 .share-buttons {
   display: flex;
   gap: 8px;
-}
-
-.share-button {
-  flex: none;
-  height: 34px;
-  padding: 0 16px;
-  border-radius: 17px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.share-button:hover {
-  background: var(--surface-container-highest);
 }

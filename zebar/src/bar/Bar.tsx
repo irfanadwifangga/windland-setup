@@ -34,6 +34,7 @@ import { useBackground } from '../shared/background';
 import { runScript } from '../shared/scripts';
 import { quietReason, useGame, useManualQuiet, useQuietBroadcast, type QuietReason } from '../shared/quiet';
 import { useSpectrum } from '../shared/spectrum';
+import { IconSwap } from '../shared/Swap';
 import { useLang } from '../shared/i18n';
 import { useBroadcast, useShared } from '../shared/events';
 import { PANEL_EVENT, TOASTS_EVENT, type Span } from '../toast/place';
@@ -385,7 +386,9 @@ function BatteryStat({ percent, charging }: { percent: number; charging: boolean
   const { t } = useLang();
   return (
     <span className={`stat ${percent <= 20 && !charging ? 'stat-high' : ''}`} title={t('bar.battery')}>
-      <Icon size={14} />
+      <IconSwap id={charging ? 'charging' : 'battery'} move={charging ? 'pop' : undefined}>
+        <Icon size={14} />
+      </IconSwap>
       {Math.round(percent)}%
     </span>
   );
